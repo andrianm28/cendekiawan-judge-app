@@ -1,0 +1,14 @@
+[
+ {"id":"intro","sec":"","text":"Judges, here is how to score at the CendekiAwan Grand Finale, in three short steps."},
+ {"id":"l1","sec":"1 · LOG IN","text":"Your tablet is handed to you already logged in. If it asks for a PIN, type the one in your envelope and tap Log in."},
+ {"id":"l2","sec":"1 · LOG IN","text":"Check that your name is shown, then tap \"Yes, this is me\"."},
+ {"id":"s1","sec":"2 · SCORE A TEAM","text":"When a team goes on stage, its score sheet opens by itself and the 5-minute timer starts."},
+ {"id":"s2","sec":"2 · SCORE A TEAM","text":"Each box is one criterion. Read its name and the four levels written inside, then tap the level that fits."},
+ {"id":"s3","sec":"2 · SCORE A TEAM","text":"Do this for all 8 boxes. The score out of 100 adds itself up at the top."},
+ {"id":"s4","sec":"2 · SCORE A TEAM","text":"Add a short note if it helps you later. It is optional."},
+ {"id":"s5","sec":"2 · SCORE A TEAM","text":"Tap Submit score. The sheet locks, and the next team opens when it goes on stage."},
+ {"id":"d1","sec":"3 · DELIBERATION & TIES","text":"After the last team, the operator opens deliberation. Now you can change a score."},
+ {"id":"d2","sec":"3 · DELIBERATION & TIES","text":"Tap a different level, then tap Submit score again."},
+ {"id":"d3","sec":"3 · DELIBERATION & TIES","text":"If the top teams in your own category end with exactly the same score, a tie banner appears for you."},
+ {"id":"d4","sec":"3 · DELIBERATION & TIES","text":"Tap it, choose the winner, and confirm. That is all. Thank you for judging!"}
+]

@@ -1,0 +1,13 @@
+@page { size: A4; margin: 14mm 14mm 14mm }
+body { font-family: Inter, sans-serif; color: #14213a; font-size: 10pt; line-height: 1.45; max-width: none; margin: 0 }
+header#title-block-header { background: #0f1b2d; color: #fff; padding: 8mm 9mm; border-radius: 3mm; margin-bottom: 6mm }
+header h1.title { margin: 0; font-size: 21pt; color: #fff; border: 0; padding: 0 } header .subtitle { color: #ff9900; margin: 2mm 0 0; font-weight: 600 }
+h1 { font-size: 15pt; color: #0f1b2d; border-bottom: 3px solid #ff9900; padding-bottom: 1.5mm; margin-top: 8mm; break-after: avoid }
+h2 { font-size: 12pt; color: #0f1b2d; margin: 5mm 0 1.5mm; break-after: avoid }
+p:has(img) { display: flex; gap: 3%; break-inside: avoid; margin: 2mm 0 }
+img { border: 1px solid #dde3ec; border-radius: 2mm; height: auto }
+table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 2mm 0; break-inside: auto }
+th, td { border: 1px solid #dde3ec; padding: 1.2mm 1.6mm; vertical-align: top; text-align: left }
+th { background: #0f1b2d; color: #fff } tr { break-inside: avoid }
+code { background: #f1f3f7; padding: 0 1mm; border-radius: 1mm }
+li { margin: .6mm 0 }

@@ -2,6 +2,8 @@
 
 Tablet judging app for the Grand Finale of AWS CendekiAwan Bedrock AI Solution (UM, 20 Oct 2026).
 
+Handoff (architecture, deploy, event-day runbook, decisions, open work): [`docs/HANDOFF.md`](docs/HANDOFF.md). Supporting scripts: [`tools/`](tools/README.md).
+
 ```
 cd web
 npm install
