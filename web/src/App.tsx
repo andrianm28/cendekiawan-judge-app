@@ -1,6 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
-import { CATEGORIES, TEAMS, type Team } from './domain/teams'
-import { JUDGES, type Judge } from './judges'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { categoryOf, groupOf, text } from './event/config'
+import { EventProvider, useEvent } from './event/context'
+import { defaultConfig } from './event/presets'
+import type { EventConfig, StoredConfig, Team } from './event/types'
+import type { Judge } from './judges'
 import { Api, API_URL, type Session } from './sync/api'
 import { ConfirmJudge } from './ui/ConfirmJudge'
 import { JudgeApp } from './ui/JudgeApp'
@@ -13,7 +16,7 @@ import { Results } from './ui/Results'
 import { ScoreForm } from './ui/ScoreForm'
 import { StageScreen } from './ui/StageScreen'
 import { TeamList } from './ui/TeamList'
-import { Header } from './ui/Header'
+import { EventHero, Header } from './ui/Header'
 import { useScores } from './ui/useScores'
 
 type View = { kind: 'home' } | { kind: 'teams'; judge: Judge } | { kind: 'score'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' }
@@ -23,13 +26,47 @@ const round1 = () => import.meta.env.VITE_MODE === 'round1' || new URLSearchPara
 
 export default function App() {
   if (round1()) return <Suspense fallback={null}><Round1App /></Suspense>
-  return API_URL ? <OnlineApp base={API_URL} /> : <LocalApp />
+  return API_URL ? <OnlineEvent base={API_URL} /> : <EventProvider ev={localConfig()}><LocalApp /></EventProvider>
 }
+
+const CACHE_KEY = 'event-config'
+
+/** Local single-tablet mode: the configuration last loaded from a server on this device, else the seed preset. */
+function localConfig(): EventConfig {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as StoredConfig | null
+    if (c?.config) return { ...defaultConfig(), ...c.config, judges: defaultConfig().judges }
+  } catch { /* fall back to the preset */ }
+  return defaultConfig()
+}
+
+/**
+ * Connected mode: the event configuration comes from GET /config, cached on the device so a tablet that
+ * reloads offline keeps the same teams and rubric. Screens call reload() when /state reports a new version.
+ */
+function OnlineEvent({ base }: { base: string }) {
+  const [stored, setStored] = useState<StoredConfig | null>(() => {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as StoredConfig | null } catch { return null }
+  })
+  const [tried, setTried] = useState(!!stored)
+  const reload = useCallback(() => {
+    new Api(base).config().then((c) => {
+      setStored(c)
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)) } catch { /* storage full or blocked: keep it in memory */ }
+    }).catch(() => undefined).finally(() => setTried(true))
+  }, [base])
+  useEffect(reload, [reload])
+  if (!tried) return null
+  const ev: EventConfig = stored ? { ...stored.config, judges: [] } : { ...defaultConfig(), judges: [] }
+  return <EventProvider ev={ev} version={stored?.version ?? 0} reload={reload}><OnlineApp base={base} /></EventProvider>
+}
+
 
 /** Connected mode: PIN login, judges sync to the server, the operator gets the board. */
 function OnlineApp({ base }: { base: string }) {
   const [session, setSession] = useState<Session | null>(loadSession)
-  const api = useMemo(() => new Api(base, session?.token), [base, session?.token])
+  const timeout = useEvent().timing.requestTimeoutMs
+  const api = useMemo(() => new Api(base, session?.token, timeout), [base, session?.token, timeout])
   const login = (s: Session | null) => {
     saveSession(s)
     setSession(s)
@@ -43,16 +80,18 @@ function OnlineApp({ base }: { base: string }) {
   return <JudgeApp api={api} session={session} onLogout={logout} />
 }
 
-/** Single-tablet mode (no server): pick a group, everything stays on this device. */
+/** Single-tablet mode (no server): pick a judge, everything stays on this device. */
 function LocalApp() {
   const [view, setView] = useState<View>({ kind: 'home' })
   const { records, save } = useScores()
+  const ev = useEvent()
+  const judges: Judge[] = ev.judges.map((j) => ({ id: j.id, name: j.name, title: j.title, category: j.category, group: groupOf(ev, j.category) }))
 
   if (view.kind === 'teams') {
     return (
       <TeamList
         judge={view.judge}
-        teams={TEAMS}
+        teams={ev.teams}
         records={records}
         onOpen={(team) => setView({ kind: 'score', judge: view.judge, team })}
         onLogout={() => setView({ kind: 'home' })}
@@ -72,42 +111,35 @@ function LocalApp() {
       />
     )
   }
-  if (view.kind === 'results') return <Results records={records} onBack={() => setView({ kind: 'home' })} />
-  if (view.kind === 'leaderboard') return <Leaderboard records={records} judges={JUDGES.length} onBack={() => setView({ kind: 'home' })} />
-  if (view.kind === 'print') return <PrintSheets judges={JUDGES} onBack={() => setView({ kind: 'home' })} />
+  if (view.kind === 'results') return <Results records={records} judges={judges} onBack={() => setView({ kind: 'home' })} />
+  if (view.kind === 'leaderboard') return <Leaderboard records={records} judges={judges.length} onBack={() => setView({ kind: 'home' })} />
+  if (view.kind === 'print') return <PrintSheets judges={judges} onBack={() => setView({ kind: 'home' })} />
 
   return (
     <div className="screen">
-      <Header
-        hero={
-          <div className="hero">
-            <span className="eyebrow">Grand Finale of AWS CendekiAwan Bedrock AI Solution</span>
-            <h1>Judging</h1>
-            <span className="sub">Universiti Malaya · Tuesday, 20 October 2026</span>
-          </div>
-        }
-      />
-      <h2 className="section-title">Who is scoring?</h2>
+      <Header hero={<EventHero />} />
+      <h2 className="section-title">{text(ev, 'whoIsScoring')}</h2>
+      {judges.length === 0 && <p className="banner">{text(ev, 'noJudges')}</p>}
       <ul className="groups">
-        {JUDGES.map((j) => {
-          const cat = CATEGORIES[j.group - 1]
+        {judges.map((j, i) => {
+          const cat = categoryOf(ev, j.category ?? '')
           return (
             <li key={j.id}>
               <button className="group-card" onClick={() => setView({ kind: 'teams', judge: j })}>
-                <span className="group-kv" style={{ backgroundImage: `url(/brand/kv-${cat.id}.jpg)` }} />
+                <span className="group-kv" style={cat?.image ? { backgroundImage: `url(${cat.image})` } : undefined} />
                 <span className="group-text">
-                  <span className="eyebrow">Group {j.group}</span>
-                  <strong>{cat.name}</strong>
-                  <span className="muted">{j.name}</span>
+                  <span className="eyebrow">{cat ? `${text(ev, 'groupLabel')} ${j.group}` : `${text(ev, 'judgeLabel')} ${i + 1}`}</span>
+                  <strong>{cat?.name ?? j.name}</strong>
+                  {cat && <span className="muted">{j.name}</span>}
                 </span>
               </button>
             </li>
           )
         })}
       </ul>
-      <button className="primary" onClick={() => setView({ kind: 'results' })}>Deliberation</button>
-      <button className="link print-link" onClick={() => setView({ kind: 'leaderboard' })}>Live leaderboard</button>
-      <button className="link print-link" onClick={() => setView({ kind: 'print' })}>Print rubric card and backup sheets</button>
+      <button className="primary" onClick={() => setView({ kind: 'results' })}>{text(ev, 'deliberationButton')}</button>
+      <button className="link print-link" onClick={() => setView({ kind: 'leaderboard' })}>{text(ev, 'leaderboardLink')}</button>
+      <button className="link print-link" onClick={() => setView({ kind: 'print' })}>{text(ev, 'printLink')}</button>
     </div>
   )
 }

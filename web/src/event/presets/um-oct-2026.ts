@@ -450,6 +450,8 @@ export const UM_OCT_2026: EventConfig = {
   brand: {
     logo: '/brand/cendekiawan-white.png',
     logoAlt: 'AWS CendekiAwan',
+    judgeBriefPdf: '/juri/judge-brief.pdf',
+    judgeBriefVideo: '/juri/judge-video-brief.mp4',
     partnerLogos: [{ src: '/brand/aws-white.png', alt: 'AWS' }, { src: '/brand/elitery-white.png', alt: 'Elitery' }],
   },
   categories: structuredClone(categories),

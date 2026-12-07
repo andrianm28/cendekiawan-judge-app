@@ -91,6 +91,7 @@ export function validateConfig(raw: unknown): { config?: EventConfig; errors: Co
   const br = section('brand')
   const brand = {
     logo: path_(br, 'logo', 'brand.'), logoAlt: text(br, 'logoAlt', 'brand.', { optional: true, max: 80 }),
+    judgeBriefPdf: path_(br, 'judgeBriefPdf', 'brand.'), judgeBriefVideo: path_(br, 'judgeBriefVideo', 'brand.'),
     partnerLogos: list('partnerLogos', 0, 6, br, 'brand.').map((l, i) => {
       const o = isObj(l) ? l : {}
       return { src: path_(o, 'src', `brand.partnerLogos[${i}].`), alt: text(o, 'alt', `brand.partnerLogos[${i}].`, { optional: true, max: 80 }) }

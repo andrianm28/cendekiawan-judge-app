@@ -3,7 +3,7 @@
 
 import { openDB, type IDBPDatabase } from 'idb'
 import { EMPTY_DELIBERATION, type Deliberation } from '../domain/deliberation'
-import { currentCriteria, type PartialSheet } from '../domain/scoring'
+import type { PartialSheet } from '../event/rubric'
 import type { TieBreaks } from '../domain/ties'
 
 export type ScoreStatus = 'draft' | 'submitted'
@@ -68,7 +68,8 @@ export class ScoreStore {
     const next: ScoreRecord = {
       teamId,
       judgeId,
-      sheet: currentCriteria({ ...prev?.sheet, ...change.sheet }),
+      // Keys outside the configured rubric are dropped on upload (sync.ts), where the rubric is known.
+      sheet: { ...prev?.sheet, ...change.sheet },
       note: change.note ?? prev?.note ?? '',
       status: change.status ?? prev?.status ?? 'draft',
       version: (prev?.version ?? 0) + 1,

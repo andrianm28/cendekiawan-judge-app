@@ -3,7 +3,7 @@
 
 import type { Deliberation } from '../domain/deliberation'
 import type { RunOrder } from '../domain/runOrder'
-import type { CategoryId } from '../domain/teams'
+import type { EventConfig, ManualAwardValue, StoredConfig } from '../event/types'
 import type { TieBreak, TieBreaks, TieSummary } from '../domain/ties'
 import type { Judge } from '../judges'
 import type { ScoreRecord } from '../storage/scoreStore'
@@ -15,7 +15,7 @@ export const API_URL: string | undefined = import.meta.env.VITE_API_URL || undef
  * captive Wi-Fi a request can hang for minutes; without a limit the tablet would keep
  * showing "Synced" while nothing moves.
  */
-export const TIMEOUT_MS = 8000
+export const TIMEOUT_MS = 8000 // default; Api takes the configured timing.requestTimeoutMs
 
 export type ServerScore = Omit<ScoreRecord, 'synced'>
 
@@ -40,6 +40,8 @@ export interface ServerState {
   scores: ServerScore[]
   runOrder: RunOrder
   serverTime: string
+  /** Version of the stored event configuration; a tablet reloads GET /config when it changes. */
+  configVersion?: number
   /** Changes when the operator resets the event data. */
   epoch: string | null
   /** Ties at the top of a fully scored category; a judge only gets their own category's. */
@@ -70,18 +72,20 @@ export class ApiError extends Error {
 export class Api {
   readonly base: string
   readonly token: string | undefined
-  constructor(base: string, token?: string) {
+  readonly timeoutMs: number
+  constructor(base: string, token?: string, timeoutMs = TIMEOUT_MS) {
     this.base = base.replace(/\/$/, '')
     this.token = token
+    this.timeoutMs = timeoutMs
   }
 
   withToken(token: string) {
-    return new Api(this.base, token)
+    return new Api(this.base, token, this.timeoutMs)
   }
 
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const abort = new AbortController()
-    const timer = setTimeout(() => abort.abort(new Error('No answer from the server')), TIMEOUT_MS)
+    const timer = setTimeout(() => abort.abort(new Error('No answer from the server')), this.timeoutMs)
     try {
       const res = await fetch(this.base + path, {
         method,
@@ -111,12 +115,22 @@ export class Api {
     this.call<ServerScore>('PUT', `/admin/scores/${judgeId}/${teamId}`, { ...r, reason })
   setGroupClosed = (group: number, closed: boolean) =>
     this.call<{ closedGroups: number[] }>('POST', `/admin/groups/${group}`, { closed })
-  updateJudge = (id: string, change: { name?: string; title?: string; group?: number; pin?: string }) => this.call<Judge>('PUT', `/admin/judges/${id}`, change)
-  pickTieWinner = (category: CategoryId, teamId: string) => this.call<TieBreak>('PUT', `/ties/${category}`, { teamId })
+  updateJudge = (id: string, change: { name?: string; title?: string; group?: number; category?: string; pin?: string }) => this.call<Judge>('PUT', `/admin/judges/${id}`, change)
+  pickTieWinner = (category: string, teamId: string) => this.call<TieBreak>('PUT', `/ties/${category}`, { teamId })
   putRunOrder = (body: { order?: string[]; current?: string | null; timer?: 'start' | 'reset' | 'pause' | 'resume'; deliberation?: boolean }) =>
     this.call<RunOrder>('PUT', '/admin/runorder', body)
   resetEventData = (confirm = 'RESET') => this.call<{ epoch: string; scores: number }>('POST', '/admin/reset', { confirm })
   setJudgeAbsent = (id: string, absent: boolean) => this.call<{ absent: string[] }>('POST', `/admin/judges/${id}/absent`, { absent })
   putDeliberation = (d: Deliberation) => this.call<Deliberation>('PUT', '/admin/deliberation', d)
+  /** Public: the event configuration without judges. */
+  config = () => this.call<StoredConfig>('GET', '/config')
+  /** Operator: the configuration with the judge roster (no PINs). */
+  adminConfig = () => this.call<StoredConfig & { config: EventConfig }>('GET', '/admin/config')
+  /** `force` accepts a change that alters the meaning of existing scores (409 has_scores otherwise). New judges' PINs come back once. */
+  putConfig = (config: EventConfig, force = false) =>
+    this.call<StoredConfig & { config: EventConfig; issuedPins: { id: string; name: string; pin: string }[] }>('PUT', '/admin/config', { config, force })
+  loadPreset = (id: string, force = false) =>
+    this.call<StoredConfig & { config: EventConfig; issuedPins: { id: string; name: string; pin: string }[] }>('POST', '/admin/preset', { id, force })
+  setManualAward = (awardId: string, v: Partial<ManualAwardValue>) => this.call<ManualAwardValue & { awardId: string }>('PUT', `/admin/awards/${awardId}`, v)
   audit = () => this.call<AuditEntry[]>('GET', '/admin/audit')
 }

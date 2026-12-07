@@ -25,7 +25,8 @@ export const GRAND_FINALE_DEC_2026: EventConfig = {
       { id: 'day3', label: 'Day 3', date: '2026-12-18', note: '' },
     ],
   },
-  brand: structuredClone(UM_OCT_2026.brand),
+  // The UM judge brief (PDF and video) was made for that event; the finale adds its own.
+  brand: { ...structuredClone(UM_OCT_2026.brand), judgeBriefPdf: '', judgeBriefVideo: '' },
   categories: structuredClone(UM_OCT_2026.categories),
   teams: Array.from({ length: 10 }, (_, i) => placeholder(i + 1)),
   judges: [],

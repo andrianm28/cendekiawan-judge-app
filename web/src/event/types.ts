@@ -78,6 +78,9 @@ export interface EventConfig {
     logo: string
     partnerLogos: { src: string; alt: string }[]
     logoAlt: string
+    /** Judge brief PDF and video for the judges' tablets ('' = not shown). */
+    judgeBriefPdf: string
+    judgeBriefVideo: string
   }
   categories: Category[]
   teams: Team[]

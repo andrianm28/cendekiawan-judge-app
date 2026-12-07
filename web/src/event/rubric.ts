@@ -13,6 +13,20 @@ export type Sheet = Record<string, Level>
 export type PartialSheet = Partial<Record<string, Level>>
 type Ev = Pick<EventConfig, 'rubric'>
 
+export interface Segment { title: string; time: string; criteria: (CriterionConfig & { code: string })[] }
+
+/** Consecutive criteria with the same segment share a heading; codes number the criteria 1..n in order. */
+export function segmentsOf(ev: Ev): Segment[] {
+  const out: Segment[] = []
+  ev.rubric.criteria.forEach((c, i) => {
+    const last = out[out.length - 1]
+    const item = { ...c, code: String(i + 1) }
+    if (last && last.title === c.segment) last.criteria.push(item)
+    else out.push({ title: c.segment, time: c.segmentTime, criteria: [item] })
+  })
+  return out
+}
+
 export const rubricOf = (ev: Ev): Rubric => ({ criteria: ev.rubric.criteria })
 
 export const isComplete = (ev: Ev, s: PartialSheet): s is Sheet => isCompleteSheet(rubricOf(ev), s)
