@@ -1,6 +1,6 @@
 # CendekiAwan Judge App
 
-Tablet judging app for the Grand Finale of AWS CendekiAwan Bedrock AI Solution (UM, 20 Oct 2026).
+Tablet judging app for CendekiAwan live finals: the stage, the judges' tablets and the operator board. Every event-specific value (teams, judges, categories, rubric, awards, texts, timing) is configured by the operator in **Settings** and stored on the server; see [Live app configuration](#live-app-configuration). Presets: the Grand Final of 20 Oct 2026 at UM (the default seed) and the CendekiAwan National Bedrock Hackathon Grand Finale, 16–18 Dec 2026.
 
 ```
 cd web
@@ -13,7 +13,7 @@ npm run build
 ## Two modes
 
 - **Local (no `VITE_API_URL`)**: one device, pick a judge, scores stay in the browser (IndexedDB). This is also the fallback if the venue network fails.
-- **Connected (`VITE_API_URL` set)**: each judge logs in with a PIN on their own tablet. Every tap is saved on the tablet first and synced every few seconds, so a Wi-Fi drop loses nothing. Every judge scores all 20 teams. The operator PIN opens a board that runs the stage (running order, team on stage, pitch timer, which every tablet follows), shows each judge's sheets, closes categories, corrects scores with a logged reason, renames judges, shows the live leaderboard and runs deliberation. After a rehearsal (UAT), the operator's **Reset event data** (type RESET) wipes scores, ties, closed categories, running order, deliberation and the change log on the server and on every tablet; judges, names and PINs stay. If a category's top finals end equal, the judge who owns that category picks the winner on their tablet.
+- **Connected (`VITE_API_URL` set)**: each judge logs in with a PIN on their own tablet. Every tap is saved on the tablet first and synced every few seconds, so a Wi-Fi drop loses nothing. Every judge scores every team. The operator PIN opens a board that runs the stage (running order, team on stage, pitch timer, which every tablet follows), shows each judge's sheets, closes categories, corrects scores with a logged reason, renames judges, shows the live leaderboard and runs deliberation. After a rehearsal (UAT), the operator's **Reset event data** (type the configured reset phrase, default RESET) wipes scores, ties, closed categories, running order, deliberation and the change log on the server and on every tablet; judges, names and PINs stay. If a category's top finals end equal, the judge who owns that category picks the winner on their tablet.
 
 The connected build also installs a small service worker (`web/public/sw.js`), so a tablet that reloads while the Wi-Fi is down still opens the app and its saved scores.
 
@@ -28,7 +28,7 @@ cd api && npm install && npm run dev                     # API on :8787, in-memo
 cd web && VITE_API_URL=http://localhost:8787 npm run dev
 ```
 
-Demo PINs: judges 1–5 `111111` … `555555`, operator `99999999`.
+Demo PINs: judges `111111`, `222222`, … in roster order (UM preset: 5 judges), operator `99999999`. `EVENT_PRESET=grand-finale-dec-2026 npm run dev` starts the API on the Grand Finale preset (no judges: add them in Settings).
 
 ## Deploy to AWS (SAM)
 
@@ -36,7 +36,8 @@ Demo PINs: judges 1–5 `111111` … `555555`, operator `99999999`.
 cd api
 npm install && npm test && npm run build
 sam deploy --guided --template-file template.yaml        # asks for TokenSecret (32+ random chars)
-TABLE_NAME=<TableName output> npm run seed               # prints the 5 judge PINs and the operator PIN once
+TABLE_NAME=<TableName output> npm run seed               # prints the judge PINs and the operator PIN once
+# PRESET=grand-finale-dec-2026 also stores that preset as the configuration (only if none is stored) and seeds no judges
 
 cd ../web
 VITE_API_URL=<ApiUrl output> npm run build
@@ -47,9 +48,50 @@ aws s3 cp dist/sw.js s3://<WebBucketName output>/sw.js --cache-control no-cache 
 Open the `WebUrl` output on each tablet. To lock CORS to the site, redeploy with `AllowedOrigin=<WebUrl>`.
 Re-running the seed issues new PINs and keeps judge names the operator changed.
 
+## Live app configuration
+
+Nothing about one event is hard-coded in the live app. The operator edits everything in **Settings** on the operator board (typed forms, inline errors, a rubric editor with a live weight preview, **Load preset**, a finalists import, JSON export and import). The configuration is stored on the server (DynamoDB `META`/`config`, versioned, every change audited as `config_update` / `load_preset`); judge accounts and PIN hashes stay in `META`/`judges`. Until something is stored, the *UM Oct 2026* preset is the seed, so an existing deployment behaves as before. Presets live only in `web/src/event/presets/`; design in [ADR 0014](docs/adr/0014-grand-finale-event-config.md).
+
+| Field | Meaning |
+| --- | --- |
+| `event.name`, `title`, `subtitle`, `dateRange`, `venue`, `timezone` | Shown on the login, home, stage screen, print sheets and deliberation |
+| `event.days[{id,label,date,note}]` | Days and sessions, free-form (shown in Settings and kept with the record) |
+| `brand.logo`, `logoAlt`, `printLogo`, `partnerLogos[{src,alt}]`, `judgeBriefPdf`, `judgeBriefVideo` | Image and file paths (`/…` or `https://…`); empty brief paths hide the brief |
+| `categories[{id,name,image}]` | Categories in presenting order; each is a showcase block (group number = position). `image` is the key visual |
+| `teams[{id,order,category,university,universityFull,teamName,appName,appUrl,deckUrl,videoUrl}]` | Finalists; `order` is the default running order inside a category; `appUrl` is the stage-screen QR |
+| `judges[{id,name,title,category,absent}]` | Any number. `category` (optional) = the category whose top tie they break. New judges get a PIN on save, shown once; **New PIN** rotates it |
+| `pitch.seconds`, `warnSeconds`, `pausable` | Pitch timer length, amber threshold, whether the operator can pause |
+| `rubric.levelNames`, `criteria[{key,name,segment,segmentTime,question,subtotal,points,levels}]`, `noteMaxLen`, `showWeights`, `tieHelpKeys` | Final = round-half-up(100 × Σ(points × level) ÷ (4 × Σ points)); consecutive criteria with the same `segment` share a heading; `subtotal` labels (UM: C1, C2) are operator-only averages; `tieHelpKeys` are shown to whoever breaks a tie |
+| `awards.mode` | `category-winners` (each category's winner, ordered by score; the UM format) or `overall-top-n` (the N best overall) |
+| `awards.ranks[{id,name}]`, `announce`, `manual[{id,name}]` | Rank awards (rank 1 first; in overall mode the list length is N), MC order (`last-first` or `first-first`), awards decided by hand (People's Choice) |
+| `deliberation.windowText`, `startTime`, `endTime`, `tieBreaks` | Shown on the deliberation screen; `tieBreaks: false` never puts an exact tie to anyone |
+| `texts.*` | Every login, judge, stage and operator label in `web/src/event/texts.ts`, `{placeholders}` allowed, including the login hint and the reset phrases |
+| `limits.*` | `maxTeams`, `maxJudges`, `maxText`, `maxUrl`, `pinLength`, `sessionDays`, `loginMaxFailures`, `loginWindowMinutes`, `minPanel` (judges who must stay when one is marked absent) |
+| `timing.*` | `syncMs` (tablet), `pollMs` (operator), `stageMs` (stage screen), `requestTimeoutMs`, `liveMs` (judge shown online) |
+| `csv.*` | `scoresFilename`, `resultsFilename`, `backupFilename` |
+
+Rules: wording, names, links, dates, texts, limits and timing can always change. Once sheets exist, changing the rubric's keys or points, the team ids or their categories, the category ids or order, or the award structure is refused with 409 `has_scores`; tick **Force** to do it anyway (audited; the event data is then reset because old sheets no longer fit). Removing a judge who has scored also needs Force. After the lock, structural changes are refused with 423.
+
+API: `GET /config` (public: configuration without judges), `GET /admin/config` (with the judge roster, no PINs), `PUT /admin/config {config, force?}` (400 `bad_config` with every error and path; response holds `issuedPins` for new judges), `POST /admin/preset {id, force?}`, `PUT /admin/awards/{awardId} {teamId?, text?}` (manual awards, also after the lock), `PUT /ties/_overall {teamId}` (operator only: a tie across the cut line in overall mode). `/state` now carries `configVersion`; judge objects carry `category` beside `group`.
+
+### Grand Finale runbook (16–18 Dec 2026)
+
+1. **Deploy** as in [Deploy to AWS (SAM)](#deploy-to-aws-sam); `PRESET=grand-finale-dec-2026 TABLE_NAME=… npm run seed` sets the operator PIN (and the preset if nothing is stored yet).
+2. **Load the preset.** Operator board → **Settings** → Load preset: *Grand Finale Dec 2026*. Check event name, dates, venue and days.
+3. **Import the finalists.** In Round 1, open the final stage (Top 10 selection) and press **CSV**. In Settings → Teams → paste or upload that file, keep Top N = 10, press **Import finalists from Round 1 Top 10 export**, check the matched columns and the list, then **Use these 10 teams**. Fix categories, order, long university names and app links in the table if needed.
+4. **Judges.** Add every judge (name, role; optionally the category they own). Save: the PINs are shown **once**. Hand them out in person.
+5. **Awards and rubric.** Overall Top 3 (Winner, 1st runner-up, 2nd runner-up) and People's Choice are preset; rename or add awards, set the pitch length. Save.
+6. **Rehearse**, then **Reset event data** with the reset phrase. Judges and PINs stay.
+7. **On the day**: the operator runs the stage (Start with first team, Start timer, Next team), the stage screen follows at `/?screen=stage`. Judges' tablets open the team on stage.
+8. **Deliberation**: open the judges' deliberation if scores may change; in Deliberation, settle a tie at the cut line if one is shown, pick the People's Choice, **Lock result**, print the MC sheet (lowest rank first).
+
+### How Round 1 results feed the finale
+
+The import (`web/src/event/finalists.ts`) reads the Round 1 stage CSV written by `web/src/round1/domain/exportCsv.ts` (`Rank, Entry, Team, App, University, Category, Final, Judges done, …`, any header labels from Round 1's `csv.headers` that match the usual names), undoes its formula quoting, sorts by Rank, keeps the Top N, and maps `Category` by id or name onto the configured categories (or creates them). JSON lists and other CSVs work too; columns are matched by name (`team`, `app`, `university`/`organisation`, `category`, `appUrl`, …). Round 1 entry ids become team ids. Nothing is saved until the operator presses Save.
+
 ## Round 1 (async judging)
 
-Round 1 shortlists team entries in stages (by default about 90 entries to a Top 30, then a Top 10). Judges score on their own phone or laptop, at their own time, from each team's deck (PDF), demo video and app link. There is no timer or running order. By default each entry gets 5 judges (k = 5), judge loads differ by at most 1, and an entry's score is the average of its submitted sheets (rounded half-up once). Exact ties across the cut line are flagged for the operator, never broken automatically. The rules are in [ADR 0012](docs/adr/0012-round1-async-judging.md) and [ADR 0013](docs/adr/0013-round1-config-and-stages.md). The Grand Final app is unchanged.
+Round 1 shortlists team entries in stages (by default about 90 entries to a Top 30, then a Top 10). Judges score on their own phone or laptop, at their own time, from each team's deck (PDF), demo video and app link. There is no timer or running order. By default each entry gets 5 judges (k = 5), judge loads differ by at most 1, and an entry's score is the average of its submitted sheets (rounded half-up once). Exact ties across the cut line are flagged for the operator, never broken automatically. The rules are in [ADR 0012](docs/adr/0012-round1-async-judging.md) and [ADR 0013](docs/adr/0013-round1-config-and-stages.md). The live app has its own configuration (below); Round 1's Top 10 export is imported into it.
 
 ### Modes
 
