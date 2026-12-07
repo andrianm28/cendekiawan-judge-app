@@ -1,0 +1,134 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { CRITERIA, type ScoreSheet } from '../domain/scoring'
+import { createMockApi, computeResults, SEED_ENTRIES } from './mockApi'
+import { applyEdit, autoAssign, mergeServer, progress, queue, type LocalSheet } from './logic'
+import { SheetStore, syncJudge, type KV } from './sync'
+import { ApiError, type SheetRecord } from './types'
+import type { Round1Api } from './api'
+
+const full = (l: 1 | 2 | 3 | 4): ScoreSheet => Object.fromEntries(CRITERIA.map((k) => [k, l])) as ScoreSheet
+const mem = (): KV => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } }
+const rec = (entryId: string, version: number, status: 'draft' | 'submitted' = 'draft'): SheetRecord => ({ entryId, judgeId: 'j1', sheet: full(3), note: '', status, version })
+const local = (version: number, synced: boolean): LocalSheet => ({ sheet: full(2), note: 'x', status: 'draft', version, synced })
+
+describe('queue and progress', () => {
+  const sheets = { e01: { ...local(2, true), status: 'submitted' as const, sheet: full(4) }, e02: local(1, false), e06: { ...local(1, true), sheet: {}, note: '' } }
+  it('derives status per entry and filters by category', () => {
+    const q = queue(SEED_ENTRIES, sheets)
+    expect(q.find((i) => i.entry.id === 'e01')).toMatchObject({ status: 'submitted', final: 100 })
+    expect(q.find((i) => i.entry.id === 'e02')).toMatchObject({ status: 'draft', scored: 8 })
+    expect(q.find((i) => i.entry.id === 'e06')!.status).toBe('todo')
+    expect(queue(SEED_ENTRIES, sheets, 'health').every((i) => i.entry.category === 'health')).toBe(true)
+  })
+  it('counts submitted', () => {
+    expect(progress(queue(SEED_ENTRIES, sheets))).toEqual({ submitted: 1, total: 12, percent: 8 })
+    expect(progress([])).toEqual({ submitted: 0, total: 0, percent: 0 })
+  })
+  it('editing a submitted sheet makes it a draft with a higher version', () => {
+    const next = applyEdit({ ...local(3, true), status: 'submitted' }, { note: 'y' })
+    expect(next).toMatchObject({ status: 'draft', version: 4, synced: false, note: 'y' })
+  })
+})
+
+describe('mergeServer', () => {
+  it('adopts a sheet the device does not have', () => {
+    expect(mergeServer({}, [rec('e01', 2)], false).sheets.e01).toMatchObject({ version: 2, synced: true })
+  })
+  it('keeps unsynced local edits that are newer than the server', () => {
+    const r = mergeServer({ e01: local(3, false) }, [rec('e01', 2)], false)
+    expect(r.sheets.e01.note).toBe('x')
+    expect(r.replaced).toEqual([])
+  })
+  it('server wins on an equal or newer version (operator correction) and reports it', () => {
+    const r = mergeServer({ e01: local(2, false) }, [rec('e01', 2)], false)
+    expect(r.sheets.e01).toMatchObject({ synced: true, note: '' })
+    expect(r.replaced).toEqual(['e01'])
+  })
+  it('takes a newer server version over a synced local copy', () => {
+    expect(mergeServer({ e01: local(1, true) }, [rec('e01', 5)], false).sheets.e01.version).toBe(5)
+  })
+  it('a locked round always takes the server copy', () => {
+    expect(mergeServer({ e01: local(9, false) }, [rec('e01', 2)], true).sheets.e01).toMatchObject({ version: 2, synced: true })
+  })
+})
+
+describe('autoAssign', () => {
+  it('is balanced within 1 and conflict-free', () => {
+    const api = createMockApi()
+    return api.login('99999999').then(async (a) => {
+      const admin = api.withToken(a.token)
+      const st = await admin.adminState()
+      const load = st.judges.map((j) => Object.values(st.assignments).filter((x) => x.includes(j.id)).length)
+      expect(Math.max(...load) - Math.min(...load)).toBeLessThanOrEqual(1)
+      for (const e of st.entries) {
+        expect(st.assignments[e.id]).toHaveLength(3)
+        for (const id of st.assignments[e.id]) expect(st.judges.find((j) => j.id === id)!.affiliation).not.toBe(e.university)
+      }
+    })
+  })
+  it('reports instead of silently breaking the conflict rule', () => {
+    const judges = [{ id: 'a', name: 'A', title: '', affiliation: 'U' }]
+    const r = autoAssign([{ ...SEED_ENTRIES[0], university: 'U' }], judges, 1)
+    expect(r.problems).toHaveLength(1)
+    expect(r.assignments[SEED_ENTRIES[0].id]).toEqual([])
+  })
+})
+
+describe('mock API behaves like the contract', () => {
+  let judge: Round1Api, admin: Round1Api
+  beforeEach(async () => {
+    const base = createMockApi()
+    judge = base.withToken((await base.login('111111')).token)
+    admin = base.withToken((await base.login('99999999')).token)
+  })
+  it('rejects a wrong PIN and shows a judge only assigned entries', async () => {
+    await expect(createMockApi().login('000000')).rejects.toMatchObject({ status: 401 })
+    const st = await judge.judgeState()
+    const all = await admin.adminState()
+    expect(st.entries.map((e) => e.id).sort()).toEqual(all.entries.filter((e) => all.assignments[e.id].includes('j1')).map((e) => e.id).sort())
+    const other = all.entries.find((e) => !all.assignments[e.id].includes('j1'))!
+    await expect(judge.saveScore(other.id, { sheet: full(3), note: '', status: 'draft', version: 1 })).rejects.toMatchObject({ status: 403 })
+  })
+  it('applies the version rule and returns current on 409', async () => {
+    const id = (await judge.judgeState()).entries[0].id
+    await judge.saveScore(id, { sheet: full(3), note: '', status: 'draft', version: 2 })
+    const err = await judge.saveScore(id, { sheet: full(1), note: '', status: 'draft', version: 2 }).catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 409, current: { version: 2 } })
+  })
+  it('refuses writes after lock', async () => {
+    const id = (await judge.judgeState()).entries[0].id
+    await admin.setLocked(true)
+    await expect(judge.saveScore(id, { sheet: full(3), note: '', status: 'draft', version: 1 })).rejects.toMatchObject({ status: 423 })
+  })
+  it('ranks only complete entries and cuts at Top N with tie flag', () => {
+    const assignments: Record<string, string[]> = { e01: ['j1'], e02: ['j1'], e03: ['j1'], e04: ['j1', 'j2'] }
+    const sheets = new Map<string, SheetRecord>()
+    const put = (j: string, e: string, l: 1 | 2 | 3 | 4) => sheets.set(`${j}|${e}`, { ...rec(e, 1, 'submitted'), judgeId: j, sheet: full(l) })
+    put('j1', 'e01', 4); put('j1', 'e02', 3); put('j1', 'e03', 3); put('j1', 'e04', 4)
+    const entries = SEED_ENTRIES.slice(0, 4)
+    const r = computeResults({ entries, assignments, sheets }, 2)
+    expect(r.ranked.map((x) => x.entryId)).toEqual(['e01', 'e02', 'e03'])
+    expect(r.incomplete).toEqual([{ entryId: 'e04', judgesDone: 1, judgesTotal: 2 }])
+    expect(r.cutLine.tiedAcrossCut.sort()).toEqual(['e02', 'e03'])
+  })
+})
+
+describe('syncJudge (local first)', () => {
+  it('saves on the device, then uploads and marks synced; offline keeps it waiting', async () => {
+    const base = createMockApi()
+    const api = base.withToken((await base.login('111111')).token)
+    const id = (await api.judgeState()).entries[0].id
+    const store = new SheetStore(mem(), 'j1')
+    store.edit(id, { sheet: full(4) as never })
+    expect(store.load().sheets[id].synced).toBe(false)
+
+    const down = { ...api, judgeState: () => Promise.reject(new Error('offline')) } as unknown as Round1Api
+    const off = await syncJudge(down, store)
+    expect(off).toMatchObject({ online: false, waiting: 1 })
+
+    const ok = await syncJudge(api, store)
+    expect(ok).toMatchObject({ online: true, waiting: 0 })
+    expect((await api.judgeState()).sheets[0]).toMatchObject({ entryId: id, version: 1 })
+  })
+})
