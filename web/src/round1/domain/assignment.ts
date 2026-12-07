@@ -3,12 +3,17 @@
 // then a local-search pass that moves assignments from the busiest to the idlest judge until
 // loads differ by at most 1. Problems are reported, never hidden.
 
+import type { Round1Config } from './defaults'
 import type { AssignmentPlan, AssignmentProblem, Assignments, Entry, Judge } from './types'
 
-export const hasConflict = (e: Entry, j: Judge): boolean =>
-  e.university.trim().toLowerCase() === j.affiliation.trim().toLowerCase()
+export type ConflictRule = Round1Config['conflictRule']
+
+/** A conflict of interest per the configured rule: the entry's field equals the judge's field (ignoring case). Always false when the rule is off. */
+export const hasConflict = (e: Entry, j: Judge, rule: ConflictRule): boolean =>
+  rule.enabled && String(e[rule.entryField]).trim().toLowerCase() === String(j[rule.judgeField]).trim().toLowerCase()
 
 export interface PlanInput {
+  rule: ConflictRule
   entries: Entry[]
   /** Judges who may take work (not absent). */
   judges: Judge[]
@@ -19,7 +24,7 @@ export interface PlanInput {
   movable?: (entryId: string, judgeId: string) => boolean
 }
 
-export function planAssignments({ entries, judges, k, keep = {}, movable = () => false }: PlanInput): AssignmentPlan {
+export function planAssignments({ rule, entries, judges, k, keep = {}, movable = () => false }: PlanInput): AssignmentPlan {
   const problems: AssignmentProblem[] = []
   const ids = new Set(judges.map((j) => j.id))
   const byId = new Map(judges.map((j) => [j.id, j]))
@@ -30,7 +35,7 @@ export function planAssignments({ entries, judges, k, keep = {}, movable = () =>
     out[e.id] = [...(keep[e.id] ?? [])]
     for (const id of out[e.id]) if (ids.has(id)) load.set(id, load.get(id)! + 1)
   }
-  const eligible = (e: Entry) => judges.filter((j) => !hasConflict(e, j) && !out[e.id].includes(j.id))
+  const eligible = (e: Entry) => judges.filter((j) => !hasConflict(e, j, rule) && !out[e.id].includes(j.id))
   if (judges.length < k) problems.push({ code: 'not_enough_judges', message: `${judges.length} judges cannot cover k=${k}` })
 
   const order = [...entries].sort((a, b) => eligible(a).length - eligible(b).length || a.id.localeCompare(b.id))
@@ -56,7 +61,7 @@ export function planAssignments({ entries, judges, k, keep = {}, movable = () =>
         if (load.get(hi.id)! - load.get(lo.id)! < 2) continue
         for (const e of entries) {
           const list = out[e.id]
-          if (!list.includes(hi.id) || list.includes(lo.id) || hasConflict(e, byId.get(lo.id)!)) continue
+          if (!list.includes(hi.id) || list.includes(lo.id) || hasConflict(e, byId.get(lo.id)!, rule)) continue
           if ((keep[e.id] ?? []).includes(hi.id) && !movable(e.id, hi.id)) continue
           out[e.id] = list.map((x) => (x === hi.id ? lo.id : x))
           load.set(hi.id, load.get(hi.id)! - 1)
@@ -76,10 +81,10 @@ export function planAssignments({ entries, judges, k, keep = {}, movable = () =>
 }
 
 /** The judges in `judgeIds` that conflict with the entry. */
-export function conflictsIn(entry: Entry, judgeIds: string[], judges: Judge[]): string[] {
+export function conflictsIn(rule: ConflictRule, entry: Entry, judgeIds: string[], judges: Judge[]): string[] {
   return judgeIds.filter((id) => {
     const j = judges.find((x) => x.id === id)
-    return j !== undefined && hasConflict(entry, j)
+    return j !== undefined && hasConflict(entry, j, rule)
   })
 }
 

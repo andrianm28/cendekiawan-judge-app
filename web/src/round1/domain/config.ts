@@ -1,0 +1,200 @@
+// Round 1 configuration: validation, change classification and the few helpers the UI and API share.
+// The shape and the seed values are in ./defaults. Pure: no I/O.
+
+import {
+  CSV_HEADER_KEYS, DEFAULT_CONFIG, DEFAULT_TEXTS, defaultConfig,
+  type CriterionConfig, type Round1Config, type StageConfig, type TextKey,
+} from './defaults'
+
+export interface ConfigError { path: string; message: string }
+
+/** A stored configuration: versioned, bumped by every successful update. */
+export interface StoredConfig { version: number; updatedAt: string; config: Round1Config }
+
+/** What the login screen may read without a PIN. */
+export interface PublicConfig {
+  eventName: string
+  roundTitle: string
+  subtitle: string
+  pinLength: number
+  texts: Pick<Round1Config['texts'], 'loginTitle' | 'loginHint' | 'loginButton' | 'loginChecking' | 'wrongPin' | 'unreachable' | 'pinDelete'>
+}
+
+export const publicConfig = (c: Round1Config): PublicConfig => ({
+  eventName: c.eventName, roundTitle: c.roundTitle, subtitle: c.subtitle, pinLength: c.limits.pinLength,
+  texts: {
+    loginTitle: c.texts.loginTitle, loginHint: c.texts.loginHint, loginButton: c.texts.loginButton, loginChecking: c.texts.loginChecking,
+    wrongPin: c.texts.wrongPin, unreachable: c.texts.unreachable, pinDelete: c.texts.pinDelete,
+  },
+})
+
+const ID = /^[a-z0-9][a-z0-9_-]{0,29}$/
+const KEY = /^[a-z][a-z0-9_]{0,19}$/
+const ENTRY_FIELDS = ['university', 'teamName', 'appName', 'category'] as const
+const JUDGE_FIELDS = ['affiliation', 'title', 'name'] as const
+
+type Obj = Record<string, unknown>
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * Check a configuration (typically imported JSON). Missing `texts` and `csv.headers` entries take the
+ * default; every other field is required. Returns every error, with a path such as `stages[1].cutN`.
+ */
+export function validateConfig(raw: unknown): { config?: Round1Config; errors: ConfigError[] } {
+  const errors: ConfigError[] = []
+  const err = (path: string, message: string) => void errors.push({ path, message })
+  if (!isObj(raw)) return { errors: [{ path: '', message: 'The configuration must be a JSON object' }] }
+  const known = Object.keys(DEFAULT_CONFIG)
+  for (const k of Object.keys(raw)) if (!known.includes(k)) err(k, 'Unknown field')
+
+  const text = (o: Obj, k: string, path: string, opts: { optional?: boolean; max?: number } = {}): string => {
+    const v = o[k]
+    if (typeof v !== 'string') { err(`${path}${k}`, 'Must be text'); return '' }
+    const t = v.trim()
+    if (!t && !opts.optional) err(`${path}${k}`, 'Must not be empty')
+    if (t.length > (opts.max ?? 300)) err(`${path}${k}`, `At most ${opts.max ?? 300} characters`)
+    return t
+  }
+  const int = (o: Obj, k: string, path: string, min: number, max: number): number => {
+    const v = o[k]
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) { err(`${path}${k}`, `Must be a whole number from ${min} to ${max}`); return min }
+    return v
+  }
+  const section = (k: string): Obj => {
+    const v = raw[k]
+    if (!isObj(v)) { err(k, 'Missing or not an object'); return {} }
+    return v
+  }
+  const list = (k: string, min: number, max: number): unknown[] => {
+    const v = raw[k]
+    if (!Array.isArray(v) || v.length < min || v.length > max) { err(k, `Must be a list of ${min} to ${max} items`); return [] }
+    return v
+  }
+  const date = (k: string): string => {
+    const v = text(raw, k, '', { optional: true, max: 40 })
+    if (v && Number.isNaN(Date.parse(v))) err(k, 'Must be an ISO date-time such as 2026-12-08T04:00:00Z, or empty')
+    return v
+  }
+
+  const eventName = text(raw, 'eventName', '', { max: 120 })
+  const roundTitle = text(raw, 'roundTitle', '', { max: 120 })
+  const subtitle = text(raw, 'subtitle', '', { optional: true, max: 200 })
+  const deadlineAt = date('deadlineAt')
+  const announceAt = date('announceAt')
+
+  const seenCat = new Set<string>()
+  const categories = list('categories', 1, 30).map((c, i) => {
+    const o = isObj(c) ? c : {}
+    const p = `categories[${i}].`
+    const id = text(o, 'id', p, { max: 30 })
+    if (id && !ID.test(id)) err(`${p}id`, 'Use lower-case letters, digits, - and _')
+    if (seenCat.has(id)) err(`${p}id`, `Duplicate category id ${id}`)
+    seenCat.add(id)
+    return { id, name: text(o, 'name', p, { max: 60 }) }
+  })
+
+  const cr = section('conflictRule')
+  const enabled = cr.enabled
+  if (typeof enabled !== 'boolean') err('conflictRule.enabled', 'Must be true or false')
+  const entryField = ENTRY_FIELDS.includes(cr.entryField as never) ? (cr.entryField as (typeof ENTRY_FIELDS)[number]) : (err('conflictRule.entryField', `One of ${ENTRY_FIELDS.join(', ')}`), 'university')
+  const judgeField = JUDGE_FIELDS.includes(cr.judgeField as never) ? (cr.judgeField as (typeof JUDGE_FIELDS)[number]) : (err('conflictRule.judgeField', `One of ${JUDGE_FIELDS.join(', ')}`), 'affiliation')
+
+  const seenStage = new Set<string>()
+  const stages: StageConfig[] = list('stages', 1, 5).map((s, i) => {
+    const o = isObj(s) ? s : {}
+    const p = `stages[${i}].`
+    const id = text(o, 'id', p, { max: 30 })
+    if (id && !ID.test(id)) err(`${p}id`, 'Use lower-case letters, digits, - and _')
+    if (seenStage.has(id)) err(`${p}id`, `Duplicate stage id ${id}`)
+    seenStage.add(id)
+    const source = o.source === 'all' || o.source === 'shortlist-of-previous' ? o.source : (err(`${p}source`, "Must be 'all' or 'shortlist-of-previous'"), 'all')
+    if (i === 0 && source !== 'all') err(`${p}source`, 'The first stage must use all entries')
+    if (i > 0 && source !== 'shortlist-of-previous') err(`${p}source`, 'Later stages must use the previous stage\'s shortlist')
+    return { id, name: text(o, 'name', p, { max: 60 }), cutN: int(o, 'cutN', p, 1, 1000), kPerEntry: int(o, 'kPerEntry', p, 1, 20), source }
+  })
+  stages.forEach((s, i) => { if (i > 0 && s.cutN > stages[i - 1].cutN) err(`stages[${i}].cutN`, `Cannot be larger than the previous stage's cut (${stages[i - 1].cutN})`) })
+
+  const ru = section('rubric')
+  const ln = Array.isArray(ru.levelNames) ? ru.levelNames : []
+  if (ln.length !== 4 || ln.some((x) => typeof x !== 'string' || !x.trim() || x.length > 30)) err('rubric.levelNames', 'Four non-empty names of at most 30 characters')
+  const seenKey = new Set<string>()
+  const critRaw = Array.isArray(ru.criteria) ? ru.criteria : (err('rubric.criteria', 'Must be a list'), [])
+  if (critRaw.length < 1 || critRaw.length > 30) err('rubric.criteria', 'Between 1 and 30 criteria')
+  const criteria: CriterionConfig[] = critRaw.map((c: unknown, i: number) => {
+    const o = isObj(c) ? c : {}
+    const p = `rubric.criteria[${i}].`
+    const key = text(o, 'key', p, { max: 20 })
+    if (key && !KEY.test(key)) err(`${p}key`, 'Start with a letter; then a-z, 0-9 and _')
+    if (seenKey.has(key)) err(`${p}key`, `Duplicate key ${key}`)
+    seenKey.add(key)
+    const lv = isObj(o.levels) ? o.levels : (err(`${p}levels`, 'Missing'), {})
+    const levels = Object.fromEntries(['1', '2', '3', '4'].map((l) => [l, text(lv, l, `${p}levels.`, { max: 300 })])) as CriterionConfig['levels']
+    return {
+      key, name: text(o, 'name', p, { max: 60 }), segment: text(o, 'segment', p, { max: 60 }), question: text(o, 'question', p, { max: 300 }),
+      points: int(o, 'points', p, 1, 1000), levels,
+    }
+  })
+  const noteMaxLen = int(ru, 'noteMaxLen', 'rubric.', 0, 2000)
+  if (typeof ru.showWeights !== 'boolean') err('rubric.showWeights', 'Must be true or false')
+
+  const tx = section('texts')
+  for (const k of Object.keys(tx)) if (!(k in DEFAULT_TEXTS)) err(`texts.${k}`, 'Unknown text')
+  const texts = { ...DEFAULT_TEXTS } as Record<TextKey, string>
+  for (const k of Object.keys(DEFAULT_TEXTS) as TextKey[]) {
+    if (k in tx) {
+      const v = tx[k]
+      if (typeof v !== 'string' || v.length > 400) err(`texts.${k}`, 'Must be text of at most 400 characters')
+      else if (!v.trim() && k !== 'loginHint') err(`texts.${k}`, 'Must not be empty')
+      else texts[k] = v
+    }
+  }
+  if (texts.resetPhrase === texts.resetLockedPhrase) err('texts.resetLockedPhrase', 'Must differ from resetPhrase')
+
+  const li = section('limits')
+  const limits = {
+    maxEntries: int(li, 'maxEntries', 'limits.', 1, 5000), maxJudges: int(li, 'maxJudges', 'limits.', 1, 500),
+    maxText: int(li, 'maxText', 'limits.', 20, 2000), maxUrl: int(li, 'maxUrl', 'limits.', 50, 2000),
+    pinLength: int(li, 'pinLength', 'limits.', 4, 8), sessionDays: int(li, 'sessionDays', 'limits.', 1, 3650),
+    loginMaxFailures: int(li, 'loginMaxFailures', 'limits.', 3, 1000), loginWindowMinutes: int(li, 'loginWindowMinutes', 'limits.', 1, 1440),
+  }
+  const ti = section('timing')
+  const timing = {
+    syncMs: int(ti, 'syncMs', 'timing.', 1000, 600000), pollMs: int(ti, 'pollMs', 'timing.', 2000, 600000),
+    requestTimeoutMs: int(ti, 'requestTimeoutMs', 'timing.', 2000, 120000), tokenCheckMs: int(ti, 'tokenCheckMs', 'timing.', 5000, 3600000),
+  }
+
+  const cs = section('csv')
+  const filename = text(cs, 'filename', 'csv.', { max: 80 })
+  if (filename && !/^[\w.-]+\.csv$/.test(filename)) err('csv.filename', 'A plain file name ending in .csv')
+  const hd = isObj(cs.headers) ? cs.headers : (err('csv.headers', 'Missing'), {})
+  for (const k of Object.keys(hd)) if (!(CSV_HEADER_KEYS as readonly string[]).includes(k)) err(`csv.headers.${k}`, 'Unknown header')
+  const headers = { ...DEFAULT_CONFIG.csv.headers }
+  for (const k of CSV_HEADER_KEYS) if (k in hd) headers[k] = text(hd, k, 'csv.headers.', { max: 80 })
+
+  if (errors.length) return { errors }
+  return {
+    errors,
+    config: {
+      eventName, roundTitle, subtitle, deadlineAt, announceAt, categories,
+      conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
+      rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
+      texts, limits, timing, csv: { filename, headers },
+    },
+  }
+}
+
+/**
+ * Whether two configurations score differently: the rubric's criteria (keys, order, points) or the stages
+ * (ids, cut, k, source). Wording, labels, dates, categories and limits never change a score.
+ */
+export function scoringChanged(a: Round1Config, b: Round1Config): boolean {
+  const crit = (c: Round1Config) => JSON.stringify(c.rubric.criteria.map((x) => [x.key, x.points]))
+  return crit(a) !== crit(b) || JSON.stringify(a.stages) !== JSON.stringify(b.stages)
+}
+
+/** Top-level sections that differ, for the audit log. */
+export const changedSections = (a: Round1Config, b: Round1Config): string[] =>
+  (Object.keys(a) as (keyof Round1Config)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+
+export const stageOf = (c: Round1Config, id: string): StageConfig | undefined => c.stages.find((s) => s.id === id)
+export { defaultConfig }

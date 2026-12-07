@@ -4,7 +4,7 @@
 //   TABLE_NAME=... ROSTER=roster.json npm run seed:round1     (roster.json = { entries, judges })
 //
 // ADMIN_PIN (4-8 digits) is used if set, otherwise an 8-digit PIN is generated. With ROSTER the
-// roster is imported and each judge's random 6-digit PIN is printed ONCE; only salted hashes are stored.
+// roster is imported and each judge's random PIN (limits.pinLength digits from the configuration) is printed ONCE; only salted hashes are stored.
 // Without ROSTER, import later from the operator screen (PUT /r1/admin/import).
 
 import { readFileSync } from 'node:fs'
@@ -15,6 +15,7 @@ import { dynamoR1Store } from '../src/round1/store'
 
 const table = process.env.TABLE_NAME
 if (!table) throw new Error('Set TABLE_NAME')
+// Technical constant: the generated operator PIN has 8 digits (the longest the login accepts).
 const adminPin = process.env.ADMIN_PIN ?? String(randomInt(10_000_000, 100_000_000))
 if (!/^\d{4,8}$/.test(adminPin)) throw new Error('ADMIN_PIN must be 4 to 8 digits')
 

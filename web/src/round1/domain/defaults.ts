@@ -1,23 +1,233 @@
-// Event defaults for Round 1, in one place. Shared by the API (api/src/round1) and the web app.
-// shortcut: these are compile-time constants; a later task replaces this module with
-// admin-edited event config (k, cut sizes, categories, stages, ...). Read event values from
-// here, never inline them elsewhere.
+// Seed values for the Round 1 configuration, in one place. They are used only when the operator has
+// not stored a configuration (GET /r1/config falls back to DEFAULT_CONFIG; the operator's Settings
+// tab edits it, and "Reset to defaults" returns here). Shared by the API and the web app.
+// Nothing outside this module (and ./demo.ts for demo data) may hold an event value.
 
-/** Judges per entry when the operator does not choose k. */
-export const DEFAULT_K = 5
+export type LevelText = Record<'1' | '2' | '3' | '4', string>
 
-/** Size of the cut line (Top N) when the caller does not pass one. */
-export const DEFAULT_TOP_N = 30
+export interface CriterionConfig {
+  /** Stable id of the criterion in stored sheets: a-z, 0-9, _ (starts with a letter). */
+  key: string
+  name: string
+  /** Criteria with the same consecutive segment are shown under one heading. */
+  segment: string
+  question: string
+  /** Weight of this criterion; the final score is 100 x sum(points x level) / (4 x sum(points)). */
+  points: number
+  levels: LevelText
+}
 
-/** Entry categories: id (stored, validated on import) and label (shown). */
-export const CATEGORIES = [
-  { id: 'education', name: 'Education' },
-  { id: 'health', name: 'Health' },
-  { id: 'environment', name: 'Environment' },
-  { id: 'finance', name: 'Finance' },
-  { id: 'govtech', name: 'GovTech' },
-] as const
+export interface StageConfig {
+  id: string
+  name: string
+  /** Size of the cut line: the shortlist that leaves this stage. */
+  cutN: number
+  /** Judges per entry (default for auto-assign). */
+  kPerEntry: number
+  /** 'all': every imported entry. 'shortlist-of-previous': the previous stage's shortlist. */
+  source: 'all' | 'shortlist-of-previous'
+}
 
-/** What the operator types to reset Round 1 data, before and after the lock. */
-export const RESET_PHRASE = 'RESET'
-export const RESET_LOCKED_PHRASE = 'RESET LOCKED ROUND'
+export interface Round1Config {
+  eventName: string
+  roundTitle: string
+  subtitle: string
+  /** ISO date-time shown in the UI; '' = not set. */
+  deadlineAt: string
+  announceAt: string
+  categories: { id: string; name: string }[]
+  conflictRule: { enabled: boolean; entryField: 'university' | 'teamName' | 'appName' | 'category'; judgeField: 'affiliation' | 'title' | 'name' }
+  stages: StageConfig[]
+  rubric: { levelNames: [string, string, string, string]; criteria: CriterionConfig[]; noteMaxLen: number; showWeights: boolean }
+  texts: Record<TextKey, string>
+  limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginWindowMinutes: number }
+  timing: { syncMs: number; pollMs: number; requestTimeoutMs: number; tokenCheckMs: number }
+  csv: { filename: string; headers: Record<CsvHeaderKey, string> }
+}
+
+/** Text templates may use {name} placeholders; see ./text.ts. */
+export const DEFAULT_TEXTS = {
+  loginTitle: 'Enter your PIN',
+  loginHint: 'Use the PIN the organiser gave you.',
+  loginButton: 'Log in',
+  loginChecking: 'Checking…',
+  wrongPin: 'Wrong PIN. Try again.',
+  unreachable: 'Cannot reach the server. Check your connection and try again.',
+  logout: 'Log out',
+  pinDelete: 'Delete',
+  queueTitle: 'My queue',
+  backToQueue: '‹ Queue',
+  stageLabel: 'Stage',
+  synced: 'Synced',
+  saving: 'Saving…',
+  offlineWaiting: 'Offline · {n} waiting',
+  offline: 'Offline',
+  scoreSuffix: '/100',
+  lockedBanner: '{stage} is locked. Scores can no longer be changed.',
+  absentBanner: 'You are marked absent, so your scores are not saved. Ask the operator.',
+  linkDeck: 'Deck (PDF)',
+  linkVideo: 'Demo video',
+  linkApp: 'App',
+  rubricHint: "Score from the team's deck, demo video and app. Give the highest level whose whole description is met; if only part of a level is met, give the level below. Give 1 or 4 only when you can point to what earns it.",
+  noteLabel: 'Note (optional): their main point in one sentence',
+  submit: 'Submit score',
+  scoreAll: 'Score all {total} criteria ({done}/{total})',
+  submittedNote: '✓ Submitted. To change it, tap a new level, then press Submit again.',
+  submittedLockedNote: '✓ Submitted.',
+  progress: '{done} of {total} submitted',
+  filterLabel: 'Filter by category',
+  filterAll: 'All',
+  noEntries: 'No entries assigned to you yet.',
+  noneInCategory: 'Nothing in this category.',
+  statusTodo: 'To do',
+  statusDraft: 'Draft',
+  statusSubmitted: 'Submitted',
+  operatorTitle: 'Operator board',
+  tabProgress: 'Progress',
+  tabResults: 'Top {n}',
+  tabAssign: 'Assign',
+  tabScores: 'Scores',
+  tabImport: 'Import',
+  tabAudit: 'Audit',
+  tabSettings: 'Settings',
+  lockButton: 'Lock {stage}',
+  unlockButton: '🔒 Locked · unlock',
+  confirmLock: 'Lock {stage}? Judges can no longer change sheets.',
+  confirmUnlock: 'Unlock {stage}?',
+  lockedOperator: '{stage} is locked. Unlock it first.',
+  csvButton: 'CSV',
+  resetPhrase: 'RESET',
+  resetLockedPhrase: 'RESET LOCKED ROUND',
+} as const
+export type TextKey = keyof typeof DEFAULT_TEXTS
+
+export const CSV_HEADER_KEYS = ['rank', 'entry', 'team', 'app', 'university', 'category', 'final', 'judgesDone', 'judgesTotal', 'judgeFinal', 'criterionAvg'] as const
+export type CsvHeaderKey = (typeof CSV_HEADER_KEYS)[number]
+
+/** judgeFinal takes {name}; criterionAvg takes {key} and {name} of the criterion. */
+export const DEFAULT_CSV_HEADERS: Record<CsvHeaderKey, string> = {
+  rank: 'Rank', entry: 'Entry', team: 'Team', app: 'App', university: 'University', category: 'Category', final: 'Final',
+  judgesDone: 'Judges done', judgesTotal: 'Judges total', judgeFinal: 'Final {name}', criterionAvg: 'Avg {key}',
+}
+
+export const DEFAULT_CONFIG: Round1Config = {
+  eventName: 'AWS CendekiAwan Bedrock AI Solution',
+  roundTitle: 'Round 1 judging',
+  subtitle: 'Score your assigned entries at your own pace',
+  deadlineAt: '2026-12-08T04:00:00Z',
+  announceAt: '2026-12-11T04:00:00Z',
+  categories: [
+    { id: 'education', name: 'Education' },
+    { id: 'health', name: 'Health' },
+    { id: 'environment', name: 'Environment' },
+    { id: 'finance', name: 'Finance' },
+    { id: 'govtech', name: 'GovTech' },
+  ],
+  conflictRule: { enabled: true, entryField: 'university', judgeField: 'affiliation' },
+  stages: [
+    { id: 'stage1', name: 'Round 1', cutN: 30, kPerEntry: 5, source: 'all' },
+    { id: 'stage2', name: 'Top 10 selection', cutN: 10, kPerEntry: 5, source: 'shortlist-of-previous' },
+  ],
+  rubric: {
+    levelNames: ['Poor', 'Fair', 'Good', 'Excellent'],
+    criteria: [
+    {
+      key: "d1", name: "Real problem", segment: "Problem",
+      question: "Is it a real problem for real people?",
+      points: 20,
+      levels: {
+        1: "No problem stated, only the app",
+        2: "A problem, but vague: unclear what it is or who has it",
+        3: "Clear problem and clear users",
+        4: "Clear problem and users, backed by evidence: a number, a real story, or what users said",
+      },
+    },
+    {
+      key: "d3", name: "Fresh idea", segment: "Solution",
+      question: "Does it really need AI, and is it different from what people use today?",
+      points: 20,
+      levels: {
+        1: "A generic chatbot or sample app; nothing specific to their user",
+        2: "A common idea, done fine, but unclear why it needs AI",
+        3: "Clear why AI is needed for this user's problem (not just a form or a search)",
+        4: "Clearly needs AI, and they say what people use today and what their app does that it cannot",
+      },
+    },
+    {
+      key: "d2", name: "Built on AWS", segment: "Solution",
+      question: "How well does the app use AWS, with Amazon Bedrock at its core?",
+      points: 25,
+      levels: {
+        1: "Amazon Bedrock not shown or explained",
+        2: "Names AWS services, but unclear what each does",
+        3: "Clear what Amazon Bedrock does in the app and how any other AWS services connect to it",
+        4: "Clear how Amazon Bedrock and AWS fit, and they explain why this Bedrock model or how they keep its answers safe and correct",
+      },
+    },
+    {
+      key: "v2", name: "Easy to use", segment: "Demo video",
+      question: "Could its intended user use it without help?",
+      points: 25,
+      levels: {
+        1: "Could not tell how to use it",
+        2: "Hard to follow; without the team talking I could not tell what to do on screen",
+        3: "Easy to follow; each step is clear on screen",
+        4: "Clear at a glance: few steps, nothing confusing",
+      },
+    },
+    {
+      key: "v1", name: "Clear impact", segment: "Real-world impact",
+      question: "Did they explain how it helps real people?",
+      points: 35,
+      levels: {
+        1: "Only features, no real situation",
+        2: "Mentioned a use, but vague",
+        3: "Described a specific user's situation (a persona is fine) and how the app helps them",
+        4: "A specific user's situation, plus how much it helps as a number (an estimate is fine: people helped, time or money saved)",
+      },
+    },
+    {
+      key: "d4", name: "Usable in real life", segment: "Real-world impact",
+      question: "Could a real organisation or community start using it?",
+      points: 20,
+      levels: {
+        1: "Only a classroom demo; no real setting in mind",
+        2: "Useful, but key parts are missing or only planned",
+        3: "The main task works end to end in the video, and they say who would use it first (an organisation or community)",
+        4: "Works end to end, and they name a real organisation that could pilot it (no agreement needed) and why it fits them",
+      },
+    },
+    {
+      key: "v4", name: "Can grow", segment: "Real-world impact",
+      question: "Could it serve many more people?",
+      points: 20,
+      levels: {
+        1: "Not mentioned",
+        2: "Said it can grow, with no reason (e.g. only \"AWS scales\")",
+        3: "Named one of: who or where else could use it, how many users, or a rough cost",
+        4: "A clear plan to grow, covering at least two of: who or where else, how many users, rough cost per user",
+      },
+    },
+    {
+      key: "d5", name: "Clear pitch", segment: "Closing",
+      question: "Was the pitch clear and easy to follow?",
+      points: 20,
+      levels: {
+        1: "Hard to follow",
+        2: "Could follow, but jumped around or was cut off at 5:00",
+        3: "Easy to follow from start to end, within 5 minutes (any order is fine)",
+        4: "Easy to follow, within 5 minutes, and memorable: I could repeat their main point",
+      },
+    },
+    ],
+    noteMaxLen: 200,
+    showWeights: true,
+  },
+  texts: { ...DEFAULT_TEXTS },
+  limits: { maxEntries: 500, maxJudges: 100, maxText: 200, maxUrl: 500, pinLength: 6, sessionDays: 365, loginMaxFailures: 20, loginWindowMinutes: 15 },
+  timing: { syncMs: 4000, pollMs: 8000, requestTimeoutMs: 8000, tokenCheckMs: 30000 },
+  csv: { filename: 'round1-results.csv', headers: { ...DEFAULT_CSV_HEADERS } },
+}
+
+/** A fresh copy, so callers can edit it. */
+export const defaultConfig = (): Round1Config => structuredClone(DEFAULT_CONFIG)

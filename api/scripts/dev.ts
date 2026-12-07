@@ -4,8 +4,8 @@
 //   cd ../web && VITE_API_URL=http://127.0.0.1:8787 npm run dev
 //
 // Demo PINs: Grand Final judges 111111 … 555555 (Group 1–5), operator 99999999.
-// Round 1 (async judging) runs under /r1 with 12 demo entries, 7 judges from AWS and Elitery (PINs 111111 … 777777, one
-// per judge r1 … r7, assigned k=5) and the same operator PIN 99999999.
+// Round 1 (async judging) runs under /r1 with the demo roster (web/src/round1/demo.ts): 12 entries, 7 judges j1 … j7
+// (PINs 111111 … 777777), assigned with the first stage's k, and the same operator PIN 99999999.
 
 import { createServer } from 'node:http'
 import { JUDGES } from '../../web/src/judges'
@@ -15,32 +15,22 @@ import { JudgingService } from '../src/service'
 import { memoryStore } from '../src/store'
 import { Round1Service } from '../src/round1/service'
 import { memoryR1Store } from '../src/round1/store'
-import type { Entry, Judge } from '../../web/src/round1/domain/types'
-import { CATEGORIES, DEFAULT_K } from '../../web/src/round1/domain/defaults'
+import { DEMO_ADMIN_PIN, DEMO_ENTRIES, DEMO_JUDGES, demoPin } from '../../web/src/round1/demo'
 
 const secret = 'local-dev-secret-local-dev-secret!'
 const store = memoryStore()
 await store.putJudges(JUDGES.map((j) => ({ ...j, pinHash: hashPin(String(j.group).repeat(6)) })))
 await store.putAdminPinHash(hashPin('99999999'))
 
+// Round 1 starts from the default configuration; demo data comes from web/src/round1/demo.ts only.
 const r1Store = memoryR1Store()
 const r1 = new Round1Service(r1Store, secret)
 const adminSession = { role: 'admin' as const, sub: 'admin', exp: Math.floor(Date.now() / 1000) + 86400 }
-const UNIS = ['Universiti Malaya', 'Universiti Putra Malaysia', 'Universiti Kebangsaan Malaysia', 'Universiti Sains Malaysia']
-const CATS = CATEGORIES.map((c) => c.id)
-const demoEntries: Entry[] = Array.from({ length: 12 }, (_, i) => ({
-  id: `e${String(i + 1).padStart(2, '0')}`, teamName: `Demo Team ${i + 1}`, appName: `Demo App ${i + 1}`,
-  university: UNIS[i % UNIS.length], category: CATS[i % CATS.length],
-  appUrl: 'https://example.com/app', deckUrl: 'https://example.com/deck.pdf', videoUrl: 'https://example.com/video',
-}))
-const demoJudges: Judge[] = ['Dr Aisha', 'Prof Budi', 'Ms Chen', 'Mr Dewi', 'Dr Evan', 'Ms Farah', 'Mr Gita'].map((name, i) => ({
-  id: `r${i + 1}`, name, title: 'Demo judge', affiliation: i % 2 === 0 ? 'AWS' : 'Elitery',
-}))
-await r1Store.putAdminPinHash(hashPin('99999999'))
-await r1.importRoster(adminSession, { entries: demoEntries, judges: demoJudges })
+await r1Store.putAdminPinHash(hashPin(DEMO_ADMIN_PIN))
+await r1.importRoster(adminSession, { entries: DEMO_ENTRIES, judges: DEMO_JUDGES })
 // Fixed demo PINs instead of the random ones import returns.
-await r1Store.putRoster(demoEntries, demoJudges.map((j, i) => ({ ...j, pinHash: hashPin(String(i + 1).repeat(6)) })))
-await r1.autoAssign(adminSession, { k: DEFAULT_K })
+await r1Store.putRoster(DEMO_ENTRIES, DEMO_JUDGES.map((j, i) => ({ ...j, pinHash: hashPin(demoPin(i)) })))
+await r1.autoAssign(adminSession, (await r1.stages())[0].id, {})
 const handle = makeHandler(new JudgingService(store, secret), secret, r1)
 
 const port = Number(process.env.PORT ?? 8787)
