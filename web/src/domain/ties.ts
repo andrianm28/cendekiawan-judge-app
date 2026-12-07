@@ -1,9 +1,9 @@
 // Ties at the top of a category, for the judge who owns that category to decide.
 // Shared by the API (which enforces who may pick) and the screens.
 
-import { average, categoryComplete, rankCategory } from './ranking'
-import { c1, c2, isComplete, type PartialSheet, type ScoreSheet } from './scoring'
-import { CATEGORIES, TEAMS, type CategoryId } from './teams'
+import { average, categoryComplete, overallCutGroup, overallOrder, OVERALL, rankCategory } from './ranking'
+import { isComplete, type PartialSheet, type Sheet as ScoreSheet } from '../event/rubric'
+import type { CategoryId, EventConfig } from '../event/types'
 
 export interface TieBreak {
   teamId: string
@@ -19,10 +19,8 @@ export type TieBreaks = Partial<Record<CategoryId, TieBreak>>
 export interface TiedTeam {
   teamId: string
   final: number
-  c1: number
-  c2: number
-  d1: number
-  d4: number
+  /** Average level per tie-help criterion (config.rubric.tieHelpKeys), shown to the deciding judge. */
+  help: Record<string, number>
 }
 
 export interface TieSummary {
@@ -38,42 +36,50 @@ export interface SheetInput {
   status: 'draft' | 'submitted'
 }
 
-export function submittedSheets(records: SheetInput[]): Map<string, ScoreSheet[]> {
+export function submittedSheets(ev: Pick<EventConfig, 'rubric'>, records: SheetInput[]): Map<string, ScoreSheet[]> {
   const m = new Map<string, ScoreSheet[]>()
   for (const r of records) {
-    if (r.status !== 'submitted' || !isComplete(r.sheet)) continue
+    if (r.status !== 'submitted' || !isComplete(ev, r.sheet)) continue
     m.set(r.teamId, [...(m.get(r.teamId) ?? []), r.sheet])
   }
   return m
 }
 
 /**
- * Categories whose scoring is complete (every judge submitted every team) and whose
- * top final is shared. Ties are only offered once scoring is complete, so a late
- * sheet cannot undo a pick made on partial scores.
+ * Ties someone must decide, once scoring is complete (every judge submitted every team), so a late sheet
+ * cannot undo a pick made on partial scores. In 'category-winners' mode: categories whose top final is
+ * shared (their judge decides). In 'overall-top-n' mode: a tie across the cut line (key OVERALL, the
+ * operator decides). Nothing when tie-break rules are off.
  */
-export function categoryTies(records: SheetInput[], judges: number, picks: TieBreaks): TieSummary[] {
-  const sheets = submittedSheets(records)
+export function categoryTies(ev: EventConfig | Pick<EventConfig, 'teams' | 'categories' | 'rubric' | 'awards' | 'deliberation'>, records: SheetInput[], judges: number, picks: TieBreaks): TieSummary[] {
+  if (!ev.deliberation.tieBreaks) return []
+  const sheets = submittedSheets(ev, records)
+  const tied = (rs: { team: { id: string }; final: number }[]): TiedTeam[] => rs.map((r) => {
+    const own = sheets.get(r.team.id)!
+    return {
+      teamId: r.team.id, final: r.final,
+      help: Object.fromEntries(ev.rubric.tieHelpKeys.map((k) => [k, average(own, (x) => x[k] ?? 0)])),
+    }
+  })
   const out: TieSummary[] = []
-  for (const c of CATEGORIES) {
-    if (!categoryComplete(c.id, TEAMS, sheets, judges)) continue
-    const s = rankCategory(c.id, TEAMS, sheets, picks[c.id])
+  if (ev.awards.mode === 'overall-top-n') {
+    if (!ev.categories.every((c) => categoryComplete(ev, c.id, sheets, judges))) return []
+    const standings = ev.categories.map((c) => rankCategory(ev, c.id, sheets, undefined))
+    const sorted = overallOrder(standings)
+    const group = overallCutGroup(sorted, ev.awards.ranks.length)
+    if (group.length > 1) {
+      const pick = picks[OVERALL]
+      const ids = group.map((r) => r.team.id)
+      const applies = !!pick && pick.tied?.length === ids.length && ids.every((id) => pick.tied!.includes(id)) && ids.includes(pick.teamId)
+      out.push({ category: OVERALL, pick: applies ? pick.teamId : null, tied: tied(group) })
+    }
+    return out
+  }
+  for (const c of ev.categories) {
+    if (!categoryComplete(ev, c.id, sheets, judges)) continue
+    const s = rankCategory(ev, c.id, sheets, picks[c.id])
     if (s.tiedTop.length < 2) continue
-    out.push({
-      category: c.id,
-      pick: s.pick,
-      tied: s.tiedTop.map((r) => {
-        const own = sheets.get(r.team.id)!
-        return {
-          teamId: r.team.id,
-          final: r.final,
-          c1: average(own, c1),
-          c2: average(own, c2),
-          d1: average(own, (x) => x.d1),
-          d4: average(own, (x) => x.d4),
-        }
-      }),
-    })
+    out.push({ category: c.id, pick: s.pick, tied: tied(s.tiedTop) })
   }
   return out
 }
