@@ -4,7 +4,7 @@ import { Header } from '../ui/Header'
 import { download } from '../ui/download'
 import type { Round1Api } from './api'
 import { hasConflict } from './domain/assignment'
-import { DEFAULT_K, DEFAULT_TOP_N } from './domain/types'
+import { DEFAULT_K, DEFAULT_TOP_N, RESET_LOCKED_PHRASE, RESET_PHRASE } from './domain/defaults'
 import { adminProgress, finalOf } from './logic'
 import { RubricForm } from './RubricForm'
 import { ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type Results, type SheetRecord } from './types'
@@ -274,7 +274,7 @@ function ImportTab({ act, api, locked }: { act: Act; api: Round1Api; locked: boo
       )}
       <section className="card">
         <h2>Reset</h2>
-        <button className="secondary danger" onClick={() => { const phrase = locked ? 'RESET LOCKED ROUND' : 'RESET'; if (window.prompt(`Type ${phrase} to erase all Round 1 scores`) === phrase) void act(() => api.reset(phrase)) }}>Reset all data…</button>
+        <button className="secondary danger" onClick={() => { const phrase = locked ? RESET_LOCKED_PHRASE : RESET_PHRASE; if (window.prompt(`Type ${phrase} to erase all Round 1 scores`) === phrase) void act(() => api.reset(phrase)) }}>Reset all data…</button>
       </section>
     </>
   )

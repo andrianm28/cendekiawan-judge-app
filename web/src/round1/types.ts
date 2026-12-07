@@ -1,5 +1,6 @@
 // Round 1 types for the web client. The data contract (entries, judges, sheets, results, assignment)
 // is defined once in ./domain/types.ts, shared with the API; this file adds only what the client needs.
+import { CATEGORIES } from './domain/defaults'
 import type { Entry, Judge, Results, ResultRow, Sheet, StoredSheet, AssignmentPlan, R1Category } from './domain/types'
 
 export type { Entry, Results, R1Category }
@@ -10,13 +11,8 @@ export type SheetRecord = StoredSheet
 export type RankedRow = ResultRow
 export type AssignResult = AssignmentPlan & { k?: number; dryRun?: boolean }
 
-export const R1_CATEGORIES: { id: R1Category; name: string }[] = [
-  { id: 'education', name: 'Education' },
-  { id: 'health', name: 'Health' },
-  { id: 'environment', name: 'Environment' },
-  { id: 'finance', name: 'Finance' },
-  { id: 'govtech', name: 'GovTech' },
-]
+/** Categories with their labels, from ./domain/defaults. */
+export const R1_CATEGORIES: readonly { id: R1Category; name: string }[] = CATEGORIES
 
 export type Role = 'judge' | 'admin'
 export interface LoginResult {

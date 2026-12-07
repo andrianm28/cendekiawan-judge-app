@@ -104,7 +104,7 @@ describe('round1Csv', () => {
 
 describe('owner defaults', () => {
   it('cuts at Top 30 and assigns 5 judges per entry by default, both configurable', async () => {
-    const { DEFAULT_K, DEFAULT_TOP_N } = await import('./types')
+    const { DEFAULT_K, DEFAULT_TOP_N } = await import('./defaults')
     expect([DEFAULT_K, DEFAULT_TOP_N]).toEqual([5, 30])
     const es = entries(31)
     const asg = Object.fromEntries(es.map((e) => [e.id, ['j1']]))

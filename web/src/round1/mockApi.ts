@@ -6,13 +6,13 @@ import type { Round1Api } from './api'
 import { conflictsIn, planAssignments } from './domain/assignment'
 import { round1Csv } from './domain/exportCsv'
 import { computeResults } from './domain/results'
-import { DEFAULT_K } from './domain/types'
+import { CATEGORIES, DEFAULT_K, RESET_LOCKED_PHRASE, RESET_PHRASE } from './domain/defaults'
 import {
   ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
   type R1Category, type R1Judge, type SheetBody, type SheetRecord,
 } from './types'
 
-const CATS: R1Category[] = ['education', 'health', 'environment', 'finance', 'govtech']
+const CATS: R1Category[] = CATEGORIES.map((c) => c.id)
 const UNIS = ['Universiti Malaya', 'Universiti Putra Malaysia', 'Universitas Indonesia', 'Sunway University']
 const APPS = ['EduBuddy', 'MediScan', 'GreenLoop', 'PayWise', 'CivicDesk', 'LearnLens', 'ClinicQ', 'EcoTrace', 'BudgetBee', 'PermitPal', 'TutorMate', 'CareLink']
 
@@ -194,7 +194,7 @@ class MockApi implements Round1Api {
   async audit() { this.admin(); return this.db.audit }
   async reset(confirm: string) {
     this.admin()
-    const phrase = this.db.locked ? 'RESET LOCKED ROUND' : 'RESET'
+    const phrase = this.db.locked ? RESET_LOCKED_PHRASE : RESET_PHRASE
     if (confirm !== phrase) fail(400, 'confirm_required', `Type ${phrase} to confirm`)
     Object.assign(this.db, fresh())
     return { epoch: this.db.epoch }

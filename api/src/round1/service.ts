@@ -5,6 +5,7 @@ import { CRITERIA, isComplete } from '../../../web/src/domain/scoring'
 import { conflictsIn, planAssignments } from '../../../web/src/round1/domain/assignment'
 import { round1Csv } from '../../../web/src/round1/domain/exportCsv'
 import { computeResults } from '../../../web/src/round1/domain/results'
+import { RESET_LOCKED_PHRASE, RESET_PHRASE } from '../../../web/src/round1/domain/defaults'
 import {
   DEFAULT_K, DEFAULT_TOP_N, R1_CATEGORIES,
   type AssignmentPlan, type Assignments, type Entry, type Judge, type Sheet, type StoredSheet,
@@ -17,7 +18,7 @@ const SESSION_DAYS = 365
 const LOGIN_WINDOW_MS = 15 * 60_000
 const MAX_VERSION = 1_000_000_000
 /** What the operator types to reset after the round has been locked. */
-export const R1_RESET_LOCKED = 'RESET LOCKED ROUND'
+export const R1_RESET_LOCKED = RESET_LOCKED_PHRASE
 
 const publicJudge = ({ id, name, title, affiliation }: R1Judge): Judge => ({ id, name, title, affiliation })
 
@@ -305,7 +306,7 @@ export class Round1Service {
   async reset(s: Session, confirm: string) {
     requireAdmin(s)
     const locked = await this.store.getLocked()
-    const phrase = locked ? R1_RESET_LOCKED : 'RESET'
+    const phrase = locked ? R1_RESET_LOCKED : RESET_PHRASE
     if (confirm !== phrase) throw new ApiError(400, 'confirm_required', `Type ${phrase} to confirm`)
     const [sheets, cur, absent, audit, oldEpoch] = await Promise.all([
       this.store.listSheets(), this.assignments(), this.store.getAbsent(), this.store.listAudit(), this.store.getEpoch(),

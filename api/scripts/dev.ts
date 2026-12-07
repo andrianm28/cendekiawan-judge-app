@@ -16,6 +16,7 @@ import { memoryStore } from '../src/store'
 import { Round1Service } from '../src/round1/service'
 import { memoryR1Store } from '../src/round1/store'
 import type { Entry, Judge } from '../../web/src/round1/domain/types'
+import { CATEGORIES, DEFAULT_K } from '../../web/src/round1/domain/defaults'
 
 const secret = 'local-dev-secret-local-dev-secret!'
 const store = memoryStore()
@@ -26,7 +27,7 @@ const r1Store = memoryR1Store()
 const r1 = new Round1Service(r1Store, secret)
 const adminSession = { role: 'admin' as const, sub: 'admin', exp: Math.floor(Date.now() / 1000) + 86400 }
 const UNIS = ['Universiti Malaya', 'Universiti Putra Malaysia', 'Universiti Kebangsaan Malaysia', 'Universiti Sains Malaysia']
-const CATS = ['education', 'health', 'environment', 'finance', 'govtech'] as const
+const CATS = CATEGORIES.map((c) => c.id)
 const demoEntries: Entry[] = Array.from({ length: 12 }, (_, i) => ({
   id: `e${String(i + 1).padStart(2, '0')}`, teamName: `Demo Team ${i + 1}`, appName: `Demo App ${i + 1}`,
   university: UNIS[i % UNIS.length], category: CATS[i % CATS.length],
@@ -39,7 +40,7 @@ await r1Store.putAdminPinHash(hashPin('99999999'))
 await r1.importRoster(adminSession, { entries: demoEntries, judges: demoJudges })
 // Fixed demo PINs instead of the random ones import returns.
 await r1Store.putRoster(demoEntries, demoJudges.map((j, i) => ({ ...j, pinHash: hashPin(String(i + 1).repeat(6)) })))
-await r1.autoAssign(adminSession, { k: 5 })
+await r1.autoAssign(adminSession, { k: DEFAULT_K })
 const handle = makeHandler(new JudgingService(store, secret), secret, r1)
 
 const port = Number(process.env.PORT ?? 8787)

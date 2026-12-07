@@ -3,8 +3,12 @@
 
 import type { PartialSheet } from '../../domain/scoring'
 
-export const R1_CATEGORIES = ['education', 'health', 'environment', 'finance', 'govtech'] as const
-export type R1Category = (typeof R1_CATEGORIES)[number]
+import { CATEGORIES } from './defaults'
+
+export { DEFAULT_K, DEFAULT_TOP_N } from './defaults'
+/** Category ids, from ./defaults. */
+export const R1_CATEGORIES = CATEGORIES.map((c) => c.id)
+export type R1Category = (typeof CATEGORIES)[number]['id']
 
 export interface Entry {
   id: string
@@ -83,5 +87,3 @@ export interface AssignmentPlan {
   problems: AssignmentProblem[]
 }
 
-export const DEFAULT_K = 5
-export const DEFAULT_TOP_N = 30

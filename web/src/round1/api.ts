@@ -27,7 +27,7 @@ export interface Round1Api {
   setLocked(locked: boolean): Promise<unknown>
   exportCsv(): Promise<string>
   audit(): Promise<AuditEntry[]>
-  /** 'RESET', or 'RESET LOCKED ROUND' once the round is locked. */
+  /** RESET_PHRASE, or RESET_LOCKED_PHRASE once the round is locked (domain/defaults). */
   reset(confirm: string): Promise<unknown>
   /** A copy of this client carrying the session token. */
   withToken(token: string): Round1Api
