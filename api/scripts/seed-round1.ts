@@ -21,7 +21,7 @@ if (!/^\d{4,8}$/.test(adminPin)) throw new Error('ADMIN_PIN must be 4 to 8 digit
 
 const store = dynamoR1Store(table)
 await store.putAdminPinHash(hashPin(adminPin))
-console.log(`Round 1 operator PIN: ${adminPin}`)
+console.log(`Operator PIN: ${adminPin}`)
 
 if (process.env.ROSTER) {
   const roster = JSON.parse(readFileSync(process.env.ROSTER, 'utf8')) as { entries: unknown; judges: unknown }
