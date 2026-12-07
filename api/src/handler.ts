@@ -14,11 +14,15 @@
 //   POST /admin/reset                   { confirm: 'RESET' } wipes event data, keeps judges and PINs
 //                                       (after Lock: 'RESET LOCKED RESULT'; a copy is archived first)
 //   GET  /admin/audit
+//   /r1/*                               Round 1 async judging, see round1/routes.ts
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda'
 import { verifyToken, type Session } from './auth'
 import { dynamoStore } from './dynamoStore'
 import { ApiError, JudgingService } from './service'
+import { handleRound1 } from './round1/routes'
+import { Round1Service } from './round1/service'
+import { dynamoR1Store } from './round1/store'
 
 const ROUTE_WORDS = ['state', 'scores', 'admin', 'groups', 'judges', 'deliberation', 'audit', 'ties', 'runorder', 'reset', 'absent']
 
@@ -26,12 +30,17 @@ type Event = Pick<APIGatewayProxyEventV2, 'requestContext' | 'headers' | 'body' 
   requestContext: { http: { method: string } }
 }
 
-export function makeHandler(service: JudgingService, secret: string) {
+export function makeHandler(service: JudgingService, secret: string, round1?: Round1Service) {
   return async (event: Event): Promise<APIGatewayProxyResultV2> => {
     const method = event.requestContext.http.method
     const parts = event.rawPath.split('/').filter(Boolean)
     try {
       if (method === 'OPTIONS') return reply(204, null)
+      // Round 1 (async judging) has its own service, store and error handling.
+      if (parts[0] === 'r1') {
+        if (!round1) return reply(404, { code: 'not_found', message: 'Round 1 is not enabled' })
+        return await handleRound1(round1, secret, { method, parts: parts.slice(1), headers: event.headers ?? {}, body: event.body ?? undefined })
+      }
       const body = event.body ? JSON.parse(event.body) : {}
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
       if (method === 'POST' && parts[0] === 'login') return reply(200, await service.login(String(body.pin ?? '')))
@@ -93,5 +102,5 @@ function reply(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
 const secret = process.env.TOKEN_SECRET ?? ''
 if (process.env.TABLE_NAME && secret.length < 32) throw new Error('TOKEN_SECRET must be at least 32 characters')
 export const handler = process.env.TABLE_NAME
-  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret)
+  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret, new Round1Service(dynamoR1Store(process.env.TABLE_NAME), secret))
   : undefined

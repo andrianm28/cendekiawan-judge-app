@@ -626,5 +626,5 @@ describe('PIN guessing', () => {
     expect((await call(handler, 'POST', '/login', { pin: '111111' })).status).toBe(429)
     t += 16 * 60_000
     expect((await call(handler, 'POST', '/login', { pin: '111111' })).status).toBe(200)
-  })
+  }, 30_000) // ~13 PIN hashes (scrypt) take ~5 s on a busy CPU; Round 1 tests run in parallel
 })

@@ -1,0 +1,260 @@
+// Operator "Settings" tab: typed forms for the whole Round 1 configuration, a rubric editor with a live
+// weight preview, JSON export/import with inline validation errors, and reset to defaults.
+import { useMemo, useState } from 'react'
+import { download } from '../ui/download'
+import type { Round1Api } from './api'
+import { useCfg } from './config'
+import { validateConfig, type ConfigError } from './domain/config'
+import { CSV_HEADER_KEYS, DEFAULT_TEXTS, defaultConfig, type Round1Config, type TextKey } from './domain/defaults'
+import { totalPoints, weightPercent } from './domain/rubric'
+import { ApiError, type StoredConfig } from './types'
+
+type Seg = string | number
+type Act = <T>(fn: () => Promise<T>) => Promise<T | undefined>
+
+const pathOf = (segs: Seg[]) => segs.reduce<string>((a, s) => (typeof s === 'number' ? `${a}[${s}]` : a ? `${a}.${s}` : s), '')
+
+function setIn<T>(obj: T, segs: Seg[], value: unknown): T {
+  const next = structuredClone(obj) as Record<Seg, unknown>
+  let cur = next
+  segs.slice(0, -1).forEach((s) => { cur = cur[s] as Record<Seg, unknown> })
+  cur[segs[segs.length - 1]] = value
+  return next as T
+}
+
+/** ISO date-time <-> the datetime-local input, in UTC so nobody's time zone changes the stored value. */
+const toLocal = (iso: string) => (iso ? new Date(iso).toISOString().slice(0, 16) : '')
+const fromLocal = (v: string) => (v ? `${v}:00Z` : '')
+
+const fixSources = (c: Round1Config): Round1Config => ({ ...c, stages: c.stages.map((s, i) => ({ ...s, source: i === 0 ? 'all' : 'shortlist-of-previous' })) })
+
+function move<T>(list: T[], i: number, d: -1 | 1): T[] {
+  const j = i + d
+  if (j < 0 || j >= list.length) return list
+  const out = [...list]
+  ;[out[i], out[j]] = [out[j], out[i]]
+  return out
+}
+
+export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; onConfig: (c: StoredConfig) => void }) {
+  const { c: saved } = useCfg()
+  const [draft, setDraft] = useState<Round1Config>(() => structuredClone(saved))
+  const [serverErrors, setServerErrors] = useState<ConfigError[]>([])
+  const [force, setForce] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [importText, setImportText] = useState('')
+  const [importErrors, setImportErrors] = useState<ConfigError[]>([])
+
+  const errors = useMemo(() => validateConfig(draft).errors, [draft])
+  const all = [...errors, ...serverErrors]
+  const errAt = (segs: Seg[]) => all.find((e) => e.path === pathOf(segs))?.message
+  const set = (segs: Seg[], v: unknown) => { setDraft((d) => setIn(d, segs, v)); setServerErrors([]); setMsg('') }
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+
+  const input = (label: string, segs: Seg[], value: string | number, opts: { type?: 'text' | 'number'; wide?: boolean } = {}) => (
+    <label className={opts.wide ? 'set-field wide' : 'set-field'}>
+      <span>{label}</span>
+      <input type={opts.type ?? 'text'} value={value} aria-invalid={!!errAt(segs)}
+        onChange={(e) => set(segs, opts.type === 'number' ? (e.target.value === '' ? 0 : Number(e.target.value)) : e.target.value)} />
+      {errAt(segs) && <small className="field-error" role="alert">{errAt(segs)}</small>}
+    </label>
+  )
+  const area = (label: string, segs: Seg[], value: string) => (
+    <label className="set-field wide">
+      <span>{label}</span>
+      <textarea rows={2} value={value} aria-invalid={!!errAt(segs)} onChange={(e) => set(segs, e.target.value)} />
+      {errAt(segs) && <small className="field-error" role="alert">{errAt(segs)}</small>}
+    </label>
+  )
+  const date = (label: string, key: 'deadlineAt' | 'announceAt') => (
+    <label className="set-field">
+      <span>{label} (UTC)</span>
+      <input type="datetime-local" value={toLocal(draft[key])} onChange={(e) => set([key], fromLocal(e.target.value))} />
+      {errAt([key]) && <small className="field-error" role="alert">{errAt([key])}</small>}
+    </label>
+  )
+
+  const save = async () => {
+    setMsg('')
+    try {
+      const r = await api.saveConfig(draft, force)
+      onConfig(r)
+      setDraft(structuredClone(r.config))
+      setForce(false)
+      setMsg(`Saved as version ${r.version}.`)
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'bad_config') setServerErrors((e.current as ConfigError[]) ?? [])
+      else if (e instanceof ApiError && e.code === 'has_scores') setMsg(`Not saved: ${e.message.replace(/ Send force: true to continue\.?$/, '')} Tick "Force" and save again (audited).`)
+      else setMsg(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const crit = draft.rubric.criteria
+  const P = totalPoints(draft.rubric)
+  const addCrit = () => {
+    let n = crit.length + 1
+    while (crit.some((x) => x.key === `c${n}`)) n++
+    set(['rubric', 'criteria'], [...crit, { key: `c${n}`, name: `Criterion ${n}`, segment: crit[crit.length - 1]?.segment ?? 'Segment', question: 'Question?', points: 10, levels: { '1': 'Level 1', '2': 'Level 2', '3': 'Level 3', '4': 'Level 4' } }])
+  }
+
+  const runImport = () => {
+    let raw: unknown
+    try { raw = JSON.parse(importText) } catch { setImportErrors([{ path: '', message: 'That is not valid JSON.' }]); return }
+    const r = validateConfig(raw)
+    setImportErrors(r.errors)
+    if (r.config) { setDraft(r.config); setServerErrors([]); setMsg('Imported into the form. Review it and press Save.') }
+  }
+
+  return (
+    <>
+      <section className="card r1-sticky">
+        <div className="row">
+          <button className="primary compact" disabled={!dirty || errors.length > 0} onClick={() => void act(save)}>Save settings</button>
+          <button className="secondary" disabled={!dirty} onClick={() => { setDraft(structuredClone(saved)); setServerErrors([]); setMsg('') }}>Discard changes</button>
+          <label className="r1-force"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Force (change rubric points or stages although sheets are submitted)</label>
+        </div>
+        {msg && <p className="banner" role="status">{msg}</p>}
+        {all.length > 0 && (
+          <ul className="field-errors" role="alert">{all.map((e, i) => <li key={i}><code>{e.path || 'config'}</code> {e.message}</li>)}</ul>
+        )}
+        <p className="muted small">Rubric points, k and stages cannot change after sheets are submitted unless forced. Wording, labels, dates and limits can always change.</p>
+      </section>
+
+      <section className="card">
+        <h2>Event</h2>
+        <div className="set-grid">
+          {input('Event name', ['eventName'], draft.eventName, { wide: true })}
+          {input('Round title', ['roundTitle'], draft.roundTitle)}
+          {input('Subtitle', ['subtitle'], draft.subtitle, { wide: true })}
+          {date('Submission deadline', 'deadlineAt')}
+          {date('Results announced', 'announceAt')}
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Categories</h2>
+        {draft.categories.map((cat, i) => (
+          <div className="set-row" key={i}>
+            {input('Id', ['categories', i, 'id'], cat.id)}
+            {input('Name', ['categories', i, 'name'], cat.name)}
+            <button className="secondary" disabled={draft.categories.length < 2} onClick={() => set(['categories'], draft.categories.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+        <button className="secondary" onClick={() => set(['categories'], [...draft.categories, { id: `cat${draft.categories.length + 1}`, name: 'New category' }])}>Add category</button>
+      </section>
+
+      <section className="card">
+        <h2>Conflict of interest</h2>
+        <label className="toggle"><input type="checkbox" checked={draft.conflictRule.enabled} onChange={(e) => set(['conflictRule', 'enabled'], e.target.checked)} /> Never assign a judge to an entry where the fields below match</label>
+        <div className="set-grid">
+          <label className="set-field"><span>Entry field</span>
+            <select value={draft.conflictRule.entryField} onChange={(e) => set(['conflictRule', 'entryField'], e.target.value)}>
+              {['university', 'teamName', 'appName', 'category'].map((f) => <option key={f}>{f}</option>)}
+            </select></label>
+          <label className="set-field"><span>Judge field</span>
+            <select value={draft.conflictRule.judgeField} onChange={(e) => set(['conflictRule', 'judgeField'], e.target.value)}>
+              {['affiliation', 'title', 'name'].map((f) => <option key={f}>{f}</option>)}
+            </select></label>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Stages</h2>
+        <p className="muted small">The first stage scores every imported entry. Each later stage scores the shortlist (the cut) of the stage before it.</p>
+        {draft.stages.map((s, i) => (
+          <div className="set-row" key={i}>
+            {input('Id', ['stages', i, 'id'], s.id)}
+            {input('Name', ['stages', i, 'name'], s.name)}
+            {input('Cut (Top N)', ['stages', i, 'cutN'], s.cutN, { type: 'number' })}
+            {input('Judges per entry (k)', ['stages', i, 'kPerEntry'], s.kPerEntry, { type: 'number' })}
+            <span className="muted small">{i === 0 ? 'all entries' : 'shortlist of previous'}</span>
+            <button className="secondary" aria-label="Move up" disabled={i === 0} onClick={() => setDraft(fixSources({ ...draft, stages: move(draft.stages, i, -1) }))}>↑</button>
+            <button className="secondary" aria-label="Move down" disabled={i === draft.stages.length - 1} onClick={() => setDraft(fixSources({ ...draft, stages: move(draft.stages, i, 1) }))}>↓</button>
+            <button className="secondary" disabled={draft.stages.length < 2} onClick={() => setDraft(fixSources({ ...draft, stages: draft.stages.filter((_, j) => j !== i) }))}>Remove</button>
+          </div>
+        ))}
+        <button className="secondary" disabled={draft.stages.length >= 5}
+          onClick={() => setDraft(fixSources({ ...draft, stages: [...draft.stages, { id: `stage${draft.stages.length + 1}`, name: `Stage ${draft.stages.length + 1}`, cutN: Math.max(1, Math.min(10, draft.stages[draft.stages.length - 1].cutN)), kPerEntry: draft.stages[draft.stages.length - 1].kPerEntry, source: 'shortlist-of-previous' }] }))}>Add stage</button>
+      </section>
+
+      <section className="card">
+        <h2>Rubric</h2>
+        <div className="set-grid">
+          {draft.rubric.levelNames.map((n, i) => input(`Level ${i + 1} name`, ['rubric', 'levelNames', i], n))}
+          {input('Note length (0 = no note)', ['rubric', 'noteMaxLen'], draft.rubric.noteMaxLen, { type: 'number' })}
+        </div>
+        <label className="toggle"><input type="checkbox" checked={draft.rubric.showWeights} onChange={(e) => set(['rubric', 'showWeights'], e.target.checked)} /> Show each criterion's weight (%) to judges</label>
+        <p className="r1-preview" aria-live="polite">
+          {crit.length} criteria, {P} points in total. Final score = 100 × Σ(points × level) ÷ (4 × {P}), a whole number out of 100. Weights:{' '}
+          {crit.map((x) => `${x.name} ${weightPercent(draft.rubric, x)}%`).join(' · ')}
+        </p>
+        {crit.map((x, i) => (
+          <fieldset className="set-crit" key={i}>
+            <legend>{i + 1}. {x.name}</legend>
+            <div className="set-grid">
+              {input('Key', ['rubric', 'criteria', i, 'key'], x.key)}
+              {input('Name', ['rubric', 'criteria', i, 'name'], x.name)}
+              {input('Segment (heading)', ['rubric', 'criteria', i, 'segment'], x.segment)}
+              {input('Points', ['rubric', 'criteria', i, 'points'], x.points, { type: 'number' })}
+              {area('Question', ['rubric', 'criteria', i, 'question'], x.question)}
+              {(['1', '2', '3', '4'] as const).map((l) => area(`Level ${l} (${draft.rubric.levelNames[Number(l) - 1]})`, ['rubric', 'criteria', i, 'levels', l], x.levels[l]))}
+            </div>
+            <div className="row">
+              <button className="secondary" aria-label="Move criterion up" disabled={i === 0} onClick={() => set(['rubric', 'criteria'], move(crit, i, -1))}>↑</button>
+              <button className="secondary" aria-label="Move criterion down" disabled={i === crit.length - 1} onClick={() => set(['rubric', 'criteria'], move(crit, i, 1))}>↓</button>
+              <button className="secondary" disabled={crit.length < 2} onClick={() => set(['rubric', 'criteria'], crit.filter((_, j) => j !== i))}>Remove</button>
+            </div>
+          </fieldset>
+        ))}
+        <button className="secondary" onClick={addCrit}>Add criterion</button>
+      </section>
+
+      <section className="card">
+        <h2>Limits and timing</h2>
+        <div className="set-grid">
+          {input('Max entries', ['limits', 'maxEntries'], draft.limits.maxEntries, { type: 'number' })}
+          {input('Max judges', ['limits', 'maxJudges'], draft.limits.maxJudges, { type: 'number' })}
+          {input('Max text length (names)', ['limits', 'maxText'], draft.limits.maxText, { type: 'number' })}
+          {input('Max link length', ['limits', 'maxUrl'], draft.limits.maxUrl, { type: 'number' })}
+          {input('Judge PIN length', ['limits', 'pinLength'], draft.limits.pinLength, { type: 'number' })}
+          {input('Session days', ['limits', 'sessionDays'], draft.limits.sessionDays, { type: 'number' })}
+          {input('Wrong PINs before lockout', ['limits', 'loginMaxFailures'], draft.limits.loginMaxFailures, { type: 'number' })}
+          {input('Lockout window (minutes)', ['limits', 'loginWindowMinutes'], draft.limits.loginWindowMinutes, { type: 'number' })}
+          {input('Judge sync every (ms)', ['timing', 'syncMs'], draft.timing.syncMs, { type: 'number' })}
+          {input('Operator refresh every (ms)', ['timing', 'pollMs'], draft.timing.pollMs, { type: 'number' })}
+          {input('Request timeout (ms)', ['timing', 'requestTimeoutMs'], draft.timing.requestTimeoutMs, { type: 'number' })}
+          {input('Session check every (ms)', ['timing', 'tokenCheckMs'], draft.timing.tokenCheckMs, { type: 'number' })}
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>CSV</h2>
+        <div className="set-grid">
+          {input('File name', ['csv', 'filename'], draft.csv.filename)}
+          {CSV_HEADER_KEYS.map((k) => input(`Header: ${k}`, ['csv', 'headers', k], draft.csv.headers[k]))}
+        </div>
+        <p className="muted small">{'{name}'} in the judge header is the judge's name; {'{key}'} and {'{name}'} in the criterion header are the criterion's.</p>
+      </section>
+
+      <section className="card">
+        <h2>Texts</h2>
+        <p className="muted small">Everything judges and the login screen read. {'{placeholders}'} are filled in by the app.</p>
+        <div className="set-grid">
+          {(Object.keys(DEFAULT_TEXTS) as TextKey[]).map((k) => area(k, ['texts', k], draft.texts[k]))}
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Export, import, reset</h2>
+        <div className="row">
+          <button className="secondary" onClick={() => download('round1-config.json', JSON.stringify(draft, null, 2))}>Export JSON</button>
+          <button className="secondary danger" onClick={() => { if (window.confirm('Load the default configuration into the form? Nothing is saved until you press Save.')) { setDraft(defaultConfig()); setServerErrors([]); setMsg('Defaults loaded. Press Save to apply them.') } }}>Reset to defaults</button>
+        </div>
+        <input type="file" accept="application/json,.json" onChange={(e) => void e.target.files?.[0]?.text().then(setImportText)} />
+        <textarea className="r1-json" rows={6} value={importText} onChange={(e) => setImportText(e.target.value)} aria-label="Configuration JSON" />
+        <button className="secondary" disabled={!importText.trim()} onClick={runImport}>Import into form</button>
+        {importErrors.length > 0 && <ul className="field-errors" role="alert">{importErrors.map((e, i) => <li key={i}><code>{e.path || 'config'}</code> {e.message}</li>)}</ul>}
+      </section>
+    </>
+  )
+}

@@ -1,9 +1,11 @@
 // Local API for trying the app without AWS: in-memory store, fixed demo PINs.
 //
-//   npm run dev            (API on http://localhost:8787)
-//   cd ../web && VITE_API_URL=http://localhost:8787 npm run dev
+//   npm run dev            (API on http://127.0.0.1:8787; HOST=0.0.0.0 to expose it)
+//   cd ../web && VITE_API_URL=http://127.0.0.1:8787 npm run dev
 //
-// Demo PINs: judges 111111 … 555555 (Group 1–5), operator 99999999.
+// Demo PINs: Grand Final judges 111111 … 555555 (Group 1–5), operator 99999999.
+// Round 1 (async judging) runs under /r1 with the demo roster (web/src/round1/demo.ts): 12 entries, 7 judges j1 … j7
+// (PINs 111111 … 777777), assigned with the first stage's k, and the same operator PIN 99999999.
 
 import { createServer } from 'node:http'
 import { JUDGES } from '../../web/src/judges'
@@ -11,12 +13,25 @@ import { hashPin } from '../src/auth'
 import { makeHandler } from '../src/handler'
 import { JudgingService } from '../src/service'
 import { memoryStore } from '../src/store'
+import { Round1Service } from '../src/round1/service'
+import { memoryR1Store } from '../src/round1/store'
+import { DEMO_ADMIN_PIN, DEMO_ENTRIES, DEMO_JUDGES, demoPin } from '../../web/src/round1/demo'
 
 const secret = 'local-dev-secret-local-dev-secret!'
 const store = memoryStore()
 await store.putJudges(JUDGES.map((j) => ({ ...j, pinHash: hashPin(String(j.group).repeat(6)) })))
 await store.putAdminPinHash(hashPin('99999999'))
-const handle = makeHandler(new JudgingService(store, secret), secret)
+
+// Round 1 starts from the default configuration; demo data comes from web/src/round1/demo.ts only.
+const r1Store = memoryR1Store()
+const r1 = new Round1Service(r1Store, secret)
+const adminSession = { role: 'admin' as const, sub: 'admin', exp: Math.floor(Date.now() / 1000) + 86400 }
+await r1Store.putAdminPinHash(hashPin(DEMO_ADMIN_PIN))
+await r1.importRoster(adminSession, { entries: DEMO_ENTRIES, judges: DEMO_JUDGES })
+// Fixed demo PINs instead of the random ones import returns.
+await r1Store.putRoster(DEMO_ENTRIES, DEMO_JUDGES.map((j, i) => ({ ...j, pinHash: hashPin(demoPin(i)) })))
+await r1.autoAssign(adminSession, (await r1.stages())[0].id, {})
+const handle = makeHandler(new JudgingService(store, secret), secret, r1)
 
 const port = Number(process.env.PORT ?? 8787)
 createServer(async (req, res) => {
@@ -35,4 +50,4 @@ createServer(async (req, res) => {
     'access-control-allow-headers': 'authorization,content-type',
   })
   res.end(r.body ?? '')
-}).listen(port, () => console.log(`API on http://localhost:${port}`))
+}).listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`API on http://${process.env.HOST ?? '127.0.0.1'}:${port}`))
