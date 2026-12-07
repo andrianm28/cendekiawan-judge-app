@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { moveTo, type RunOrder } from '../domain/runOrder'
-import { categoryOf, TEAMS } from '../domain/teams'
+import { categoryOf, teamOf } from '../event/config'
+import { useEvent } from '../event/context'
 
 /**
  * The running order as a drag-and-drop list. Grab anywhere on a row and drop it where
@@ -16,6 +17,7 @@ export function RunOrderList({ run, scored, judges, onReorder, onStage, canStage
   /** False for teams in a category the show has already left. */
   canStage?: (teamId: string) => boolean
 }) {
+  const ev = useEvent()
   const [order, setOrder] = useState(run.order)
   const [dragging, setDragging] = useState<string | null>(null)
   const listRef = useRef<HTMLOListElement>(null)
@@ -46,7 +48,7 @@ export function RunOrderList({ run, scored, judges, onReorder, onStage, canStage
     if (to < 0) to = rows.length - 1
     const from = order.indexOf(dragging)
     if (to > from) to -= 1
-    setOrder((o) => moveTo({ order: o, current: null, startedAt: null }, dragging, to).order)
+    setOrder((o) => moveTo(ev.teams, { order: o, current: null, startedAt: null }, dragging, to).order)
   }
 
   const end = () => {
@@ -60,7 +62,7 @@ export function RunOrderList({ run, scored, judges, onReorder, onStage, canStage
     const delta = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
     if (!delta) return
     e.preventDefault()
-    const next = moveTo({ order, current: null, startedAt: null }, id, i + delta).order
+    const next = moveTo(ev.teams, { order, current: null, startedAt: null }, id, i + delta).order
     if (next !== order) {
       setOrder(next)
       onReorder(next)
@@ -70,7 +72,8 @@ export function RunOrderList({ run, scored, judges, onReorder, onStage, canStage
   return (
     <ol className={`run-list${dragging ? ' is-dragging' : ''}`} ref={listRef}>
       {order.map((id, i) => {
-        const t = TEAMS.find((x) => x.id === id)!
+        const t = teamOf(ev, id)
+        if (!t) return null
         const cls = [id === run.current ? 'live' : '', id === dragging ? 'dragging' : ''].filter(Boolean).join(' ')
         return (
           <li
@@ -87,7 +90,7 @@ export function RunOrderList({ run, scored, judges, onReorder, onStage, canStage
           >
             <span className="drag-grip" aria-hidden="true">⠿</span>
             <span className="run-pos">{i + 1}</span>
-            <span className="run-name"><strong>{t.appName}</strong> <span className="muted small">{categoryOf(t.category).name} · {scored(id)}/{judges} scored</span></span>
+            <span className="run-name"><strong>{t.appName}</strong> <span className="muted small">{categoryOf(ev, t.category)?.name ?? t.category} · {scored(id)}/{judges} scored</span></span>
             {id === run.current
               ? <span className="run-live-tag">● On stage</span>
               : canStage(id)

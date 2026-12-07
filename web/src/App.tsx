@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { categoryOf, groupOf, text } from './event/config'
-import { EventProvider, useEvent } from './event/context'
+import { EventCtx, useEvent } from './event/context'
 import { defaultConfig } from './event/presets'
 import type { EventConfig, StoredConfig, Team } from './event/types'
 import type { Judge } from './judges'
@@ -26,10 +26,15 @@ const round1 = () => import.meta.env.VITE_MODE === 'round1' || new URLSearchPara
 
 export default function App() {
   if (round1()) return <Suspense fallback={null}><Round1App /></Suspense>
-  return API_URL ? <OnlineEvent base={API_URL} /> : <EventProvider ev={localConfig()}><LocalApp /></EventProvider>
+  return API_URL ? <OnlineEvent base={API_URL} /> : <LocalEvent />
 }
 
 const CACHE_KEY = 'event-config'
+
+function LocalEvent() {
+  const [value] = useState(() => ({ ev: localConfig(), version: 0, reload: () => undefined }))
+  return <EventCtx.Provider value={value}><LocalApp /></EventCtx.Provider>
+}
 
 /** Local single-tablet mode: the configuration last loaded from a server on this device, else the seed preset. */
 function localConfig(): EventConfig {
@@ -56,9 +61,9 @@ function OnlineEvent({ base }: { base: string }) {
     }).catch(() => undefined).finally(() => setTried(true))
   }, [base])
   useEffect(reload, [reload])
+  const value = useMemo(() => ({ ev: { ...(stored?.config ?? defaultConfig()), judges: [] } as EventConfig, version: stored?.version ?? 0, reload }), [stored, reload])
   if (!tried) return null
-  const ev: EventConfig = stored ? { ...stored.config, judges: [] } : { ...defaultConfig(), judges: [] }
-  return <EventProvider ev={ev} version={stored?.version ?? 0} reload={reload}><OnlineApp base={base} /></EventProvider>
+  return <EventCtx.Provider value={value}><OnlineApp base={base} /></EventCtx.Provider>
 }
 
 

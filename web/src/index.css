@@ -358,3 +358,20 @@ span.timer { display: inline-flex; align-items: center; }
 .judge-brief summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-weight: 600; }
 .judge-brief video { display: block; width: 100%; max-width: 640px; margin: 8px 0; border-radius: 6px; background: #000; }
 .judge-brief .link-btn { display: inline-block; padding: 8px 0; }
+
+/* settings */
+.settings .set-sticky { position: sticky; top: 0; z-index: 2; }
+.settings .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.settings .set-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 8px 0; }
+.settings .set-field { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.settings .set-field.wide { grid-column: 1 / -1; }
+.settings .set-field input, .settings .set-field textarea, .settings .set-field select { font: inherit; padding: 6px 8px; }
+.settings [aria-invalid="true"] { border-color: #c0392b; }
+.settings .set-crit { border: 1px solid var(--border, #ccd); border-radius: 8px; margin: 10px 0; padding: 8px; }
+.settings .field-error, .settings .field-errors { color: #c0392b; font-size: 13px; }
+.settings .set-preview { font-size: 13px; background: rgba(127, 127, 127, .1); padding: 8px; border-radius: 6px; }
+.settings .set-json { width: 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; margin: 8px 0; padding: 8px; }
+.settings .set-table input, .settings .set-table select { font: inherit; font-size: 12px; padding: 4px; min-width: 90px; }
+.settings .pins code { margin-right: 4px; }
+.manual-award { justify-content: flex-start; flex-wrap: wrap; gap: 12px; align-items: end; }
+.manual-award label { display: flex; flex-direction: column; gap: 4px; }

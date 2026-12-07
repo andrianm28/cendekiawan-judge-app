@@ -78,6 +78,8 @@ export interface EventConfig {
     logo: string
     partnerLogos: { src: string; alt: string }[]
     logoAlt: string
+    /** Logo for printed sheets (dark on white). */
+    printLogo: string
     /** Judge brief PDF and video for the judges' tablets ('' = not shown). */
     judgeBriefPdf: string
     judgeBriefVideo: string
