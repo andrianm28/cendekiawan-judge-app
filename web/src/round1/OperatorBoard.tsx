@@ -16,7 +16,7 @@ const POLL_MS = 8000
 /** A clear message for the refusals the operator can act on (409 has_scores / has_sheet / conflict). */
 function describe(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.code === 'has_scores') return `${e.message} Tick "Force" to import anyway (the old sheets are discarded).`
+    if (e.code === 'has_scores') return `Not imported: ${e.message.replace(/ Send force: true to continue\.?$/, '')} Tick "Force" and import again to replace them (the old sheets are discarded).`
     if (e.code === 'has_sheet') return `Not changed: ${e.message}`
     if (e.code === 'conflict') return `Not changed: ${e.message}`
     if (e.code === 'locked') return 'Round 1 is locked. Unlock it first.'
@@ -263,7 +263,7 @@ function ImportTab({ act, api, locked }: { act: Act; api: Round1Api; locked: boo
         <input type="file" accept="application/json,.json" onChange={(e) => void e.target.files?.[0]?.text().then(setText)} />
         <textarea className="r1-json" rows={8} value={text} onChange={(e) => setText(e.target.value)} aria-label="Import JSON" />
         {msg && <p className="banner" role="alert">{msg}</p>}
-        <label className="toggle"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Force: replace even if judges have already submitted sheets</label>
+        <label className="r1-force"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Force: replace even if judges have already submitted sheets</label>
         <button className="secondary danger" disabled={!text.trim()} onClick={() => void run()}>Import</button>
       </section>
       {out && (

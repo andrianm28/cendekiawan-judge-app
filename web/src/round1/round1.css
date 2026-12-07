@@ -19,3 +19,4 @@
 .r1 .r1-json { width: 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; margin: 8px 0; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .r1 .header .secondary { color: #fff; border-color: #ffffff55; background: transparent; }
 @media (max-width: 480px) { .r1 .r1-links { grid-template-columns: 1fr; } }
+.r1-force { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.9rem; }
