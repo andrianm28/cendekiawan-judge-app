@@ -48,6 +48,7 @@ export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Ju
   const [open, setOpen] = useState<string | null>(null)
   const [cat, setCat] = useState<R1Category | 'all'>('all')
   const locked = info?.locked === true
+  const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
 
   const syncPill = !info ? <span className="sync">…</span>
@@ -72,10 +73,11 @@ export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Ju
           <div className="final" aria-live="polite"><span className="final-num">{finalOf(sheet) ?? '–'}</span><span className="sub small">/100</span></div>
         </Header>
         {locked && <p className="banner">Round 1 is locked. Scores can no longer be changed.</p>}
+        {absent && !locked && <p className="banner">You are marked absent, so your scores are not saved. Ask the operator.</p>}
         <div className="r1-links">
           <a className="secondary" href={entry.deckUrl} target="_blank" rel="noopener noreferrer">Deck (PDF)</a>
           <a className="secondary" href={entry.videoUrl} target="_blank" rel="noopener noreferrer">Demo video</a>
-          <a className="secondary" href={entry.appUrl} target="_blank" rel="noopener noreferrer">App</a>
+          {entry.appUrl && <a className="secondary" href={entry.appUrl} target="_blank" rel="noopener noreferrer">App</a>}
         </div>
         <RubricForm sheet={sheet} note={s?.note ?? ''} disabled={frozen}
           onPick={(k, l) => edit(entry.id, { sheet: { [k]: l } })} onNote={(note) => edit(entry.id, { note })} />
@@ -109,6 +111,7 @@ export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Ju
         <button className="link" onClick={onLogout}>Log out</button>
       </Header>
       {locked && <p className="banner">Round 1 is locked. Scores can no longer be changed.</p>}
+      {absent && !locked && <p className="banner">You are marked absent, so your scores are not saved. Ask the operator.</p>}
       <div className="r1-progress" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
         <div className="r1-bar"><span style={{ width: `${p.percent}%` }} /></div>
         <span className="small">{p.submitted} of {p.total} submitted</span>

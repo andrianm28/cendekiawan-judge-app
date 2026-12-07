@@ -1,7 +1,7 @@
 // Round 1 API: one interface, two implementations (real fetch client here, in-memory mock in mockApi.ts).
 import { createMockApi } from './mockApi'
 import {
-  ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
+  ApiError, type AdminState, type AssignmentSaved, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
   type R1Judge, type Results, type SheetBody, type SheetRecord,
 } from './types'
 
@@ -14,18 +14,21 @@ export interface Round1Api {
   judgeState(): Promise<JudgeState>
   /** Admin: GET /r1/state. */
   adminState(): Promise<AdminState>
-  /** Stale version -> ApiError 409 with `current`; locked round -> 423. */
+  /** Stale version -> ApiError 409 with `current`; locked round -> 423 code 'locked'; absent judge -> 423 code 'absent'. */
   saveScore(entryId: string, body: SheetBody): Promise<SheetRecord>
   results(): Promise<Results>
-  importData(data: { entries: Entry[]; judges: R1Judge[] }): Promise<ImportResult>
+  /** 409 has_scores when submitted sheets exist, unless force. */
+  importData(data: { entries: Entry[]; judges: R1Judge[]; force?: boolean }): Promise<ImportResult>
   assign(opts: { k?: number; dryRun?: boolean }): Promise<AssignResult>
-  setAssignment(entryId: string, judgeIds: string[]): Promise<unknown>
+  /** 409 conflict | has_sheet. */
+  setAssignment(entryId: string, judgeIds: string[]): Promise<AssignmentSaved>
   setAbsent(judgeId: string, absent: boolean): Promise<unknown>
   correctScore(judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'status'> & { reason: string }): Promise<SheetRecord>
   setLocked(locked: boolean): Promise<unknown>
   exportCsv(): Promise<string>
   audit(): Promise<AuditEntry[]>
-  reset(): Promise<unknown>
+  /** 'RESET', or 'RESET LOCKED ROUND' once the round is locked. */
+  reset(confirm: string): Promise<unknown>
   /** A copy of this client carrying the session token. */
   withToken(token: string): Round1Api
 }
@@ -77,9 +80,9 @@ export class HttpRound1Api implements Round1Api {
   }
   saveScore = (entryId: string, body: SheetBody) => this.call<SheetRecord>('PUT', `/scores/${encodeURIComponent(entryId)}`, body)
   results = () => this.call<Results>('GET', '/admin/results')
-  importData = (data: { entries: Entry[]; judges: R1Judge[] }) => this.call<ImportResult>('PUT', '/admin/import', data)
+  importData = (data: { entries: Entry[]; judges: R1Judge[]; force?: boolean }) => this.call<ImportResult>('PUT', '/admin/import', data)
   assign = (opts: { k?: number; dryRun?: boolean }) => this.call<AssignResult>('POST', '/admin/assign', opts)
-  setAssignment = (entryId: string, judgeIds: string[]) => this.call('PUT', `/admin/assignments/${encodeURIComponent(entryId)}`, { judgeIds })
+  setAssignment = (entryId: string, judgeIds: string[]) => this.call<AssignmentSaved>('PUT', `/admin/assignments/${encodeURIComponent(entryId)}`, { judgeIds })
   setAbsent = (judgeId: string, absent: boolean) => this.call('POST', `/admin/judges/${encodeURIComponent(judgeId)}/absent`, { absent })
   correctScore = (judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'status'> & { reason: string }) =>
     this.call<SheetRecord>('PUT', `/admin/scores/${encodeURIComponent(judgeId)}/${encodeURIComponent(entryId)}`, body)
@@ -90,7 +93,7 @@ export class HttpRound1Api implements Round1Api {
     return res.text()
   }
   audit = () => this.call<AuditEntry[]>('GET', '/admin/audit')
-  reset = () => this.call('POST', '/admin/reset', { confirm: 'RESET' })
+  reset = (confirm: string) => this.call('POST', '/admin/reset', { confirm })
 }
 
 /** The real client when VITE_API_URL is set, else the in-memory mock (demo PINs 111111..555555, operator 99999999). */

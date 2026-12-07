@@ -37,6 +37,8 @@ export interface SyncResult {
   sheets: LocalSheets
   waiting: number
   locked: boolean
+  /** The operator marked this judge absent: the server refuses their writes. */
+  absent: boolean
   judge?: R1Judge
   entries?: Entry[]
   /** Sheets with unsynced edits that the server copy replaced (operator correction). */
@@ -48,7 +50,7 @@ export interface SyncResult {
 export async function syncJudge(api: Round1Api, store: SheetStore): Promise<SyncResult> {
   const offline = (e: unknown, locked = false): SyncResult => {
     const sheets = store.load().sheets
-    return { online: false, sheets, waiting: waiting(sheets).length, locked, replaced: [], rejected: 0, error: e instanceof ApiError && e.status === 401 ? 'unauthorized' : e instanceof Error ? e.message : String(e) }
+    return { online: false, sheets, waiting: waiting(sheets).length, locked, absent: false, replaced: [], rejected: 0, error: e instanceof ApiError && e.status === 401 ? 'unauthorized' : e instanceof Error ? e.message : String(e) }
   }
   try {
     const state = await api.judgeState()
@@ -67,7 +69,9 @@ export async function syncJudge(api: Round1Api, store: SheetStore): Promise<Sync
         store.markSynced(id, mine.version)
       } catch (e) {
         if (!(e instanceof ApiError)) throw e
-        if (e.status === 409 || e.status === 423) {
+        if (e.status === 423 && e.code === 'absent') {
+          rejected++ // an absent judge's writes are refused until the operator marks them present
+        } else if (e.status === 409 || e.status === 423) {
           // The server copy wins; a locked round freezes everything.
           if (e.status === 423) locked = true
           if (e.current) {
@@ -81,7 +85,7 @@ export async function syncJudge(api: Round1Api, store: SheetStore): Promise<Sync
       }
     }
     const sheets = store.load().sheets
-    return { online: true, sheets, waiting: waiting(sheets).length, locked, judge: state.judge, entries: state.entries, replaced: [...new Set(replaced)], rejected }
+    return { online: true, sheets, waiting: waiting(sheets).length, locked, absent: state.absent === true, judge: state.judge, entries: state.entries, replaced: [...new Set(replaced)], rejected }
   } catch (e) {
     return offline(e)
   }

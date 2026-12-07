@@ -1,4 +1,5 @@
-// Pure logic for Round 1: queue, progress, local-first merge, balanced assignment. No React, no I/O.
+// Pure client logic for Round 1: queue, progress, local-first merge. No React, no I/O.
+// Ranking, assignment and CSV live in ./domain (shared with the API).
 import { CRITERIA, finalScore, isComplete, type PartialSheet } from '../domain/scoring'
 import type { AdminState, Entry, R1Category, R1Judge, SheetBody, SheetRecord } from './types'
 
@@ -82,21 +83,4 @@ export function adminProgress(s: AdminState): { judges: JudgeProgress[]; entries
     return { entry, assigned, submitted: assigned.filter((j) => done.has(`${j}|${entry.id}`)).length }
   })
   return { judges, entries }
-}
-
-export const hasConflict = (e: Entry, j: R1Judge) => e.university === j.affiliation
-
-/** Balanced, conflict-free assignment: each entry gets k judges with the lowest load (ties by judge order). */
-export function autoAssign(entries: Entry[], judges: R1Judge[], k: number): { assignments: Record<string, string[]>; problems: string[] } {
-  const load = new Map(judges.map((j) => [j.id, 0]))
-  const assignments: Record<string, string[]> = {}
-  const problems: string[] = []
-  for (const e of entries) {
-    const ok = judges.filter((j) => !hasConflict(e, j)).sort((a, b) => load.get(a.id)! - load.get(b.id)!)
-    const pick = ok.slice(0, k)
-    if (pick.length < k) problems.push(`${e.appName}: only ${pick.length} of ${k} judges are free of conflict`)
-    pick.forEach((j) => load.set(j.id, load.get(j.id)! + 1))
-    assignments[e.id] = pick.map((j) => j.id)
-  }
-  return { assignments, problems }
 }

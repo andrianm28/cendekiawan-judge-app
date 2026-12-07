@@ -1,12 +1,14 @@
 // In-memory Round 1 backend for development and tests, behaving like the contract:
 // assigned entries only, version rule (409), lock (423), results with Top-N cut line.
 // Demo PINs: judges 111111..555555, operator 99999999.
-import { CRITERIA, FINAL_SCALE, isComplete, finalScaled, type ScoreSheet } from '../domain/scoring'
+import { isComplete } from '../domain/scoring'
 import type { Round1Api } from './api'
-import { autoAssign, hasConflict } from './logic'
+import { conflictsIn, planAssignments } from './domain/assignment'
+import { round1Csv } from './domain/exportCsv'
+import { computeResults } from './domain/results'
 import {
   ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
-  type R1Category, type R1Judge, type Results, type SheetBody, type SheetRecord,
+  type R1Category, type R1Judge, type SheetBody, type SheetRecord,
 } from './types'
 
 const CATS: R1Category[] = ['education', 'health', 'environment', 'finance', 'govtech']
@@ -38,6 +40,7 @@ interface Db {
   entries: Entry[]
   judges: R1Judge[]
   assignments: Record<string, string[]>
+  k: number
   sheets: Map<string, SheetRecord>
   absent: Set<string>
   locked: boolean
@@ -47,38 +50,12 @@ interface Db {
 }
 
 const fresh = (): Db => ({
-  entries: SEED_ENTRIES, judges: SEED_JUDGES, assignments: autoAssign(SEED_ENTRIES, SEED_JUDGES, 3).assignments,
+  entries: SEED_ENTRIES, judges: SEED_JUDGES, assignments: planAssignments({ entries: SEED_ENTRIES, judges: SEED_JUDGES, k: 3 }).assignments, k: 3,
   sheets: new Map(), absent: new Set(), locked: false, epoch: String(Date.now()), audit: [], pins: { ...PINS },
 })
 
 const key = (j: string, e: string) => `${j}|${e}`
-const roundHalfUp = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d))
-
-/** Ranking per the contract: complete entries by exact average desc, Top-N cut line, ties across it flagged. */
-export function computeResults(db: Pick<Db, 'entries' | 'assignments' | 'sheets'>, topN = 10): Results {
-  const rows = db.entries.map((e) => {
-    const ids = db.assignments[e.id] ?? []
-    const done = ids.map((j) => db.sheets.get(key(j, e.id))).filter((s): s is SheetRecord => !!s && s.status === 'submitted' && isComplete(s.sheet))
-    const sum = done.reduce((a, s) => a + finalScaled(s.sheet as ScoreSheet), 0)
-    return { entryId: e.id, sum, n: done.length, total: ids.length }
-  })
-  const complete = rows.filter((r) => r.total > 0 && r.n === r.total)
-  // average = sum / n, compared by cross-multiplication so it stays exact
-  complete.sort((a, b) => b.sum * a.n - a.sum * b.n || a.entryId.localeCompare(b.entryId))
-  const same = (a: (typeof rows)[number], b: (typeof rows)[number]) => a.sum * b.n === b.sum * a.n
-  const ranked = complete.map((r, i) => ({
-    rank: i > 0 && same(complete[i - 1], r) ? 0 : i + 1, entryId: r.entryId, avgScaled: r.sum / r.n,
-    final: roundHalfUp(r.sum, FINAL_SCALE * r.n), judgesDone: r.n, judgesTotal: r.total,
-  }))
-  ranked.forEach((r, i) => { if (r.rank === 0) r.rank = ranked[i - 1].rank })
-  // a tie crosses the cut when the last entry inside Top N equals the first one outside it
-  const tied = complete.length > topN && same(complete[topN - 1], complete[topN]) ? complete.filter((r) => same(r, complete[topN - 1])).map((r) => r.entryId) : []
-  return {
-    ranked,
-    incomplete: rows.filter((r) => !(r.total > 0 && r.n === r.total)).map((r) => ({ entryId: r.entryId, judgesDone: r.n, judgesTotal: r.total })),
-    cutLine: { n: topN, tiedAcrossCut: tied },
-  }
-}
+const submittedKeys = (d: Db) => new Set([...d.sheets.values()].filter((s) => s.status === 'submitted').map((s) => key(s.judgeId, s.entryId)))
 
 const fail = (status: number, code: string, message: string, current?: unknown): never => { throw new ApiError(status, code, message, current) }
 
@@ -95,7 +72,7 @@ class MockApi implements Round1Api {
   }
   private admin() { if (this.who().role !== 'admin') fail(403, 'forbidden', 'Operator only') }
   private log(actor: string, action: string, detail: Record<string, unknown>) {
-    this.db.audit.unshift({ at: new Date().toISOString(), actor, action, detail })
+    this.db.audit.push({ at: new Date().toISOString(), actor, action, detail })
   }
 
   async login(pin: string): Promise<LoginResult> {
@@ -108,7 +85,7 @@ class MockApi implements Round1Api {
     if (!judge) return fail(403, 'forbidden', 'Judges only')
     const entries = this.db.entries.filter((e) => (this.db.assignments[e.id] ?? []).includes(judge.id))
     return {
-      judge, entries, locked: this.db.locked, epoch: this.db.epoch, serverTime: new Date().toISOString(),
+      judge, entries, locked: this.db.locked, absent: this.db.absent.has(judge.id), epoch: this.db.epoch, serverTime: new Date().toISOString(),
       sheets: [...this.db.sheets.values()].filter((s) => s.judgeId === judge.id),
     }
   }
@@ -125,17 +102,20 @@ class MockApi implements Round1Api {
     if (!judge) return fail(403, 'forbidden', 'Judges only')
     if (!(this.db.assignments[entryId] ?? []).includes(judge.id)) return fail(403, 'not_assigned', 'This entry is not assigned to you')
     const cur = this.db.sheets.get(key(judge.id, entryId))
-    if (this.db.locked) return fail(423, 'locked', 'Round 1 is locked', cur)
+    if (this.db.locked) return fail(423, 'locked', 'Round 1 is locked. Scores can no longer change.')
+    if (this.db.absent.has(judge.id)) return fail(423, 'absent', 'You are marked absent, so your scores do not count. Ask the operator.')
     if (cur && body.version <= cur.version) return fail(409, 'stale', 'A newer version exists', cur)
     if (body.status === 'submitted' && !isComplete(body.sheet)) return fail(400, 'incomplete', 'Score all 8 criteria before submitting')
     const rec: SheetRecord = { entryId, judgeId: judge.id, sheet: body.sheet, note: body.note, status: body.status, version: body.version, updatedAt: new Date().toISOString() }
     this.db.sheets.set(key(judge.id, entryId), rec)
     return rec
   }
-  async results() { this.admin(); return computeResults(this.db) }
-  async importData(data: { entries: Entry[]; judges: R1Judge[] }): Promise<ImportResult> {
+  async results() { this.admin(); return computeResults(this.db.entries, this.db.assignments, [...this.db.sheets.values()]) }
+  async importData(data: { entries: Entry[]; judges: R1Judge[]; force?: boolean }): Promise<ImportResult> {
     this.admin()
     const d = this.db
+    const submitted = submittedKeys(d).size
+    if (submitted > 0 && data.force !== true) fail(409, 'has_scores', `${submitted} submitted sheets exist; importing would orphan them. Send force: true to continue.`)
     const ids = new Set<string>()
     for (const e of data.entries) {
       if (ids.has(e.id)) fail(400, 'duplicate', `Duplicate entry id ${e.id}`)
@@ -144,48 +124,54 @@ class MockApi implements Round1Api {
       for (const u of [e.appUrl, e.deckUrl, e.videoUrl]) if (!u.startsWith('https://')) fail(400, 'link', `Links must be https (${e.id})`)
     }
     if (new Set(data.judges.map((j) => j.id)).size !== data.judges.length) fail(400, 'duplicate', 'Duplicate judge id')
-    d.entries = data.entries; d.judges = data.judges; d.assignments = {}; d.sheets = new Map(); d.absent = new Set(); d.pins = {}
+    d.entries = data.entries; d.judges = data.judges; d.assignments = {}; d.k = 3; d.sheets = new Map(); d.absent = new Set(); d.pins = {}
     const judges = data.judges.map((j) => {
       let pin = ''
       do pin = String(100000 + Math.floor(Math.random() * 900000)); while (d.pins[pin])
       d.pins[pin] = j.id
-      return { ...j, pin }
+      return { id: j.id, name: j.name, pin }
     })
     this.log('admin', 'import', { entries: data.entries.length, judges: data.judges.length })
     return { entries: data.entries.length, judges }
   }
   async assign(opts: { k?: number; dryRun?: boolean }): Promise<AssignResult> {
     this.admin()
-    const r = autoAssign(this.db.entries, this.db.judges.filter((j) => !this.db.absent.has(j.id)), opts.k ?? 3)
-    if (!opts.dryRun) { this.db.assignments = r.assignments; this.log('admin', 'assign', { k: opts.k ?? 3 }) }
-    return r
+    const d = this.db
+    const k = opts.k ?? d.k
+    const done = submittedKeys(d)
+    const keep: Record<string, string[]> = {}
+    for (const e of d.entries) keep[e.id] = (d.assignments[e.id] ?? []).filter((j) => done.has(key(j, e.id)))
+    const plan = planAssignments({ entries: d.entries, judges: d.judges.filter((j) => !d.absent.has(j.id)), k, keep, movable: (e, j) => !done.has(key(j, e)) })
+    if (!opts.dryRun) { d.assignments = plan.assignments; d.k = k; this.log('admin', 'assign', { k }) }
+    return { ...plan, k, dryRun: opts.dryRun === true }
   }
   async setAssignment(entryId: string, judgeIds: string[]) {
     this.admin()
-    const e = this.db.entries.find((x) => x.id === entryId) ?? fail(404, 'not_found', 'No such entry')
-    for (const id of judgeIds) {
-      const j = this.db.judges.find((x) => x.id === id) ?? fail(400, 'judge', `No judge ${id}`)
-      if (hasConflict(e, j)) fail(400, 'conflict', `${j.name} is from ${e.university}: conflict of interest`)
-    }
-    this.db.assignments = { ...this.db.assignments, [entryId]: judgeIds }
-    this.log('admin', 'assignment', { entryId, judgeIds })
-    return { warning: judgeIds.length < 3 ? 'Fewer than 3 judges' : undefined }
+    const d = this.db
+    const e = d.entries.find((x) => x.id === entryId) ?? fail(404, 'not_found', 'No such entry')
+    for (const id of judgeIds) if (!d.judges.some((x) => x.id === id)) fail(400, 'unknown_judge', `Unknown judge: ${id}`)
+    const bad = conflictsIn(e, judgeIds, d.judges)
+    if (bad.length) fail(409, 'conflict', `Conflict of interest: ${bad.join(', ')} is from ${e.university}`)
+    const withSheet = (d.assignments[entryId] ?? []).filter((id) => !judgeIds.includes(id) && d.sheets.get(key(id, entryId))?.status === 'submitted')
+    if (withSheet.length) fail(409, 'has_sheet', `${withSheet.join(', ')} already submitted this entry; use a correction instead`)
+    d.assignments = { ...d.assignments, [entryId]: judgeIds }
+    this.log('admin', 'assign_entry', { entryId, judgeIds })
+    return { entryId, judgeIds, warnings: judgeIds.length < d.k ? [`Entry has ${judgeIds.length} judges, below k=${d.k}`] : [] }
   }
   async setAbsent(judgeId: string, absent: boolean) {
     this.admin()
     const d = this.db
+    const wasAbsent = d.absent.has(judgeId)
     if (absent) d.absent.add(judgeId); else d.absent.delete(judgeId)
-    if (absent) {
-      const load = (id: string) => Object.values(d.assignments).filter((a) => a.includes(id)).length
-      for (const e of d.entries) {
-        const mine = d.assignments[e.id] ?? []
-        if (!mine.includes(judgeId) || d.sheets.get(key(judgeId, e.id))?.status === 'submitted') continue
-        const pick = d.judges.filter((j) => !d.absent.has(j.id) && !mine.includes(j.id) && !hasConflict(e, j)).sort((a, b) => load(a.id) - load(b.id))[0]
-        d.assignments = { ...d.assignments, [e.id]: mine.filter((x) => x !== judgeId).concat(pick ? [pick.id] : []) }
-      }
+    if (absent && !wasAbsent) {
+      const done = submittedKeys(d)
+      const keep: Record<string, string[]> = {}
+      for (const e of d.entries) keep[e.id] = (d.assignments[e.id] ?? []).filter((id) => id !== judgeId || done.has(key(id, e.id)))
+      const plan = planAssignments({ entries: d.entries, judges: d.judges.filter((j) => !d.absent.has(j.id)), k: d.k, keep, movable: (e, j) => !done.has(key(j, e)) })
+      d.assignments = plan.assignments
     }
-    this.log('admin', 'absent', { judgeId, absent })
-    return { absent: [...d.absent] }
+    this.log('admin', absent ? 'absent' : 'present', { judgeId })
+    return { absent: [...d.absent], assignments: d.assignments, problems: [] }
   }
   async correctScore(judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'status'> & { reason: string }) {
     this.admin()
@@ -199,20 +185,17 @@ class MockApi implements Round1Api {
   async setLocked(locked: boolean) { this.admin(); this.db.locked = locked; this.log('admin', 'lock', { locked }); return { locked } }
   async exportCsv() {
     this.admin()
-    const r = computeResults(this.db)
-    const rows = r.ranked.map((x) => {
-      const e = this.db.entries.find((y) => y.id === x.entryId)!
-      const per = (this.db.assignments[x.entryId] ?? []).map((j) => this.db.sheets.get(key(j, x.entryId))).map((s) => (s && isComplete(s.sheet) ? Math.round(finalScaled(s.sheet) / FINAL_SCALE) : ''))
-      const avg = CRITERIA.map((k) => {
-        const v = (this.db.assignments[x.entryId] ?? []).map((j) => this.db.sheets.get(key(j, x.entryId))?.sheet[k]).filter((n): n is NonNullable<typeof n> => n !== undefined)
-        return v.length ? (v.reduce((a, n) => a + n, 0) / v.length).toFixed(2) : ''
-      })
-      return [x.rank, e.id, e.appName, e.university, x.final, ...per, ...avg].join(',')
-    })
-    return ['rank,id,app,university,final,judge finals...,' + CRITERIA.join(','), ...rows].join('\n')
+    const sheets = [...this.db.sheets.values()]
+    return round1Csv(this.db.entries, this.db.judges, this.db.assignments, sheets, computeResults(this.db.entries, this.db.assignments, sheets))
   }
   async audit() { this.admin(); return this.db.audit }
-  async reset() { this.admin(); Object.assign(this.db, fresh()); return { epoch: this.db.epoch } }
+  async reset(confirm: string) {
+    this.admin()
+    const phrase = this.db.locked ? 'RESET LOCKED ROUND' : 'RESET'
+    if (confirm !== phrase) fail(400, 'confirm_required', `Type ${phrase} to confirm`)
+    Object.assign(this.db, fresh())
+    return { epoch: this.db.epoch }
+  }
 }
 
 export const createMockApi = (): Round1Api => new MockApi(fresh())

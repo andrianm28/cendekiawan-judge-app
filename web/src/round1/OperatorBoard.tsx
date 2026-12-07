@@ -3,13 +3,26 @@ import { CRITERIA } from '../domain/scoring'
 import { Header } from '../ui/Header'
 import { download } from '../ui/download'
 import type { Round1Api } from './api'
-import { adminProgress, finalOf, hasConflict } from './logic'
+import { hasConflict } from './domain/assignment'
+import { adminProgress, finalOf } from './logic'
 import { RubricForm } from './RubricForm'
-import type { AdminState, AssignResult, AuditEntry, Entry, ImportResult, Results, SheetRecord } from './types'
+import { ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type Results, type SheetRecord } from './types'
 
 type Tab = 'overview' | 'results' | 'assign' | 'scores' | 'import' | 'audit'
 const TABS: [Tab, string][] = [['overview', 'Progress'], ['results', 'Top 10'], ['assign', 'Assign'], ['scores', 'Scores'], ['import', 'Import'], ['audit', 'Audit']]
 const POLL_MS = 8000
+
+/** A clear message for the refusals the operator can act on (409 has_scores / has_sheet / conflict). */
+function describe(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === 'has_scores') return `${e.message} Tick "Force" to import anyway (the old sheets are discarded).`
+    if (e.code === 'has_sheet') return `Not changed: ${e.message}`
+    if (e.code === 'conflict') return `Not changed: ${e.message}`
+    if (e.code === 'locked') return 'Round 1 is locked. Unlock it first.'
+    return e.message
+  }
+  return e instanceof Error ? e.message : String(e)
+}
 
 const Bar = ({ done, total }: { done: number; total: number }) => (
   <span className="r1-bar"><span style={{ width: `${total ? (100 * done) / total : 0}%` }} /></span>
@@ -25,7 +38,7 @@ export function OperatorBoard({ api, onLogout }: { api: Round1Api; onLogout: () 
     try {
       const [s, r] = await Promise.all([api.adminState(), api.results()])
       setState(s); setResults(r); setError('')
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    } catch (e) { setError(describe(e)) }
   }, [api])
   useEffect(() => {
     const first = setTimeout(() => void refresh(), 0)
@@ -35,7 +48,7 @@ export function OperatorBoard({ api, onLogout }: { api: Round1Api; onLogout: () 
 
   /** Run an operator action, show its error, and reload the board. */
   const act = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
-    try { const r = await fn(); setError(''); await refresh(); return r } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    try { const r = await fn(); setError(''); await refresh(); return r } catch (e) { setError(describe(e)) }
   }, [refresh])
 
   return (
@@ -61,7 +74,7 @@ export function OperatorBoard({ api, onLogout }: { api: Round1Api; onLogout: () 
           {tab === 'results' && <ResultsTab state={state} results={results} />}
           {tab === 'assign' && <AssignTab state={state} act={act} api={api} />}
           {tab === 'scores' && <ScoresTab state={state} act={act} api={api} />}
-          {tab === 'import' && <ImportTab act={act} api={api} />}
+          {tab === 'import' && <ImportTab act={act} api={api} locked={state.locked} />}
           {tab === 'audit' && <AuditTab api={api} />}
         </>
       )}
@@ -145,9 +158,10 @@ function ResultsTab({ state, results }: { state: AdminState; results: Results })
 function AssignTab({ state, act, api }: TabProps) {
   const [k, setK] = useState(3)
   const [preview, setPreview] = useState<AssignResult | null>(null)
+  const [warn, setWarn] = useState('')
   const toggle = (e: Entry, judgeId: string) => {
     const cur = state.assignments[e.id] ?? []
-    void act(() => api.setAssignment(e.id, cur.includes(judgeId) ? cur.filter((x) => x !== judgeId) : [...cur, judgeId]))
+    void act(() => api.setAssignment(e.id, cur.includes(judgeId) ? cur.filter((x) => x !== judgeId) : [...cur, judgeId])).then((r) => setWarn(r?.warnings.join(' ') ?? ''))
   }
   const load = (judgeId: string) => Object.values(state.assignments).filter((a) => a.includes(judgeId)).length
   return (
@@ -159,11 +173,12 @@ function AssignTab({ state, act, api }: TabProps) {
           <button className="secondary" onClick={() => void act(async () => setPreview(await api.assign({ k, dryRun: true })))}>Preview</button>
           <button className="secondary danger" onClick={() => { if (window.confirm('Replace all assignments?')) void act(async () => setPreview(await api.assign({ k }))) }}>Assign</button>
         </div>
-        {preview && (preview.problems.length === 0 ? <p className="muted small">No problems.</p> : <ul>{preview.problems.map((p) => <li key={p} className="banner">{p}</li>)}</ul>)}
+        {preview && (preview.problems.length === 0 ? <p className="muted small">No problems.</p> : <ul>{preview.problems.map((p) => <li key={p.message} className="banner">{p.message}</li>)}</ul>)}
         <p className="muted small">Load per judge: {state.judges.map((j) => `${j.name.split(' ')[0]} ${load(j.id)}`).join(' · ')}</p>
       </section>
       <section className="card">
         <h2>Assignments</h2>
+        {warn && <p className="banner" role="status">{warn}</p>}
         <table className="r1-table"><tbody>
           {state.entries.map((e) => (
             <tr key={e.id}>
@@ -226,17 +241,18 @@ function ScoresTab({ state, act, api }: TabProps) {
   )
 }
 
-function ImportTab({ act, api }: { act: Act; api: Round1Api }) {
+function ImportTab({ act, api, locked }: { act: Act; api: Round1Api; locked: boolean }) {
   const [text, setText] = useState('')
   const [out, setOut] = useState<ImportResult | null>(null)
   const [msg, setMsg] = useState('')
+  const [force, setForce] = useState(false)
   const run = async () => {
     let data
     try { data = JSON.parse(text) } catch { setMsg('That is not valid JSON.'); return }
     if (!data || !Array.isArray(data.entries) || !Array.isArray(data.judges)) { setMsg('Expected { "entries": [...], "judges": [...] }.'); return }
     if (!window.confirm('Replace all entries and judges? Existing scores are cleared.')) return
     setMsg('')
-    setOut((await act(() => api.importData(data))) ?? null)
+    setOut((await act(() => api.importData({ ...data, force }))) ?? null)
   }
   return (
     <>
@@ -246,6 +262,7 @@ function ImportTab({ act, api }: { act: Act; api: Round1Api }) {
         <input type="file" accept="application/json,.json" onChange={(e) => void e.target.files?.[0]?.text().then(setText)} />
         <textarea className="r1-json" rows={8} value={text} onChange={(e) => setText(e.target.value)} aria-label="Import JSON" />
         {msg && <p className="banner" role="alert">{msg}</p>}
+        <label className="toggle"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Force: replace even if judges have already submitted sheets</label>
         <button className="secondary danger" disabled={!text.trim()} onClick={() => void run()}>Import</button>
       </section>
       {out && (
@@ -256,7 +273,7 @@ function ImportTab({ act, api }: { act: Act; api: Round1Api }) {
       )}
       <section className="card">
         <h2>Reset</h2>
-        <button className="secondary danger" onClick={() => { if (window.prompt('Type RESET to erase all Round 1 scores') === 'RESET') void act(() => api.reset()) }}>Reset all data…</button>
+        <button className="secondary danger" onClick={() => { const phrase = locked ? 'RESET LOCKED ROUND' : 'RESET'; if (window.prompt(`Type ${phrase} to erase all Round 1 scores`) === phrase) void act(() => api.reset(phrase)) }}>Reset all data…</button>
       </section>
     </>
   )
@@ -269,7 +286,7 @@ function AuditTab({ api }: { api: Round1Api }) {
     <section className="card">
       <h2>Audit log</h2>
       {!log ? <p className="muted">Loading…</p> : log.length === 0 ? <p className="muted">Nothing yet.</p> : (
-        <ul className="audit">{log.map((a, i) => <li key={i}><time>{a.at.slice(0, 19).replace('T', ' ')}</time> <strong>{a.actor}</strong> {a.action} <span className="muted small">{JSON.stringify(a.detail)}</span></li>)}</ul>
+        <ul className="audit">{[...log].reverse().map((a, i) => <li key={i}><time>{a.at.slice(0, 19).replace('T', ' ')}</time> <strong>{a.actor}</strong> {a.action} <span className="muted small">{JSON.stringify(a.detail)}</span></li>)}</ul>
       )}
     </section>
   )

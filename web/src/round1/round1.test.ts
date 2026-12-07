@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CRITERIA, type ScoreSheet } from '../domain/scoring'
-import { createMockApi, computeResults, SEED_ENTRIES } from './mockApi'
-import { applyEdit, autoAssign, mergeServer, progress, queue, type LocalSheet } from './logic'
+import { createMockApi, SEED_ENTRIES } from './mockApi'
+import { computeResults } from './domain/results'
+import { planAssignments } from './domain/assignment'
+import { applyEdit, mergeServer, progress, queue, type LocalSheet } from './logic'
 import { SheetStore, syncJudge, type KV } from './sync'
 import { ApiError, type SheetRecord } from './types'
 import type { Round1Api } from './api'
 
 const full = (l: 1 | 2 | 3 | 4): ScoreSheet => Object.fromEntries(CRITERIA.map((k) => [k, l])) as ScoreSheet
 const mem = (): KV => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } }
-const rec = (entryId: string, version: number, status: 'draft' | 'submitted' = 'draft'): SheetRecord => ({ entryId, judgeId: 'j1', sheet: full(3), note: '', status, version })
+const rec = (entryId: string, version: number, status: 'draft' | 'submitted' = 'draft'): SheetRecord => ({ entryId, judgeId: 'j1', sheet: full(3), note: '', status, version, updatedAt: '' })
 const local = (version: number, synced: boolean): LocalSheet => ({ sheet: full(2), note: 'x', status: 'draft', version, synced })
 
 describe('queue and progress', () => {
@@ -52,7 +54,7 @@ describe('mergeServer', () => {
   })
 })
 
-describe('autoAssign', () => {
+describe('assignment (shared domain)', () => {
   it('is balanced within 1 and conflict-free', () => {
     const api = createMockApi()
     return api.login('99999999').then(async (a) => {
@@ -68,8 +70,8 @@ describe('autoAssign', () => {
   })
   it('reports instead of silently breaking the conflict rule', () => {
     const judges = [{ id: 'a', name: 'A', title: '', affiliation: 'U' }]
-    const r = autoAssign([{ ...SEED_ENTRIES[0], university: 'U' }], judges, 1)
-    expect(r.problems).toHaveLength(1)
+    const r = planAssignments({ entries: [{ ...SEED_ENTRIES[0], university: 'U' }], judges, k: 1 })
+    expect(r.problems.length).toBeGreaterThan(0)
     expect(r.assignments[SEED_ENTRIES[0].id]).toEqual([])
   })
 })
@@ -101,15 +103,33 @@ describe('mock API behaves like the contract', () => {
     await admin.setLocked(true)
     await expect(judge.saveScore(id, { sheet: full(3), note: '', status: 'draft', version: 1 })).rejects.toMatchObject({ status: 423 })
   })
+  it('refuses an import over submitted sheets unless forced, and tells has_sheet / conflict apart', async () => {
+    const st = await judge.judgeState()
+    const id = st.entries[0].id
+    await judge.saveScore(id, { sheet: full(3), note: '', status: 'submitted', version: 1 })
+    const data = { entries: SEED_ENTRIES, judges: (await admin.adminState()).judges }
+    await expect(admin.importData(data)).rejects.toMatchObject({ status: 409, code: 'has_scores' })
+    const asg = (await admin.adminState()).assignments[id]
+    await expect(admin.setAssignment(id, asg.slice(1))).rejects.toMatchObject({ status: 409, code: 'has_sheet' })
+    const conflicted = SEED_ENTRIES.find((e) => e.university === 'Universiti Malaya')!
+    await expect(admin.setAssignment(conflicted.id, ['j1'])).rejects.toMatchObject({ status: 409, code: 'conflict' })
+    const forced = await admin.importData({ ...data, force: true })
+    expect(forced.judges[0].pin).toMatch(/^\d{6}$/)
+  })
+  it('an absent judge gets 423 absent, not locked', async () => {
+    const id = (await judge.judgeState()).entries[0].id
+    await judge.saveScore(id, { sheet: full(3), note: '', status: 'submitted', version: 1 })
+    await admin.setAbsent('j1', true) // unsubmitted entries move away; the submitted one stays
+    await expect(judge.saveScore(id, { sheet: full(3), note: '', status: 'submitted', version: 2 })).rejects.toMatchObject({ status: 423, code: 'absent' })
+  })
   it('ranks only complete entries and cuts at Top N with tie flag', () => {
     const assignments: Record<string, string[]> = { e01: ['j1'], e02: ['j1'], e03: ['j1'], e04: ['j1', 'j2'] }
-    const sheets = new Map<string, SheetRecord>()
-    const put = (j: string, e: string, l: 1 | 2 | 3 | 4) => sheets.set(`${j}|${e}`, { ...rec(e, 1, 'submitted'), judgeId: j, sheet: full(l) })
+    const sheets: SheetRecord[] = []
+    const put = (j: string, e: string, l: 1 | 2 | 3 | 4) => sheets.push({ ...rec(e, 1, 'submitted'), judgeId: j, sheet: full(l), updatedAt: '' })
     put('j1', 'e01', 4); put('j1', 'e02', 3); put('j1', 'e03', 3); put('j1', 'e04', 4)
-    const entries = SEED_ENTRIES.slice(0, 4)
-    const r = computeResults({ entries, assignments, sheets }, 2)
+    const r = computeResults(SEED_ENTRIES.slice(0, 4), assignments, sheets, 2)
     expect(r.ranked.map((x) => x.entryId)).toEqual(['e01', 'e02', 'e03'])
-    expect(r.incomplete).toEqual([{ entryId: 'e04', judgesDone: 1, judgesTotal: 2 }])
+    expect(r.incomplete).toMatchObject([{ entryId: 'e04', judgesDone: 1, judgesTotal: 2, rank: null }])
     expect(r.cutLine.tiedAcrossCut.sort()).toEqual(['e02', 'e03'])
   })
 })
