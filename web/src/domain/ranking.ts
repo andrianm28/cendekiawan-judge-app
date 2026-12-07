@@ -1,7 +1,7 @@
 // Category ranking and the proposed ranks, driven by the event configuration.
 //
 // Two award modes (config.awards.mode):
-//  - 'category-winners' (the Grand Final of 20 Oct 2026): the top team of each category wins it, then the
+//  - 'category-winners' (the UM preset's format): the top team of each category wins it, then the
 //    winners are ordered by final into Rank 1..N.
 //  - 'overall-top-n': the N best teams overall take ranks 1..N, whatever their category.
 //

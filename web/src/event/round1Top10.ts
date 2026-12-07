@@ -7,7 +7,7 @@ import { round1Csv } from '../round1/domain/exportCsv'
 import { computeResults } from '../round1/domain/results'
 import type { Assignments, R1Sheet, StoredSheet } from '../round1/domain/types'
 
-/** Every entry judged by three judges; levels vary by entry so the ranking has no ties. */
+/** Every entry judged by three judges; levels vary by entry and judge (the ranking may hold ties). */
 export function round1Top10Csv(top = 10): string {
   const rubric = { criteria: DEFAULT_CONFIG.rubric.criteria }
   const assignments: Assignments = {}

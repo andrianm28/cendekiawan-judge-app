@@ -3,6 +3,7 @@
 
 import type { Deliberation } from '../domain/deliberation'
 import type { RunOrder } from '../domain/runOrder'
+import { DEFAULT_TEXTS } from '../event/texts'
 import type { EventConfig, ManualAwardValue, StoredConfig } from '../event/types'
 import type { TieBreak, TieBreaks, TieSummary } from '../domain/ties'
 import type { Judge } from '../judges'
@@ -119,7 +120,8 @@ export class Api {
   pickTieWinner = (category: string, teamId: string) => this.call<TieBreak>('PUT', `/ties/${category}`, { teamId })
   putRunOrder = (body: { order?: string[]; current?: string | null; timer?: 'start' | 'reset' | 'pause' | 'resume'; deliberation?: boolean }) =>
     this.call<RunOrder>('PUT', '/admin/runorder', body)
-  resetEventData = (confirm = 'RESET') => this.call<{ epoch: string; scores: number }>('POST', '/admin/reset', { confirm })
+  /** `confirm`: the configured reset phrase (texts.resetPhrase, or texts.resetLockedPhrase after the lock). */
+  resetEventData = (confirm: string = DEFAULT_TEXTS.resetPhrase) => this.call<{ epoch: string; scores: number }>('POST', '/admin/reset', { confirm })
   setJudgeAbsent = (id: string, absent: boolean) => this.call<{ absent: string[] }>('POST', `/admin/judges/${id}/absent`, { absent })
   putDeliberation = (d: Deliberation) => this.call<Deliberation>('PUT', '/admin/deliberation', d)
   /** Public: the event configuration without judges. */

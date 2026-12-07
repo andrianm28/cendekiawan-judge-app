@@ -68,8 +68,9 @@ export class ScoreStore {
     const next: ScoreRecord = {
       teamId,
       judgeId,
-      // Keys outside the configured rubric are dropped on upload (sync.ts), where the rubric is known.
-      sheet: { ...prev?.sheet, ...change.sheet },
+      // Keys in a stable (sorted) order whatever the tap order, so every copy of a sheet is byte-equal; for the
+      // UM rubric this is the old CRITERIA order. Keys outside the rubric are dropped on upload (sync.ts).
+      sheet: Object.fromEntries(Object.entries({ ...prev?.sheet, ...change.sheet }).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
       note: change.note ?? prev?.note ?? '',
       status: change.status ?? prev?.status ?? 'draft',
       version: (prev?.version ?? 0) + 1,

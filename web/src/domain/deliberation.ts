@@ -1,4 +1,4 @@
-// Deliberation: judges confirm the proposed Rank 1–5, order winners whose unrounded
+// Deliberation: judges confirm the proposed ranks, order winners whose unrounded
 // averages are exactly equal (each move with a logged reason), then lock the result
 // for the MC. Winners with different averages keep their score order (ADR 0010).
 

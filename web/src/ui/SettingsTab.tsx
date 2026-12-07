@@ -1,4 +1,4 @@
-// Operator "Settings" for the Grand Final / Grand Finale: typed forms for the whole event configuration (event, brand,
+// Operator "Settings" for the live judging app: typed forms for the whole event configuration (event, brand,
 // categories, teams with CSV/JSON and Round 1 Top 10 import, judges with PINs, pitch timer, rubric with a live weight
 // preview, awards, deliberation, texts, limits, timing, CSV names), Load preset, JSON export/import with inline errors.
 // Same pattern as the Round 1 Settings tab (web/src/round1/SettingsTab.tsx).

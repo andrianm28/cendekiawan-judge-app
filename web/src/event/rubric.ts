@@ -38,8 +38,11 @@ export const weightPct = (ev: Ev, c: CriterionConfig): number => weightPercent(r
 export { roundHalfUp }
 
 /** The sheet restricted to the configured criteria (a sheet saved under an older rubric may hold other keys). */
-export const currentCriteria = (ev: Ev, s: PartialSheet): PartialSheet =>
-  Object.fromEntries(ev.rubric.criteria.filter((c) => s[c.key] !== undefined).map((c) => [c.key, s[c.key]]))
+// Keeps the sheet's own key order, so the tablet copy and the server copy stay byte-equal.
+export const currentCriteria = (ev: Ev, s: PartialSheet): PartialSheet => {
+  const keys = new Set(ev.rubric.criteria.map((c) => c.key))
+  return Object.fromEntries(Object.entries(s).filter(([k, v]) => keys.has(k) && v !== undefined))
+}
 
 /** Labels of the operator subtotals, in criteria order (UM preset: C1, C2). */
 export const subtotalLabels = (ev: Ev): string[] => [...new Set(ev.rubric.criteria.map((c) => c.subtotal).filter(Boolean))]

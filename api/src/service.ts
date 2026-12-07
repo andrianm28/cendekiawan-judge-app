@@ -40,9 +40,6 @@ export const LOGIN_MAX_FAILURES = DEFAULT_LIMITS.loginMaxFailures
 /** Highest sheet version accepted: far above any tablet's tap count plus corrections. */
 const MAX_VERSION = 1_000_000_000
 
-/** What the operator types to reset after the result has been locked. */
-export const RESET_LOCKED = 'RESET LOCKED RESULT' // seed of texts.resetLockedPhrase; the live phrase comes from the configuration
-
 /** Archive snapshot size limit, under DynamoDB's 400 KB item limit. */
 const ARCHIVE_LIMIT = 350_000
 
@@ -538,7 +535,7 @@ export class JudgingService {
   async resetEventData(s: Session, confirm: string) {
     requireAdmin(s)
     const deliberation = await this.store.getDeliberation()
-    // A locked result is the Grand Final's outcome: wiping it takes a deliberate, different phrase.
+    // A locked result is the event's outcome: wiping it takes a deliberate, different phrase.
     const { texts } = await this.cfg()
     const phrase = deliberation?.lockedAt ? texts.resetLockedPhrase : texts.resetPhrase
     if (confirm !== phrase) throw new ApiError(400, 'confirm_required', `Type ${phrase} to confirm`)

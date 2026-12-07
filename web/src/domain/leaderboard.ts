@@ -26,7 +26,7 @@ export interface LeaderRow {
   sub: Record<string, number>
   /** At least one counted sheet is still a draft. */
   provisional: boolean
-  /** Award from the proposed Rank 1–5, if this team is a category winner. */
+  /** Award from the proposed ranks, if this team holds one. */
   award?: string
 }
 

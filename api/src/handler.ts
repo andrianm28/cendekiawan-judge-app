@@ -11,8 +11,8 @@
 //   POST /admin/judges/{judgeId}/absent { absent: boolean } judge leaves (or rejoins) the panel
 //   PUT  /admin/deliberation            Deliberation
 //   PUT  /admin/runorder                { order?, current?, timer?: 'start' | 'reset' }
-//   POST /admin/reset                   { confirm: 'RESET' } wipes event data, keeps judges and PINs
-//                                       (after Lock: 'RESET LOCKED RESULT'; a copy is archived first)
+//   POST /admin/reset                   { confirm } wipes event data, keeps judges and PINs; confirm = texts.resetPhrase
+//                                       (after Lock: texts.resetLockedPhrase; a copy is archived first)
 //   GET  /config                        public: the event configuration (no judges, no PINs)
 //   GET  /admin/config                  operator: configuration with the judge roster
 //   PUT  /admin/config                  { config, force? } validated, versioned, audited; has_scores guard; new judges' PINs in issuedPins

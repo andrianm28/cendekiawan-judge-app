@@ -35,7 +35,8 @@ const store = dynamoStore(table)
 const before = new Map((await store.getJudges()).map((j) => [j.id, j]))
 const existing = new Map([...before].map(([id, j]) => [id, j.name]))
 if (process.env.PRESET && !(await store.getConfig())) await store.putConfig({ version: 1, updatedAt: new Date().toISOString(), config: withoutJudges(preset) })
-await store.putJudges(JUDGES.map((j) => ({ id: j.id, name: before.get(j.id)?.name ?? j.name, title: before.get(j.id)?.title ?? j.title, category: j.category, pinHash: hashPin(pins[j.id]) })))
+// A preset without judges leaves the stored roster alone (judges are added in Settings).
+if (JUDGES.length) await store.putJudges(JUDGES.map((j) => ({ id: j.id, name: before.get(j.id)?.name ?? j.name, title: before.get(j.id)?.title ?? j.title, category: j.category, pinHash: hashPin(pins[j.id]) })))
 await store.putAdminPinHash(hashPin(adminPin))
 
 console.log('PINs (hand these out; they are not stored in plain text):')
