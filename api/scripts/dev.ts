@@ -1,7 +1,7 @@
 // Local API for trying the app without AWS: in-memory store, fixed demo PINs.
 //
-//   npm run dev            (API on http://localhost:8787)
-//   cd ../web && VITE_API_URL=http://localhost:8787 npm run dev
+//   npm run dev            (API on http://127.0.0.1:8787; HOST=0.0.0.0 to expose it)
+//   cd ../web && VITE_API_URL=http://127.0.0.1:8787 npm run dev
 //
 // Demo PINs: Grand Final judges 111111 … 555555 (Group 1–5), operator 99999999.
 // Round 1 (async judging) runs under /r1 with 12 demo entries, 7 judges from AWS and Elitery (PINs 111111 … 777777, one
@@ -59,4 +59,4 @@ createServer(async (req, res) => {
     'access-control-allow-headers': 'authorization,content-type',
   })
   res.end(r.body ?? '')
-}).listen(port, () => console.log(`API on http://localhost:${port}`))
+}).listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`API on http://${process.env.HOST ?? '127.0.0.1'}:${port}`))
