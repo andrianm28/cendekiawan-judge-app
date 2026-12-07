@@ -51,11 +51,10 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        # SAM cannot take an Fn::If around the whole list, so only the second entry is
-        # conditional (it repeats AllowedOrigin when there is no custom domain).
-        AllowOrigins:
-          - !Ref AllowedOrigin
-          - !If [HasCustomDomain, !Sub 'https://${CustomDomain}', !Ref AllowedOrigin]
+        AllowOrigins: !If
+          - HasCustomDomain
+          - [!Ref AllowedOrigin, !Sub 'https://${CustomDomain}']
+          - [!Ref AllowedOrigin]
         AllowMethods: [GET, POST, PUT, OPTIONS]
         AllowHeaders: [authorization, content-type]
         MaxAge: 600
@@ -67,6 +66,9 @@ Resources:
         ThrottlingBurstLimit: 100
       RouteSettings:
         'POST /login':
+          ThrottlingRateLimit: 10
+          ThrottlingBurstLimit: 20
+        'POST /r1/login':
           ThrottlingRateLimit: 10
           ThrottlingBurstLimit: 20
         # Public (no login): its own budget so a stage screen left open anywhere cannot
@@ -94,6 +96,9 @@ Resources:
         Login:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: /login, Method: POST }
+        R1Login:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /r1/login, Method: POST }
         Stage:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: /stage, Method: GET }
