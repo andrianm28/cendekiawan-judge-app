@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { CATEGORIES, TEAMS, type Team } from './domain/teams'
 import { JUDGES, type Judge } from './judges'
 import { Api, API_URL, type Session } from './sync/api'
@@ -18,7 +18,11 @@ import { useScores } from './ui/useScores'
 
 type View = { kind: 'home' } | { kind: 'teams'; judge: Judge } | { kind: 'score'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' }
 
+const Round1App = lazy(() => import('./round1/Round1App'))
+const round1 = () => import.meta.env.VITE_MODE === 'round1' || new URLSearchParams(window.location.search).get('mode') === 'round1'
+
 export default function App() {
+  if (round1()) return <Suspense fallback={null}><Round1App /></Suspense>
   return API_URL ? <OnlineApp base={API_URL} /> : <LocalApp />
 }
 
