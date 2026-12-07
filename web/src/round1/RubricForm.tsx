@@ -1,36 +1,44 @@
-import { LEVEL_NAMES, SEGMENTS } from '../domain/rubric'
-import type { CriterionKey, Level, PartialSheet } from '../domain/scoring'
+import { useCfg } from './config'
+import { weightPercent } from './domain/rubric'
+import type { Level, R1PartialSheet } from './domain/types'
 
 const LEVELS: Level[] = [1, 2, 3, 4]
 
-/** The 8 criteria x levels 1-4 with level descriptions, plus the optional one-sentence note. */
+/** The configured criteria x levels 1-4 with level descriptions, plus the optional one-sentence note. */
 export function RubricForm({ sheet, note, disabled, onPick, onNote }: {
-  sheet: PartialSheet
+  sheet: R1PartialSheet
   note: string
   disabled: boolean
-  onPick: (key: CriterionKey, level: Level) => void
+  onPick: (key: string, level: Level) => void
   onNote: (note: string) => void
 }) {
+  const { c, t } = useCfg()
+  const { criteria, levelNames, showWeights, noteMaxLen } = c.rubric
+  // Consecutive criteria with the same segment share a heading.
+  const groups: { title: string; items: { c: (typeof criteria)[number]; n: number }[] }[] = []
+  criteria.forEach((cr, i) => {
+    const last = groups[groups.length - 1]
+    if (last && last.title === cr.segment) last.items.push({ c: cr, n: i + 1 })
+    else groups.push({ title: cr.segment, items: [{ c: cr, n: i + 1 }] })
+  })
   return (
     <>
-      <p className="muted small rubric-hint">
-        Score from the team's deck, demo video and app. Give the highest level whose whole description is met; if only part of a level is met, give the level below. Give 1 or 4 only when you can point to what earns it.
-      </p>
-      {SEGMENTS.map((seg) => (
-        <section className="card" key={seg.title}>
-          <h2>{seg.title}</h2>
-          {seg.criteria.map((c) => (
-            <div className="crit" key={c.key}>
+      <p className="muted small rubric-hint">{t('rubricHint')}</p>
+      {groups.map((g, gi) => (
+        <section className="card" key={`${gi}-${g.title}`}>
+          <h2>{g.title}</h2>
+          {g.items.map(({ c: cr, n }) => (
+            <div className="crit" key={cr.key}>
               <div className="crit-head">
-                <span><b>{c.code}</b> {c.name} <span className="muted small">{c.weight}</span></span>
-                <span className="crit-question">{c.question}</span>
+                <span><b>{n}</b> {cr.name} {showWeights && <span className="muted small">{weightPercent(c.rubric, cr)}%</span>}</span>
+                <span className="crit-question">{cr.question}</span>
               </div>
-              <div className="levels" role="radiogroup" aria-label={c.name}>
+              <div className="levels" role="radiogroup" aria-label={cr.name}>
                 {LEVELS.map((l) => (
-                  <button key={l} role="radio" aria-checked={sheet[c.key] === l} className={sheet[c.key] === l ? 'level on' : 'level'}
-                    disabled={disabled} onClick={() => onPick(c.key, l)}>
-                    <span className="level-num">{l} <span className="level-name">{LEVEL_NAMES[l]}</span></span>
-                    <span className="level-desc">{c.levels[l]}</span>
+                  <button key={l} role="radio" aria-checked={sheet[cr.key] === l} className={sheet[cr.key] === l ? 'level on' : 'level'}
+                    disabled={disabled} onClick={() => onPick(cr.key, l)}>
+                    <span className="level-num">{l} <span className="level-name">{levelNames[l - 1]}</span></span>
+                    <span className="level-desc">{cr.levels[String(l) as '1']}</span>
                   </button>
                 ))}
               </div>
@@ -38,10 +46,12 @@ export function RubricForm({ sheet, note, disabled, onPick, onNote }: {
           ))}
         </section>
       ))}
-      <label className="note">
-        <span>Note (optional): their main point in one sentence</span>
-        <input type="text" value={note} disabled={disabled} maxLength={200} onChange={(e) => onNote(e.target.value)} />
-      </label>
+      {noteMaxLen > 0 && (
+        <label className="note">
+          <span>{t('noteLabel')}</span>
+          <input type="text" value={note} disabled={disabled} maxLength={noteMaxLen} onChange={(e) => onNote(e.target.value)} />
+        </label>
+      )}
     </>
   )
 }

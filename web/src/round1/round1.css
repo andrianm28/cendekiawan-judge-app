@@ -20,3 +20,16 @@
 .r1 .header .secondary { color: #fff; border-color: #ffffff55; background: transparent; }
 @media (max-width: 480px) { .r1 .r1-links { grid-template-columns: 1fr; } }
 .r1-force { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.9rem; }
+
+/* Settings tab */
+.r1 .r1-sticky { position: sticky; top: 0; z-index: 2 }
+.r1 .set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; margin: 8px 0 }
+.r1 .set-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 8px 0 }
+.r1 .set-field { display: flex; flex-direction: column; gap: 2px; font-size: 13px }
+.r1 .set-field.wide { grid-column: 1 / -1 }
+.r1 .set-field input, .r1 .set-field textarea, .r1 .set-field select { font: inherit; padding: 6px 8px }
+.r1 .set-field [aria-invalid="true"] { border-color: #c0392b }
+.r1 .set-crit { border: 1px solid var(--line, #ccd); border-radius: 8px; margin: 10px 0; padding: 8px }
+.r1 .field-error { color: #c0392b }
+.r1 .field-errors { color: #c0392b; font-size: 13px; padding-left: 18px }
+.r1 .r1-preview { font-size: 13px; background: rgba(127,127,127,.1); padding: 8px; border-radius: 6px }

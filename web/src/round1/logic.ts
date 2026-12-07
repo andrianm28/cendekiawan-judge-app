@@ -1,6 +1,7 @@
 // Pure client logic for Round 1: queue, progress, local-first merge. No React, no I/O.
 // Ranking, assignment and CSV live in ./domain (shared with the API).
-import { CRITERIA, finalScore, isComplete, type PartialSheet } from '../domain/scoring'
+import { finalIfComplete, scoredOf, type Rubric } from './domain/rubric'
+import type { R1PartialSheet } from './domain/types'
 import type { AdminState, Entry, R1Category, R1Judge, SheetBody, SheetRecord } from './types'
 
 export type QueueStatus = 'todo' | 'draft' | 'submitted'
@@ -10,21 +11,22 @@ export interface QueueItem { entry: Entry; status: QueueStatus; scored: number; 
 export interface LocalSheet extends SheetBody { synced: boolean }
 export type LocalSheets = Record<string, LocalSheet>
 
-export const statusOf = (s: LocalSheet | undefined): QueueStatus =>
-  !s ? 'todo' : s.status === 'submitted' ? 'submitted' : CRITERIA.some((k) => s.sheet[k] !== undefined) || s.note ? 'draft' : 'todo'
+export const statusOf = (rubric: Rubric, s: LocalSheet | undefined): QueueStatus =>
+  !s ? 'todo' : s.status === 'submitted' ? 'submitted' : scoredOf(rubric, s.sheet) > 0 || s.note ? 'draft' : 'todo'
 
-export const scoredCount = (sheet: PartialSheet) => CRITERIA.filter((k) => sheet[k] !== undefined).length
-export const finalOf = (sheet: PartialSheet) => (isComplete(sheet) ? finalScore(sheet) : null)
+export const scoredCount = (rubric: Rubric, sheet: R1PartialSheet) => scoredOf(rubric, sheet)
+/** The final the sheet would get, or null while a criterion is blank. */
+export const finalOf = (rubric: Rubric, sheet: R1PartialSheet) => finalIfComplete(rubric, sheet)
 
-export function queue(entries: Entry[], sheets: LocalSheets, category?: R1Category | 'all'): QueueItem[] {
+export function queue(rubric: Rubric, entries: Entry[], sheets: LocalSheets, category?: R1Category | 'all'): QueueItem[] {
   return entries
     .filter((e) => !category || category === 'all' || e.category === category)
     .map((entry) => {
       const s = sheets[entry.id]
       return {
-        entry, status: statusOf(s),
-        scored: s ? CRITERIA.filter((k) => s.sheet[k] !== undefined).length : 0,
-        final: s && isComplete(s.sheet) ? finalScore(s.sheet) : null,
+        entry, status: statusOf(rubric, s),
+        scored: s ? scoredOf(rubric, s.sheet) : 0,
+        final: s ? finalIfComplete(rubric, s.sheet) : null,
       }
     })
 }
@@ -35,7 +37,7 @@ export function progress(items: QueueItem[]): { submitted: number; total: number
 }
 
 /** A judge's edit: bumps the version, marks it unsynced; changing a submitted sheet makes it a draft again. */
-export function applyEdit(prev: LocalSheet | undefined, change: { sheet?: PartialSheet; note?: string; status?: 'draft' | 'submitted' }): LocalSheet {
+export function applyEdit(prev: LocalSheet | undefined, change: { sheet?: R1PartialSheet; note?: string; status?: 'draft' | 'submitted' }): LocalSheet {
   const base: LocalSheet = prev ?? { sheet: {}, note: '', status: 'draft', version: 0, synced: true }
   const status = change.status ?? (base.status === 'submitted' ? 'draft' : base.status)
   return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, status, version: base.version + 1, synced: false }

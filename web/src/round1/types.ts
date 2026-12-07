@@ -1,18 +1,19 @@
 // Round 1 types for the web client. The data contract (entries, judges, sheets, results, assignment)
 // is defined once in ./domain/types.ts, shared with the API; this file adds only what the client needs.
-import { CATEGORIES } from './domain/defaults'
+import type { PublicConfig, StoredConfig } from './domain/config'
+import type { Round1Config } from './domain/defaults'
 import type { Entry, Judge, Results, ResultRow, Sheet, StoredSheet, AssignmentPlan, R1Category } from './domain/types'
 
-export type { Entry, Results, R1Category }
+export type { Entry, Results, R1Category, PublicConfig, StoredConfig, Round1Config }
+
+/** One stage as the server reports it (GET /r1/stages). */
+export interface StageStatus { id: string; name: string; open: boolean; locked: boolean; cutN: number; kPerEntry: number }
 export type R1Judge = Judge
 export type SheetBody = Sheet
 export type SheetRecord = StoredSheet
 /** Ranked and incomplete rows share one shape (incomplete ones carry null rank/avgScaled/final). */
 export type RankedRow = ResultRow
 export type AssignResult = AssignmentPlan & { k?: number; dryRun?: boolean }
-
-/** Categories with their labels, from ./domain/defaults. */
-export const R1_CATEGORIES: readonly { id: R1Category; name: string }[] = CATEGORIES
 
 export type Role = 'judge' | 'admin'
 export interface LoginResult {
@@ -22,6 +23,9 @@ export interface LoginResult {
 }
 
 export interface JudgeState {
+  stageId: string
+  stages: StageStatus[]
+  configVersion: number
   judge: R1Judge
   entries: Entry[]
   sheets: SheetRecord[]
@@ -33,6 +37,9 @@ export interface JudgeState {
 }
 
 export interface AdminState {
+  stageId: string
+  stages: StageStatus[]
+  configVersion: number
   judges: R1Judge[]
   entries: Entry[]
   assignments: Record<string, string[]>
