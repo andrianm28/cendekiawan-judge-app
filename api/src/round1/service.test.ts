@@ -139,6 +139,19 @@ describe('Round 1 service: full flow', () => {
     expect(r.warnings).toHaveLength(1)
   })
 
+  it('refuses a re-import over submitted sheets unless forced', async () => {
+    const { service } = await setup()
+    const admin = { role: 'admin' as const, sub: 'admin', exp: 9e9 }
+    await service.importRoster(admin, { entries: entries.slice(0, 10), judges })
+    const plan = await service.autoAssign(admin, {})
+    const [jid] = plan.assignments.e01
+    await service.saveScore({ role: 'judge', sub: jid, exp: 9e9 }, 'e01', { sheet: lv(3), note: '', status: 'submitted', version: 1 })
+    await expect(service.importRoster(admin, { entries: entries.slice(0, 10), judges })).rejects.toMatchObject({ status: 409, code: 'has_scores' })
+    const again = await service.importRoster(admin, { entries: entries.slice(0, 10), judges, force: true })
+    expect(again.judges).toHaveLength(judges.length)
+    expect((await service.results(admin)).incomplete.every((r) => r.judgesDone === 0)).toBe(true)
+  })
+
   it('rejects judges calling admin routes and bad PINs, and serves /r1 through the handler', async () => {
     const { service, r1 } = await setup()
     const old = new JudgingService(memoryStore(), SECRET)
