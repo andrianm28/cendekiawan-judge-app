@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { announcementOrder, exactFinal, proposeRanks, rankCategory } from './ranking'
 import type { ScoreSheet } from './scoring'
-import { CATEGORIES, TEAMS } from './teams'
+import { UM_OCT_2026 as UM } from '../event/presets/um-oct-2026'
 
 const sheet = (d: number[], v: number[]): ScoreSheet =>
   ({ d1: d[0], d2: d[1], d3: d[2], d4: d[3], d5: d[4], v1: v[0], v2: v[1], v3: v[2], v4: v[3] }) as ScoreSheet
@@ -17,7 +17,7 @@ describe('rankCategory', () => {
       ['t02', [HEALTH]],
       ['t03', [WARIS]],
     ])
-    const s = rankCategory('education', TEAMS, scores)
+    const s = rankCategory(UM, 'education', scores)
     expect(s.ranked.map((r) => [r.team.id, r.final])).toEqual([
       ['t02', 85],
       ['t03', 80],
@@ -32,18 +32,18 @@ describe('rankCategory', () => {
     const a = sheet([4, 3, 3, 3, 3], [4, 3, 3, 2])
     const b = sheet([3, 3, 3, 4, 3], [4, 3, 3, 2])
     const scores = new Map([['t05', [b]], ['t06', [a]], ['t07', [KELAS]]])
-    const s = rankCategory('health', TEAMS, scores)
+    const s = rankCategory(UM, 'health', scores)
     expect(s.tiedAtTop).toBe(true)
     expect(s.tiedTop.map((r) => r.team.id)).toEqual(['t06', 't05'])
     expect(s.pick).toBeNull()
 
-    const picked = rankCategory('health', TEAMS, scores, 't05')
+    const picked = rankCategory(UM, 'health', scores, 't05')
     expect(picked.ranked.map((r) => r.team.id)).toEqual(['t05', 't06', 't07'])
     expect(picked.tiedAtTop).toBe(false)
     expect(picked.pick).toBe('t05')
 
     // A pick outside the tied teams does nothing.
-    expect(rankCategory('health', TEAMS, scores, 't07').tiedAtTop).toBe(true)
+    expect(rankCategory(UM, 'health', scores, 't07').tiedAtTop).toBe(true)
   })
 
   it('ranks by the unrounded average, so two teams both showing 80 are not a tie', () => {
@@ -52,7 +52,7 @@ describe('rankCategory', () => {
       ['t05', [sheet([3, 3, 3, 3, 3], [4, 4, 3, 4]), sheet([3, 3, 3, 3, 3], [3, 3, 3, 3])]],
       ['t06', [WARIS, WARIS]],
     ])
-    const s = rankCategory('health', TEAMS, scores)
+    const s = rankCategory(UM, 'health', scores)
     expect(s.ranked.map((r) => [r.team.id, r.final, exactFinal(r)])).toEqual([
       ['t05', 80, '80.41'],
       ['t06', 80, '79.73'],
@@ -61,7 +61,7 @@ describe('rankCategory', () => {
   })
 
   it('averages every judge before comparing', () => {
-    const s = rankCategory('health', TEAMS, new Map([['t05', [WARIS, KELAS]], ['t06', [WARIS, WARIS]]]))
+    const s = rankCategory(UM, 'health', new Map([['t05', [WARIS, KELAS]], ['t06', [WARIS, WARIS]]]))
     expect(s.ranked.map((r) => [r.team.id, r.final, r.judges])).toEqual([['t06', 80, 2], ['t05', 70, 2]])
     expect(s.tiedAtTop).toBe(false)
   })
@@ -77,8 +77,8 @@ describe('proposeRanks', () => {
       t17: sheet([4, 4, 4, 4, 4], [4, 4, 4, 4]), // govtech 100
     }
     const scores = new Map(Object.entries(finals).map(([k, v]) => [k, [v]]))
-    const standings = CATEGORIES.map((c) => rankCategory(c.id, TEAMS, scores))
-    const ranks = proposeRanks(standings)
+    const standings = UM.categories.map((c) => rankCategory(UM, c.id, scores))
+    const ranks = proposeRanks(UM, standings)
     expect(ranks.map((r) => [r.rank, r.award, r.winner.team.id, r.winner.final])).toEqual([
       [1, 'Winner of AWS CendekiAwan', 't17', 100],
       [2, 'Rank 2', 't05', 85],
@@ -86,7 +86,7 @@ describe('proposeRanks', () => {
       [4, 'Emerging Innovator', 't13', 75],
       [5, 'Rising Innovator', 't09', 60],
     ])
-    expect(announcementOrder(ranks).map((r) => r.award)[0]).toBe('Rising Innovator')
+    expect(announcementOrder(UM, ranks).map((r) => r.award)[0]).toBe('Rising Innovator')
   })
 
   it('flags winners with the same final as a tie, even when D1 or D4 differ', () => {
@@ -95,7 +95,7 @@ describe('proposeRanks', () => {
       ['t01', [sheet([4, 3, 3, 3, 3], [4, 3, 3, 2])]],
       ['t05', [WARIS]],
     ])
-    const ranks = proposeRanks(CATEGORIES.map((c) => rankCategory(c.id, TEAMS, scores)))
+    const ranks = proposeRanks(UM, UM.categories.map((c) => rankCategory(UM, c.id, scores)))
     expect(ranks.map((r) => [r.winner.team.id, r.winner.final, r.tiedWithAbove])).toEqual([
       ['t01', 80, false],
       ['t05', 80, true],

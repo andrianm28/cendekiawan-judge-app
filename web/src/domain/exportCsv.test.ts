@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { scoresCsv } from './exportCsv'
-import { TEAMS } from './teams'
+import { UM_OCT_2026 as UM } from '../event/presets/um-oct-2026'
+
+const TEAMS = UM.teams
 
 describe('scoresCsv', () => {
   it('writes one row per sheet with computed scores and escapes text', () => {
-    const csv = scoresCsv([
+    const csv = scoresCsv(UM, [
       {
         team: TEAMS[2], judgeName: 'Mba Yashinta',
         sheet: { d1: 3, d2: 3, d3: 3, d4: 4, d5: 2, v1: 4, v2: 3, v4: 2 },
@@ -19,7 +21,7 @@ describe('scoresCsv', () => {
   })
 
   it('neutralises notes that a spreadsheet would run as a formula', () => {
-    const csv = scoresCsv(['=HYPERLINK("http://x","y")', '+SUM(A1)', '-1+2', '@cmd', 'fine'].map((note) => (
+    const csv = scoresCsv(UM, ['=HYPERLINK("http://x","y")', '+SUM(A1)', '-1+2', '@cmd', 'fine'].map((note) => (
       { team: TEAMS[0], judgeName: 'J', sheet: {}, note, status: 'draft', updatedAt: 'x' })))
     const notes = csv.trimEnd().split('\r\n').slice(1).map((l) => l.split(',').slice(-2, -1)[0])
     expect(notes.slice(1, 5)).toEqual(["'+SUM(A1)", "'-1+2", "'@cmd", 'fine'])

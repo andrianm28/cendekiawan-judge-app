@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { canPutOnStage, canStepBack, DEFAULT_RUN_ORDER, elapsedSeconds, leftBehind, moveInOrder, moveTo, normalizeRunOrder, sameCategoryLayout, showFinished, stepCurrent, timerClock } from './runOrder'
-import { TEAMS } from './teams'
+import { defaultRunOrder, elapsedSeconds, timerClock, canPutOnStage as canPutOnStageT, canStepBack as canStepBackT, leftBehind as leftBehindT, moveInOrder as moveInOrderT, moveTo as moveToT, normalizeRunOrder as normalizeRunOrderT, sameCategoryLayout as sameCategoryLayoutT, showFinished as showFinishedT, stepCurrent as stepCurrentT } from './runOrder'
+import { UM_OCT_2026 as UM } from '../event/presets/um-oct-2026'
+
+// The UM preset's teams, bound once so the cases read as before.
+type Tail<A extends unknown[]> = A extends [unknown, ...infer R] ? R : never
+const TEAMS = UM.teams
+const DEFAULT_RUN_ORDER = defaultRunOrder(TEAMS)
+const canPutOnStage = (...a: Tail<Parameters<typeof canPutOnStageT>>) => (canPutOnStageT as (...x: unknown[]) => ReturnType<typeof canPutOnStageT>)(TEAMS, ...a)
+const canStepBack = (...a: Tail<Parameters<typeof canStepBackT>>) => (canStepBackT as (...x: unknown[]) => ReturnType<typeof canStepBackT>)(TEAMS, ...a)
+const leftBehind = (...a: Tail<Parameters<typeof leftBehindT>>) => (leftBehindT as (...x: unknown[]) => ReturnType<typeof leftBehindT>)(TEAMS, ...a)
+const moveInOrder = (...a: Tail<Parameters<typeof moveInOrderT>>) => (moveInOrderT as (...x: unknown[]) => ReturnType<typeof moveInOrderT>)(TEAMS, ...a)
+const moveTo = (...a: Tail<Parameters<typeof moveToT>>) => (moveToT as (...x: unknown[]) => ReturnType<typeof moveToT>)(TEAMS, ...a)
+const sameCategoryLayout = (...a: Tail<Parameters<typeof sameCategoryLayoutT>>) => (sameCategoryLayoutT as (...x: unknown[]) => ReturnType<typeof sameCategoryLayoutT>)(TEAMS, ...a)
+const showFinished = (...a: Tail<Parameters<typeof showFinishedT>>) => (showFinishedT as (...x: unknown[]) => ReturnType<typeof showFinishedT>)(TEAMS, ...a)
+const stepCurrent = (...a: Tail<Parameters<typeof stepCurrentT>>) => (stepCurrentT as (...x: unknown[]) => ReturnType<typeof stepCurrentT>)(TEAMS, ...a)
+const normalizeRunOrder = (r: Parameters<typeof normalizeRunOrderT>[1]) => normalizeRunOrderT(TEAMS, r)
 
 describe('running order', () => {
   it('defaults to showcase order and repairs a partial or unknown list', () => {
