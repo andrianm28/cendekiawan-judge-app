@@ -51,10 +51,12 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: !If
-          - HasCustomDomain
-          - [!Ref AllowedOrigin, !Sub 'https://${CustomDomain}']
-          - [!Ref AllowedOrigin]
+        # SAM drops the whole CORS block when Fn::If wraps the list, and API Gateway rejects
+        # duplicates, so the second entry is always distinct: the custom domain, or (without
+        # one) a reserved .invalid origin that no browser can use.
+        AllowOrigins:
+          - !Ref AllowedOrigin
+          - !If [HasCustomDomain, !Sub 'https://${CustomDomain}', !Sub 'https://${AWS::StackName}.invalid']
         AllowMethods: [GET, POST, PUT, OPTIONS]
         AllowHeaders: [authorization, content-type]
         MaxAge: 600
