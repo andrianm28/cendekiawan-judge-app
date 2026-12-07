@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "esbuild src/handler.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/handler.mjs --external:@aws-sdk/*",
     "seed": "tsx scripts/seed.ts",
+    "seed:round1": "tsx scripts/seed-round1.ts",
     "dev": "tsx scripts/dev.ts"
   },
   "devDependencies": {
