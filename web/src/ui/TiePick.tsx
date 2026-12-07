@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { categoryOf, TEAMS } from '../domain/teams'
+import { categoryOf, teamOf, text } from '../event/config'
+import { useEvent } from '../event/context'
+import { fmt } from '../event/texts'
 import type { TieSummary } from '../domain/ties'
 import { Header } from './Header'
 
@@ -12,30 +14,31 @@ export function TiePick({ tie, onPick, onBack }: {
   const [choice, setChoice] = useState<string | null>(tie.pick)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const cat = categoryOf(tie.category)
+  const ev = useEvent()
+  const t = (k: string, v?: Record<string, string | number>) => fmt(text(ev, k), v)
+  const cat = categoryOf(ev, tie.category)
+  const help = ev.rubric.tieHelpKeys.map((k) => ev.rubric.criteria.find((c) => c.key === k)!).filter(Boolean)
   return (
     <div className="screen">
       <Header>
-        <button className="link" onClick={onBack}>‹ Teams</button>
-        <div className="bar-title"><strong>Tie: {cat.name}</strong><span className="sub">You own this category, so you pick its winner</span></div>
+        <button className="link" onClick={onBack}>{t('backToTeams')}</button>
+        <div className="bar-title"><strong>{t('tieTitle', { category: cat?.name ?? tie.category })}</strong><span className="sub">{t('tieSub')}</span></div>
       </Header>
-      <p className="banner">
-        These teams have the same final score averaged across all judges. Choose the category winner.
-        Real problem and Usable in real life are shown to help; they do not decide.
-      </p>
+      <p className="banner">{t('tieExplain', { help: help.map((c) => c.name).join(' and ') || 'No criteria' })}</p>
       {error && <p className="banner">{error}</p>}
       <ul className="teams">
-        {tie.tied.map((t) => {
-          const team = TEAMS.find((x) => x.id === t.teamId)!
+        {tie.tied.map((x) => {
+          const team = teamOf(ev, x.teamId)
+          if (!team) return null
           return (
-            <li key={t.teamId}>
-              <button className={choice === t.teamId ? 'team picked' : 'team'} onClick={() => setChoice(t.teamId)} aria-pressed={choice === t.teamId}>
+            <li key={x.teamId}>
+              <button className={choice === x.teamId ? 'team picked' : 'team'} onClick={() => setChoice(x.teamId)} aria-pressed={choice === x.teamId}>
                 <span className="order">{team.order}</span>
                 <span className="team-name">
                   <strong>{team.appName}</strong>
-                  <span className="muted small">{team.university} · Real problem {t.d1} · Usable {t.d4}</span>
+                  <span className="muted small">{[team.university, ...help.map((c) => `${c.name} ${x.help[c.key]}`)].join(' · ')}</span>
                 </span>
-                <span className="score">{t.final}</span>
+                <span className="score">{x.final}</span>
               </button>
             </li>
           )
@@ -47,7 +50,7 @@ export function TiePick({ tie, onPick, onBack }: {
           setError('')
           onPick(choice!).then(onBack, (e) => setError(e instanceof Error ? e.message : String(e))).finally(() => setBusy(false))
         }}>
-          {tie.pick && choice === tie.pick ? 'Winner chosen' : choice ? `Choose ${TEAMS.find((x) => x.id === choice)!.appName} as winner` : 'Tap the winning team'}
+          {tie.pick && choice === tie.pick ? t('tieWinnerChosen') : choice ? t('tieChooseTeam', { team: teamOf(ev, choice)?.appName ?? choice }) : t('tieTapWinner')}
         </button>
       </footer>
     </div>

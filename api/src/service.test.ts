@@ -3,7 +3,10 @@ import { hashPin } from './auth'
 import { makeHandler } from './handler'
 import { ApiError, CORRECTION_STEP, JudgingService, LOGIN_MAX_FAILURES } from './service'
 import { memoryStore } from './store'
-import { CATEGORIES, TEAMS } from '../../web/src/domain/teams'
+import { UM_OCT_2026 as UM } from '../../web/src/event/presets/um-oct-2026'
+
+const CATEGORIES = UM.categories
+const TEAMS = UM.teams
 import { proposeRanks, rankCategory } from '../../web/src/domain/ranking'
 import { submittedSheets } from '../../web/src/domain/ties'
 
@@ -52,7 +55,7 @@ describe('login', () => {
     const { handler } = await setup()
     const j = await call(handler, 'POST', '/login', { pin: '2222' })
     expect(j.status).toBe(200)
-    expect(j.body.judge).toEqual({ id: 'g2', group: 2, name: 'Pak Kresna', title: '' })
+    expect(j.body.judge).toEqual({ id: 'g2', group: 2, category: 'health', name: 'Pak Kresna', title: '' })
     expect((await call(handler, 'POST', '/login', { pin: '999999' })).body.role).toBe('admin')
     expect((await call(handler, 'POST', '/login', { pin: '0000' })).status).toBe(401)
   })
@@ -377,7 +380,7 @@ describe('editing judges', () => {
     expect((await call(handler, 'PUT', '/admin/judges/g1', { name: 'X' }, g1)).status).toBe(403)
 
     const r = await call(handler, 'PUT', '/admin/judges/g1', { name: 'Dr. Aisyah', title: 'Dean, UM', group: 2, pin: '424242' }, admin)
-    expect(r.body).toEqual({ id: 'g1', group: 2, name: 'Dr. Aisyah', title: 'Dean, UM' })
+    expect(r.body).toEqual({ id: 'g1', group: 2, category: 'health', name: 'Dr. Aisyah', title: 'Dean, UM' })
     const judges = (await call(handler, 'GET', '/state', undefined, admin)).body.judges
     expect(judges.find((j: { id: string }) => j.id === 'g2').group).toBe(1)
 
@@ -405,7 +408,7 @@ describe('admin', () => {
     expect((await call(handler, 'PUT', '/admin/deliberation', d, admin)).status).toBe(423)
     const state = (await call(handler, 'GET', '/state', undefined, admin)).body
     expect(state.deliberation.lockedAt).toBe('now')
-    expect(state.judges.find((j: { id: string }) => j.id === 'g2')).toEqual({ id: 'g2', group: 2, name: 'Dr. Example', title: 'Head of Cloud, AWS' })
+    expect(state.judges.find((j: { id: string }) => j.id === 'g2')).toEqual({ id: 'g2', group: 2, category: 'health', name: 'Dr. Example', title: 'Head of Cloud, AWS' })
     expect(JSON.stringify(state)).not.toContain('pinHash')
   })
 
@@ -582,8 +585,8 @@ describe('guards found in the 16 Oct UAT', () => {
     const { handler, store } = await setup()
     const admin = (await call(handler, 'POST', '/login', { pin: '999999' })).body.token
     await scoreEveryTeam(handler)
-    const sheets = submittedSheets(await store.listScores())
-    const order = proposeRanks(CATEGORIES.map((c) => rankCategory(c.id, TEAMS, sheets))).map((p) => p.winner.team.id)
+    const sheets = submittedSheets(UM, await store.listScores())
+    const order = proposeRanks(UM, CATEGORIES.map((c) => rankCategory(UM, c.id, sheets))).map((p) => p.winner.team.id)
     const r = await call(handler, 'PUT', '/admin/deliberation', { order, log: [], lockedAt: '2026-10-20T10:00:00Z' }, admin)
     expect(r.status).toBe(200)
     expect((await call(handler, 'POST', '/admin/reset', { confirm: 'RESET' }, admin)).body.code).toBe('confirm_required')

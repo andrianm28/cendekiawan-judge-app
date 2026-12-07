@@ -1,5 +1,8 @@
 import 'fake-indexeddb/auto'
-import { DEFAULT_RUN_ORDER } from '../domain/runOrder'
+import { defaultRunOrder } from '../domain/runOrder'
+import { UM_OCT_2026 } from '../event/presets/um-oct-2026'
+
+const DEFAULT_RUN_ORDER = defaultRunOrder(UM_OCT_2026.teams)
 import { describe, expect, it } from 'vitest'
 import { ScoreStore } from '../storage/scoreStore'
 import { ApiError, type Api, type ServerScore, type ServerState } from './api'

@@ -3,7 +3,7 @@
 
 import { openDB, type IDBPDatabase } from 'idb'
 import { EMPTY_DELIBERATION, type Deliberation } from '../domain/deliberation'
-import { currentCriteria, type PartialSheet } from '../domain/scoring'
+import type { PartialSheet } from '../event/rubric'
 import type { TieBreaks } from '../domain/ties'
 
 export type ScoreStatus = 'draft' | 'submitted'
@@ -68,7 +68,9 @@ export class ScoreStore {
     const next: ScoreRecord = {
       teamId,
       judgeId,
-      sheet: currentCriteria({ ...prev?.sheet, ...change.sheet }),
+      // Keys in a stable (sorted) order whatever the tap order, so every copy of a sheet is byte-equal; for the
+      // UM rubric this is the old CRITERIA order. Keys outside the rubric are dropped on upload (sync.ts).
+      sheet: Object.fromEntries(Object.entries({ ...prev?.sheet, ...change.sheet }).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
       note: change.note ?? prev?.note ?? '',
       status: change.status ?? prev?.status ?? 'draft',
       version: (prev?.version ?? 0) + 1,

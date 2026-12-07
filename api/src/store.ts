@@ -1,10 +1,10 @@
 // Storage seam: an in-memory store for tests and local runs, DynamoDB in AWS.
 
-import type { PartialSheet } from '../../web/src/domain/scoring'
+import type { PartialSheet } from '../../web/src/event/rubric'
 import type { Deliberation } from '../../web/src/domain/deliberation'
 import type { RunOrder } from '../../web/src/domain/runOrder'
 import type { TieBreak, TieBreaks } from '../../web/src/domain/ties'
-import type { CategoryId } from '../../web/src/domain/teams'
+import type { StoredConfig } from '../../web/src/event/types'
 
 export interface StoredScore {
   judgeId: string
@@ -20,7 +20,9 @@ export interface StoredScore {
 
 export interface JudgeAccount {
   id: string
-  group: number
+  /** Category id the judge owns for tie-breaks ('' = none). Accounts saved before configs hold `group` instead. */
+  category?: string
+  group?: number
   name: string
   title?: string
   pinHash: string
@@ -40,6 +42,10 @@ export interface AuditEntry {
 }
 
 export interface Store {
+  /** The stored event configuration, or undefined while the operator never saved one (the seed preset applies). */
+  getConfig(): Promise<StoredConfig | undefined>
+  putConfig(c: StoredConfig): Promise<void>
+
   getJudges(): Promise<JudgeAccount[]>
   putJudges(judges: JudgeAccount[]): Promise<void>
   getAdminPinHash(): Promise<string | undefined>
@@ -59,7 +65,7 @@ export interface Store {
   putRunOrder(r: RunOrder): Promise<void>
 
   getTieBreaks(): Promise<TieBreaks>
-  putTieBreak(category: CategoryId, pick: TieBreak): Promise<void>
+  putTieBreak(category: string, pick: TieBreak): Promise<void>
 
   /** Judges the operator marked absent: their sheets leave the averages, the lock and the ties. */
   getAbsent(): Promise<string[]>
@@ -89,6 +95,7 @@ export interface Store {
 
 export function memoryStore(): Store {
   let judges: JudgeAccount[] = []
+  let config: StoredConfig | undefined
   let adminPin: string | undefined
   const scores = new Map<string, StoredScore>()
   const closed = new Set<number>()
@@ -103,6 +110,8 @@ export function memoryStore(): Store {
   let epoch: string | null = null
   const clone = <T>(x: T): T => structuredClone(x)
   return {
+    getConfig: async () => clone(config),
+    putConfig: async (c) => void (config = clone(c)),
     getJudges: async () => clone(judges),
     putJudges: async (j) => void (judges = clone(j)),
     getAdminPinHash: async () => adminPin,

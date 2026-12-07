@@ -7,7 +7,7 @@ export type Role = 'judge' | 'admin'
 
 export interface Session {
   role: Role
-  /** Judge id (g1–g5) for judges, "admin" for the operator. */
+  /** Judge id for judges, "admin" for the operator. */
   sub: string
   /** Expiry, seconds since epoch. */
   exp: number

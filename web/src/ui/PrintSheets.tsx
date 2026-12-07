@@ -1,16 +1,21 @@
-import { ALL_CRITERIA, LEVEL_NAMES } from '../domain/rubric'
-import { CATEGORIES, categoryOf, TEAMS } from '../domain/teams'
+import { categoryOf, teamOf, text } from '../event/config'
+import { useEvent } from '../event/context'
+import { segmentsOf, weightPct } from '../event/rubric'
+import { fmt } from '../event/texts'
+import type { EventConfig, Team } from '../event/types'
 import type { Judge } from '../judges'
 import { Header } from './Header'
-
-const ALL = ALL_CRITERIA
 
 /**
  * Paper backup for the day: a one-page rubric card for the judges' brief, and one
  * score sheet per judge (all teams, running order) in case the tablets fail.
  */
 export function PrintSheets({ judges, order, onBack }: { judges: Judge[]; order?: string[]; onBack: () => void }) {
-  const teams = order ? order.map((id) => TEAMS.find((t) => t.id === id)!).filter(Boolean) : TEAMS
+  const ev = useEvent()
+  const teams = order ? order.map((id) => teamOf(ev, id)).filter((t): t is Team => !!t) : ev.teams
+  const ALL = segmentsOf(ev).flatMap((s) => s.criteria)
+  const levels = ev.rubric.levelNames.map((n, i) => `${i + 1} ${n}`).join(' · ')
+  const segments = segmentsOf(ev).map((s) => s.title.toLowerCase()).join(', ')
   return (
     <div className="screen wide">
       <div className="no-print">
@@ -22,28 +27,28 @@ export function PrintSheets({ judges, order, onBack }: { judges: Judge[]; order?
       </div>
 
       <section className="print-page">
-        <Brand title="Judging rubric · Pitch and demo video" />
-        <p className="small">One rubric for the whole 5 minutes, in the order the teams present: problem, solution, demo, impact, closing. Score each criterion 1 Poor · 2 Fair · 3 Good · 4 Excellent from what you see and hear in the pitch and the demo video; the weight is its share of the final. Only what is shown or said counts; normal video editing is fine. Give the highest level whose whole description is met; if only part of a level is met, give the level below. Give 1 or 4 only when you can point to what earns it. Any order of presenting is fine.</p>
+        <Brand ev={ev} title="Judging rubric · Pitch and demo video" />
+        <p className="small">{fmt(text(ev, 'printRubricIntro'), { minutes: Math.round(ev.pitch.seconds / 6) / 10, segments, levels })}</p>
         <table>
-          <thead><tr><th>Criterion</th>{([1, 2, 3, 4] as const).map((l) => <th key={l}>{l} {LEVEL_NAMES[l]}</th>)}</tr></thead>
+          <thead><tr><th>Criterion</th>{([1, 2, 3, 4] as const).map((l) => <th key={l}>{l} {ev.rubric.levelNames[l - 1]}</th>)}</tr></thead>
           <tbody>
             {ALL.map((c) => (
               <tr key={c.key}>
-                <td><b>{c.code}</b> {c.name} ({c.weight})<br /><span className="small">{c.question}</span></td>
-                {([1, 2, 3, 4] as const).map((l) => <td key={l}>{c.levels[l]}</td>)}
+                <td><b>{c.code}</b> {c.name}{ev.rubric.showWeights && ` (${weightPct(ev, c).toFixed(1)}%)`}<br /><span className="small">{c.question}</span></td>
+                {(['1', '2', '3', '4'] as const).map((l) => <td key={l}>{c.levels[l]}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
-        <Formula />
+        <Formula ev={ev} />
       </section>
 
       {judges.map((judge) => (
         <section className="print-page" key={judge.id}>
-          <Brand title={`Backup score sheet · ${judge.name}`} />
+          <Brand ev={ev} title={`Backup score sheet · ${judge.name}`} />
           <p className="small">
             Write one level (1–4) per criterion for each team, in the running order. The operator enters these into the app.
-            You own <b>{CATEGORIES.find((c) => c.group === judge.group)?.name}</b>: if its top teams end equal, you choose the winner.
+            {categoryOf(ev, judge.category ?? '') && <>You own <b>{categoryOf(ev, judge.category ?? '')?.name}</b>: if its top teams end equal, you choose the winner.</>}
           </p>
           <table className="backup">
             <thead>
@@ -57,14 +62,14 @@ export function PrintSheets({ judges, order, onBack }: { judges: Judge[]; order?
               {teams.map((t, i) => (
                 <tr key={t.id}>
                   <td>{i + 1}</td>
-                  <td><b>{t.appName}</b> <span className="small">{t.university} · {categoryOf(t.category).name}</span></td>
+                  <td><b>{t.appName}</b> <span className="small">{t.university} · {categoryOf(ev, t.category)?.name ?? t.category}</span></td>
                   {ALL.map((c) => <td key={c.key} className="box" />)}
                   <td className="box" />
                 </tr>
               ))}
             </tbody>
           </table>
-          <Formula />
+          <Formula ev={ev} />
           <p className="small">Signature: ____________________ &nbsp; Time: ________</p>
         </section>
       ))}
@@ -72,23 +77,26 @@ export function PrintSheets({ judges, order, onBack }: { judges: Judge[]; order?
   )
 }
 
-function Brand({ title }: { title: string }) {
+function Brand({ ev, title }: { ev: EventConfig; title: string }) {
   return (
     <div className="print-brand">
       <div>
-        <div className="small">Grand Finale of AWS CendekiAwan Bedrock AI Solution · Universiti Malaya · 20 October 2026</div>
+        <div className="small">{[ev.event.name, ev.event.venue, ev.event.dateRange].filter(Boolean).join(' · ')}</div>
         <h1>{title}</h1>
       </div>
-      <img src="/brand/cendekiawan.png" alt="AWS CendekiAwan" />
+      {ev.brand.printLogo && <img src={ev.brand.printLogo} alt={ev.brand.logoAlt} />}
     </div>
   )
 }
 
-function Formula() {
+function Formula({ ev }: { ev: EventConfig }) {
   return (
     <p className="small">
-      Final = (sum of level × weight) ÷ 4 × 100 (weights in ToT UM proportions), from 25 to 100,
-      rounded half up (69.5 → 70). Each team's final is the average of all judges. If the top unrounded averages in a category are exactly equal, that category's judge picks the winner.
+      Final = (sum of level × weight) ÷ 4 × 100, from 25 to 100,
+      rounded half up (69.5 → 70). Each team's final is the average of all judges.{' '}
+      {ev.awards.mode === 'category-winners'
+        ? "If the top unrounded averages in a category are exactly equal, that category's judge picks the winner."
+        : 'If two teams are exactly equal across the last award place, the operator records the choice.'}
     </p>
   )
 }

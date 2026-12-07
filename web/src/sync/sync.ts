@@ -2,8 +2,10 @@
 // server's view (closed groups, operator corrections). Taps are always saved on the
 // tablet first, so a failed round just leaves records waiting for the next one.
 
-import { currentCriteria } from '../domain/scoring'
-import { CATEGORIES, categoryOf, TEAMS } from '../domain/teams'
+import { groupOf } from '../event/config'
+import { defaultConfig } from '../event/presets'
+import { currentCriteria } from '../event/rubric'
+import type { EventConfig } from '../event/types'
 import type { RunOrder } from '../domain/runOrder'
 import type { TieSummary } from '../domain/ties'
 import type { Judge } from '../judges'
@@ -29,10 +31,12 @@ export interface SyncResult {
   locked?: boolean
   /** Sheets the server refused as invalid; they stay on the tablet and the rest keep syncing. */
   rejected?: number
+  /** Version of the stored event configuration the server reported. */
+  configVersion?: number
   error?: string
 }
 
-export async function syncJudge(api: Api, store: ScoreStore, judgeId: string): Promise<SyncResult> {
+export async function syncJudge(api: Api, store: ScoreStore, judgeId: string, ev: Pick<EventConfig, 'teams' | 'categories' | 'rubric'> = defaultConfig()): Promise<SyncResult> {
   const replaced: string[] = []
   let closedGroups: number[] = []
   try {
@@ -46,12 +50,12 @@ export async function syncJudge(api: Api, store: ScoreStore, judgeId: string): P
     if (reset) await store.resetTo(epoch)
 
     // A locked result freezes every category, so the tablet treats them all as closed.
-    closedGroups = state.locked ? CATEGORIES.map((c) => c.group) : state.closedGroups
+    closedGroups = state.locked ? ev.categories.map((_, i) => i + 1) : state.closedGroups
     let rejected = 0
     for (const r of (await store.listForJudge(judgeId)).filter((x) => !x.synced)) {
       try {
         // A sheet saved under an older rubric may still hold a dropped criterion (V3).
-        await api.saveScore({ ...r, sheet: currentCriteria(r.sheet) }, epoch)
+        await api.saveScore({ ...r, sheet: currentCriteria(ev, r.sheet) }, epoch)
         await store.markSynced(judgeId, r.teamId, r.version)
       } catch (e) {
         if (!(e instanceof ApiError)) throw e
@@ -71,8 +75,8 @@ export async function syncJudge(api: Api, store: ScoreStore, judgeId: string): P
     }
     const judge = state.judges.find((j) => j.id === judgeId)
     const closed = (teamId: string) => {
-      const t = TEAMS.find((x) => x.id === teamId)
-      return !!t && closedGroups.includes(categoryOf(t.category).group)
+      const t = ev.teams.find((x) => x.id === teamId)
+      return !!t && closedGroups.includes(groupOf(ev, t.category))
     }
     const editable = !!state.runOrder?.deliberation && !state.locked
     for (const s of state.scores) {
@@ -81,6 +85,7 @@ export async function syncJudge(api: Api, store: ScoreStore, judgeId: string): P
     }
     const waiting = (await store.listForJudge(judgeId)).filter((x) => !x.synced).length
     return {
+      configVersion: state.configVersion,
       online: true, waiting, closedGroups, judge, replaced: [...new Set(replaced)], reset,
       runOrder: state.runOrder, clockOffset, ties: state.ties, absent: state.absent === true, locked: state.locked === true, rejected,
     }

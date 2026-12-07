@@ -2,15 +2,17 @@
 // scores in hand right now. Submitted sheets always count; complete drafts count
 // only when asked, and the row is then marked provisional.
 
-import { compareResults, proposeRanks, sameFinal, rankCategory, type ProposedRank, type TeamResult } from './ranking'
-import { c1, c2, isComplete, type ScoreSheet } from './scoring'
-import { CATEGORIES, TEAMS, type CategoryId, type Team } from './teams'
+import { OVERALL, overallOrder, proposeRanks, sameFinal, rankCategory, type ProposedRank, type TeamResult } from './ranking'
+import { isComplete, subtotal, subtotalLabels, type PartialSheet, type Sheet as ScoreSheet } from '../event/rubric'
+import type { CategoryId, EventConfig, Team } from '../event/types'
 import type { TieBreaks } from './ties'
+
+type Ev = Pick<EventConfig, 'teams' | 'categories' | 'rubric' | 'awards' | 'deliberation'>
 
 export interface ScoreInput {
   teamId: string
   judgeId: string
-  sheet: Parameters<typeof isComplete>[0]
+  sheet: PartialSheet
   status: 'draft' | 'submitted'
 }
 
@@ -20,12 +22,12 @@ export interface LeaderRow {
   categoryRank: number
   /** Same final as the row above. */
   tiedWithAbove: boolean
-  c1: number
-  c2: number
+  /** Operator subtotals by label (UM preset: C1, C2), averaged over the counted sheets, 1 decimal. */
+  sub: Record<string, number>
   /** At least one counted sheet is still a draft. */
   provisional: boolean
-  /** Award from the proposed Rank 1–5, if this team is a category winner. */
-  award?: ProposedRank['award']
+  /** Award from the proposed ranks, if this team holds one. */
+  award?: string
 }
 
 export interface CategoryBoard {
@@ -53,6 +55,7 @@ const avg1 = (sheets: ScoreSheet[], f: (s: ScoreSheet) => number) =>
   Math.round((sheets.reduce((a, s) => a + f(s), 0) / sheets.length) * 10) / 10
 
 export function buildLeaderboard(
+  ev: Ev,
   records: ScoreInput[],
   { includeDrafts, picks = {}, judges = 1 }: { includeDrafts: boolean; picks?: TieBreaks; judges?: number },
 ): Leaderboard {
@@ -61,7 +64,7 @@ export function buildLeaderboard(
   let submitted = 0
   let drafts = 0
   for (const r of records) {
-    if (!isComplete(r.sheet)) continue
+    if (!isComplete(ev, r.sheet)) continue
     if (r.status === 'submitted') submitted++
     else drafts++
     if (r.status !== 'submitted' && !includeDrafts) continue
@@ -69,17 +72,14 @@ export function buildLeaderboard(
     if (r.status !== 'submitted') provisional.add(r.teamId)
   }
 
-  const standings = CATEGORIES.map((c) => rankCategory(c.id, TEAMS, sheetsByTeam, picks[c.id]))
-  const podium = proposeRanks(standings)
+  const standings = ev.categories.map((c) => rankCategory(ev, c.id, sheetsByTeam, picks[c.id]))
+  const podium = proposeRanks(ev, standings, picks[OVERALL])
   const awardOf = new Map(podium.map((p) => [p.winner.team.id, p.award]))
   const categoryRankOf = new Map<string, number>()
   for (const s of standings) s.ranked.forEach((r, i) => categoryRankOf.set(r.team.id, i + 1))
 
-  // Among exactly equal averages the team its category judge picked comes first, as in its category.
-  const picked = new Set(standings.map((s) => s.pick).filter(Boolean))
-  const pickedFirst = (a: TeamResult, b: TeamResult) =>
-    sameFinal(a, b) ? Number(picked.has(b.team.id)) - Number(picked.has(a.team.id)) : 0
-  const sorted = standings.flatMap((s) => s.ranked).sort((a, b) => pickedFirst(a, b) || compareResults(a, b) || a.team.order - b.team.order)
+  // Among exactly equal averages the team its category judge (or, across the cut line, the operator) picked comes first.
+  const sorted = overallOrder(standings, picks[OVERALL])
   const rows: LeaderRow[] = []
   sorted.forEach((result, i) => {
     const tied = i > 0 && sameFinal(sorted[i - 1], result)
@@ -90,8 +90,7 @@ export function buildLeaderboard(
       overallRank: tied ? rows[i - 1].overallRank : i + 1,
       categoryRank: categoryRankOf.get(result.team.id)!,
       tiedWithAbove: tied,
-      c1: avg1(sheets, c1),
-      c2: avg1(sheets, c2),
+      sub: Object.fromEntries(subtotalLabels(ev).map((l) => [l, avg1(sheets, (x) => subtotal(ev, x, l))])),
       provisional: provisional.has(result.team.id),
       award: awardOf.get(result.team.id),
     })
@@ -100,7 +99,7 @@ export function buildLeaderboard(
 
   return {
     rows,
-    unscored: TEAMS.filter((t) => !rowOf.has(t.id)),
+    unscored: ev.teams.filter((t) => !rowOf.has(t.id)),
     categories: standings.map((s) => ({
       category: s.category,
       rows: s.ranked.map((r) => rowOf.get(r.team.id)!),
@@ -111,7 +110,7 @@ export function buildLeaderboard(
     podium,
     submitted,
     drafts,
-    total: TEAMS.length * judges,
+    total: ev.teams.length * judges,
     judges,
   }
 }

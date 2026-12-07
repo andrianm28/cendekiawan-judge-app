@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { Api } from '../src/sync/api'
-import { TEAMS } from '../src/domain/teams'
 import { CRITS, sleep, startServer, Tablet } from './harness'
+import { TEAMS } from './um'
 
 const OUT = process.env.SIM_OUT ?? 'sim/results.json'
 const results: Record<string, unknown> = {}

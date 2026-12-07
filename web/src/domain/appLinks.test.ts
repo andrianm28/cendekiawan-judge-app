@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { APP_LINKS, shortUrl } from './appLinks'
-import { TEAMS } from './teams'
+import { shortUrl } from './appLinks'
+import { UM_OCT_2026 as UM } from '../event/presets/um-oct-2026'
 
 describe('app links', () => {
-  it('only names teams that exist', () => {
-    const ids = new Set(TEAMS.map((t) => t.id))
-    for (const id of Object.keys(APP_LINKS)) expect(ids).toContain(id)
-  })
-
-  it('are absolute http(s) URLs', () => {
-    for (const url of Object.values(APP_LINKS)) expect(new URL(url!).protocol).toMatch(/^https?:$/)
+  it('preset links are absolute https URLs', () => {
+    for (const t of UM.teams) if (t.appUrl) expect(new URL(t.appUrl).protocol).toBe('https:')
   })
 
   it('shortens a link for display', () => {

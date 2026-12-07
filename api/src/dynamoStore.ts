@@ -6,6 +6,7 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCom
 import { randomUUID } from 'node:crypto'
 import type { Deliberation } from '../../web/src/domain/deliberation'
 import type { RunOrder } from '../../web/src/domain/runOrder'
+import type { StoredConfig } from '../../web/src/event/types'
 import type { TieBreak } from '../../web/src/domain/ties'
 import type { AuditEntry, JudgeAccount, LoginFailures, Store, StoredScore } from './store'
 
@@ -53,6 +54,8 @@ export function dynamoStore(table: string, client = DynamoDBDocumentClient.from(
   }
 
   return {
+    getConfig: () => get<StoredConfig>('META', 'config'),
+    putConfig: (c) => put('META', 'config', c),
     getJudges: async () => (await get<JudgeAccount[]>('META', 'judges')) ?? [],
     putJudges: (j) => put('META', 'judges', j),
     getAdminPinHash: () => get<string>('META', 'admin'),

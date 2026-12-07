@@ -1,6 +1,6 @@
 # CendekiAwan Judge App: domain glossary
 
-- **Grand Final**: *Grand Finale of AWS CendekiAwan Bedrock AI Solution*, Universiti Malaya, 20 Oct 2026.
+- **Grand Final**: the live final the app runs, as set in the event configuration (ADR 0014). Presets: *Grand Finale of AWS CendekiAwan Bedrock AI Solution*, Universiti Malaya, 20 Oct 2026 (the facts below), and the CendekiAwan National Bedrock Hackathon Grand Finale, 16–18 Dec 2026, Mid Valley KL (10 finalists, overall Top 3, People's Choice).
 - **Category**: one of five competition themes (Smart Education, Digital Health, Sustainable Environment & Climate, Financial Inclusion & SME Empowerment, GovTech & Social Impact).
 - **Group**: the showcase block for one category, 4 teams. Group number = category order (1–5). Each **Judge** owns one group's category (for tie-breaks) but scores every team.
 - **Judge**: one of five, each on a tablet. Every judge scores all 20 teams; they only score, the operator runs the stage.

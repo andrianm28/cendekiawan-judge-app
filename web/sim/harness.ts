@@ -10,10 +10,10 @@ import { hashPin } from '../../api/src/auth'
 import { JudgingService } from '../../api/src/service'
 import { memoryStore, type Store } from '../../api/src/store'
 import { CRITERIA } from '../src/domain/scoring'
-import { JUDGES } from '../src/judges'
 import { ScoreStore } from '../src/storage/scoreStore'
 import { Api } from '../src/sync/api'
 import { syncJudge, type SyncResult } from '../src/sync/sync'
+import { JUDGES } from './um'
 
 export interface Net {
   /** Added to every request, ms. */

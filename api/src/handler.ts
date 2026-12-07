@@ -11,8 +11,13 @@
 //   POST /admin/judges/{judgeId}/absent { absent: boolean } judge leaves (or rejoins) the panel
 //   PUT  /admin/deliberation            Deliberation
 //   PUT  /admin/runorder                { order?, current?, timer?: 'start' | 'reset' }
-//   POST /admin/reset                   { confirm: 'RESET' } wipes event data, keeps judges and PINs
-//                                       (after Lock: 'RESET LOCKED RESULT'; a copy is archived first)
+//   POST /admin/reset                   { confirm } wipes event data, keeps judges and PINs; confirm = texts.resetPhrase
+//                                       (after Lock: texts.resetLockedPhrase; a copy is archived first)
+//   GET  /config                        public: the event configuration (no judges, no PINs)
+//   GET  /admin/config                  operator: configuration with the judge roster
+//   PUT  /admin/config                  { config, force? } validated, versioned, audited; has_scores guard; new judges' PINs in issuedPins
+//   POST /admin/preset                  { id, force? } load a preset (um-oct-2026, grand-finale-dec-2026)
+//   PUT  /admin/awards/{id}             { teamId?, text? } an award decided by hand (People's Choice)
 //   GET  /admin/audit
 //   /r1/*                               Round 1 async judging, see round1/routes.ts
 
@@ -24,7 +29,7 @@ import { handleRound1 } from './round1/routes'
 import { Round1Service } from './round1/service'
 import { dynamoR1Store } from './round1/store'
 
-const ROUTE_WORDS = ['state', 'scores', 'admin', 'groups', 'judges', 'deliberation', 'audit', 'ties', 'runorder', 'reset', 'absent']
+const ROUTE_WORDS = ['state', 'scores', 'admin', 'groups', 'judges', 'deliberation', 'audit', 'ties', 'runorder', 'reset', 'absent', 'config', 'preset', 'awards']
 
 type Event = Pick<APIGatewayProxyEventV2, 'requestContext' | 'headers' | 'body' | 'rawPath'> & {
   requestContext: { http: { method: string } }
@@ -45,6 +50,7 @@ export function makeHandler(service: JudgingService, secret: string, round1?: Ro
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
       if (method === 'POST' && parts[0] === 'login') return reply(200, await service.login(String(body.pin ?? '')))
       if (method === 'GET' && parts.join('/') === 'stage') return reply(200, await service.stage())
+      if (method === 'GET' && parts.join('/') === 'config') return reply(200, await service.publicConfig())
 
       const session = auth(event, secret)
       await service.checkSession(session)
@@ -70,6 +76,14 @@ export function makeHandler(service: JudgingService, secret: string, round1?: Ro
           return reply(200, await service.updateJudge(session, parts[2], body))
         case 'PUT /admin/deliberation':
           return reply(200, await service.putDeliberation(session, body))
+        case 'GET /admin/config':
+          return reply(200, await service.adminConfig(session))
+        case 'PUT /admin/config':
+          return reply(200, await service.putConfig(session, body))
+        case 'POST /admin/preset':
+          return reply(200, await service.loadPreset(session, body))
+        case 'PUT /admin/awards/:':
+          return reply(200, await service.setManualAward(session, parts[2], body))
         case 'GET /admin/audit':
           return reply(200, await service.listAudit(session))
         default:

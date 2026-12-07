@@ -3,12 +3,13 @@
 //   npm run dev            (API on http://127.0.0.1:8787; HOST=0.0.0.0 to expose it)
 //   cd ../web && VITE_API_URL=http://127.0.0.1:8787 npm run dev
 //
-// Demo PINs: Grand Final judges 111111 … 555555 (Group 1–5), operator 99999999.
+// Demo PINs: judges 111111, 222222, … in roster order (UM preset: 5 judges), operator 99999999.
 // Round 1 (async judging) runs under /r1 with the demo roster (web/src/round1/demo.ts): 12 entries, 7 judges j1 … j7
 // (PINs 111111 … 777777), assigned with the first stage's k, and the same operator PIN 99999999.
 
 import { createServer } from 'node:http'
-import { JUDGES } from '../../web/src/judges'
+import { defaultConfig, presetConfig } from '../../web/src/event/presets'
+import { withoutJudges } from '../../web/src/event/config'
 import { hashPin } from '../src/auth'
 import { makeHandler } from '../src/handler'
 import { JudgingService } from '../src/service'
@@ -19,7 +20,10 @@ import { DEMO_ADMIN_PIN, DEMO_ENTRIES, DEMO_JUDGES, demoPin } from '../../web/sr
 
 const secret = 'local-dev-secret-local-dev-secret!'
 const store = memoryStore()
-await store.putJudges(JUDGES.map((j) => ({ ...j, pinHash: hashPin(String(j.group).repeat(6)) })))
+// The seed event is the UM preset (or EVENT_PRESET=<id>); the operator can load another one in Settings.
+const preset = (process.env.EVENT_PRESET && presetConfig(process.env.EVENT_PRESET)) || defaultConfig()
+if (process.env.EVENT_PRESET) await store.putConfig({ version: 1, updatedAt: new Date().toISOString(), config: withoutJudges(preset) })
+await store.putJudges(preset.judges.map((j, i) => ({ id: j.id, name: j.name, title: j.title, category: j.category, pinHash: hashPin(String(i + 1).repeat(6)) })))
 await store.putAdminPinHash(hashPin('99999999'))
 
 // Round 1 starts from the default configuration; demo data comes from web/src/round1/demo.ts only.

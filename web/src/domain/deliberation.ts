@@ -1,8 +1,10 @@
-// Deliberation: judges confirm the proposed Rank 1–5, order winners whose unrounded
+// Deliberation: judges confirm the proposed ranks, order winners whose unrounded
 // averages are exactly equal (each move with a logged reason), then lock the result
 // for the MC. Winners with different averages keep their score order (ADR 0010).
 
-import { AWARDS, compareResults, sameFinal, type ProposedRank } from './ranking'
+import { awardName } from '../event/config'
+import type { EventConfig } from '../event/types'
+import { compareResults, sameFinal, type ProposedRank } from './ranking'
 
 export interface RankChange {
   at: string
@@ -17,6 +19,8 @@ export interface Deliberation {
   order: string[]
   log: RankChange[]
   lockedAt: string | null
+  /** Awards the operator fills by hand (config.awards.manual), keyed by award id; editable after the lock. */
+  manual?: Record<string, { teamId: string; text: string }>
 }
 
 export const EMPTY_DELIBERATION: Deliberation = { order: [], log: [], lockedAt: null }
@@ -31,7 +35,7 @@ export interface FinalRank extends ProposedRank {
  * has changed since the order was saved (a late score), the saved order no longer
  * fits and the proposal is used: `stale` tells the screen to say so.
  */
-export function applyOrder(proposed: ProposedRank[], d: Deliberation): { ranks: FinalRank[]; stale: boolean } {
+export function applyOrder(ev: Pick<EventConfig, 'awards'>, proposed: ProposedRank[], d: Deliberation): { ranks: FinalRank[]; stale: boolean } {
   const ids = proposed.map((p) => p.winner.team.id)
   // A saved swap no longer fits when a later score change gave the two winners different
   // averages: the scores' order applies again, so Lock is never stuck on a stale swap.
@@ -39,7 +43,7 @@ export function applyOrder(proposed: ProposedRank[], d: Deliberation): { ranks: 
   const order = fits ? d.order : ids
   const ranks = order.map((id, i) => {
     const p = proposed.find((x) => x.winner.team.id === id)!
-    return { ...p, rank: i + 1, award: AWARDS[i], proposedRank: p.rank, tiedWithAbove: fits ? false : p.tiedWithAbove }
+    return { ...p, rank: i + 1, award: awardName(ev, i), proposedRank: p.rank, tiedWithAbove: fits ? false : p.tiedWithAbove }
   })
   return { ranks, stale: d.order.length > 0 && !fits }
 }

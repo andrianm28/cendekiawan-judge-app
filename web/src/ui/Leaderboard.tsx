@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildLeaderboard, movements, type Leaderboard as Board, type LeaderRow } from '../domain/leaderboard'
-import { categoryOf } from '../domain/teams'
+import { categoryOf, groupOf, text } from '../event/config'
+import { useEvent } from '../event/context'
+import { subtotalLabels } from '../event/rubric'
 import type { TieBreaks } from '../domain/ties'
 import type { ScoreRecord } from '../storage/scoreStore'
 import { Header } from './Header'
@@ -10,9 +12,9 @@ const HIGHLIGHT_MS = 15_000
 
 /**
  * Live leaderboard for the operator laptop or the projector in the judges' room:
- * all 20 teams overall, per category, and the proposed Rank 1–5, refreshed as scores arrive.
+ * every team overall, per category, and the proposed ranks, refreshed as scores arrive.
  */
-export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, onBack }: {
+export function Leaderboard({ records, judges = 1, tieBreaks, updatedAt, error, onBack }: {
   records: ScoreRecord[]
   /** Number of judges; each scores every team. */
   judges?: number
@@ -23,13 +25,16 @@ export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, 
   onBack: () => void
 }) {
   const [includeDrafts, setIncludeDrafts] = useState(true)
+  const ev = useEvent()
+  const subs = subtotalLabels(ev)
+  const catName = (id: string) => categoryOf(ev, id)?.name ?? id
   const [projector, setProjector] = useState(false)
   const [localTies, setLocalTies] = useState<TieBreaks>({})
   useEffect(() => {
     if (tieBreaks === undefined) void getStore().then((s) => s.getTieBreaks()).then(setLocalTies)
   }, [tieBreaks, records])
   const picks = tieBreaks ?? localTies
-  const board = useMemo(() => buildLeaderboard(records, { includeDrafts, picks, judges }), [records, includeDrafts, picks, judges])
+  const board = useMemo(() => buildLeaderboard(ev, records, { includeDrafts, picks, judges }), [ev, records, includeDrafts, picks, judges])
   const { moved, fresh } = useChanges(board)
 
   const toggleProjector = () => {
@@ -44,13 +49,13 @@ export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, 
     return () => document.removeEventListener('fullscreenchange', onExit)
   }, [])
 
-  const pct = Math.round((board.submitted / board.total) * 100)
+  const pct = board.total ? Math.round((board.submitted / board.total) * 100) : 0
   return (
     <div className={`screen wide leaderboard${projector ? ' projector' : ''}`}>
       <Header>
         {!projector && <button className="link" onClick={onBack}>‹ Back</button>}
         <div className="bar-title">
-          <strong>Live leaderboard</strong>
+          <strong>{text(ev, 'leaderboardLink')}</strong>
           <span className="sub">
             <span className="live-dot" /> {board.submitted} of {board.total} sheets submitted
             {board.drafts > 0 && ` · ${board.drafts} draft${board.drafts > 1 ? 's' : ''}`}
@@ -71,18 +76,18 @@ export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, 
       )}
 
       <section className="card">
-        <h2>Rank 1–5 (proposed)</h2>
-        {board.podium.length === 0 ? <p className="muted small">No category winner yet.</p> : (
+        <h2>Rank 1–{ev.awards.ranks.length} (proposed)</h2>
+        {board.podium.length === 0 ? <p className="muted small">No scores yet.</p> : (
           <ol className="podium">
             {board.podium.map((p) => {
               const row = board.rows.find((r) => r.result.team.id === p.winner.team.id)!
-              const open = board.categories.find((c) => c.category === p.winner.team.category)?.tiedAtTop
+              const open = ev.awards.mode === 'category-winners' && board.categories.find((c) => c.category === p.winner.team.category)?.tiedAtTop
               return (
                 <li key={p.winner.team.id} className={`podium-${p.rank}`}>
                   <span className="podium-rank">{p.rank}</span>
                   <span className="podium-award">{p.award}{p.tiedWithAbove && <span className="pill draft">tie</span>}</span>
                   <strong className="podium-app">{p.winner.team.appName}</strong>
-                  <span className="muted small">{p.winner.team.university} · {categoryOf(p.winner.team.category).name}</span>
+                  <span className="muted small">{p.winner.team.university} · {catName(p.winner.team.category)}</span>
                   {open && <span className="pill draft">category tie: judge decides</span>}
                   <span className="podium-score">{p.winner.final}{row.provisional && <span className="pill draft">draft</span>}</span>
                 </li>
@@ -99,17 +104,17 @@ export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, 
             <thead>
               <tr>
                 <th>#</th><th /><th>App</th><th>Category</th>
-                <th className="num">Judges</th><th className="num">C1</th><th className="num">C2</th><th className="num">Final</th><th />
+                <th className="num">Judges</th>{subs.map((l) => <th key={l} className="num">{l}</th>)}<th className="num">Final</th><th />
               </tr>
             </thead>
             <tbody>
               {board.rows.map((r) => (
-                <Row key={r.result.team.id} row={r} judges={board.judges} move={moved.get(r.result.team.id)} fresh={fresh.has(r.result.team.id)} />
+                <Row key={r.result.team.id} row={r} subs={subs} catName={catName} judges={board.judges} move={moved.get(r.result.team.id)} fresh={fresh.has(r.result.team.id)} />
               ))}
               {board.unscored.map((t) => (
                 <tr key={t.id} className="muted">
                   <td>–</td><td /><td>{t.appName} <span className="small">{t.university}</span></td>
-                  <td>{categoryOf(t.category).name}</td><td className="num light">0/{board.judges}</td><td colSpan={4} className="small">not scored yet</td>
+                  <td>{catName(t.category)}</td><td className="num light">0/{board.judges}</td><td colSpan={2 + subs.length} className="small">not scored yet</td>
                 </tr>
               ))}
             </tbody>
@@ -118,22 +123,21 @@ export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, 
       </section>
 
       <div className="grid">
-        {board.categories.map((c) => {
-          const cat = categoryOf(c.category)
+        {board.categories.filter((c) => c.rows.length + c.missing.length > 0).map((c) => {
           return (
             <section className="card" key={c.category}>
-              <h2>Group {cat.group}: {cat.name}</h2>
+              <h2>{text(ev, 'groupLabel')} {groupOf(ev, c.category)}: {catName(c.category)}</h2>
               <p className="muted small">{c.rows.length} of {c.rows.length + c.missing.length} scored</p>
-              {c.tiedAtTop && <p className="banner">Equal at the top: the category's judge chooses the winner.</p>}
+              {c.tiedAtTop && ev.awards.mode === 'category-winners' && <p className="banner">Equal at the top: the category's judge chooses the winner.</p>}
               {c.pick && <p className="muted small">Tie broken by the category's judge.</p>}
               <ol className="standing">
                 {c.rows.map((r) => (
                   <li key={r.result.team.id} className={fresh.has(r.result.team.id) ? 'flash' : undefined}>
                     <div className="standing-row">
-                      <span>{r.categoryRank === 1 && !c.tiedAtTop && '★ '}{r.result.team.appName}{r.provisional && <span className="pill draft">draft</span>}</span>
+                      <span>{r.categoryRank === 1 && !c.tiedAtTop && ev.awards.mode === 'category-winners' && '★ '}{r.result.team.appName}{r.provisional && <span className="pill draft">draft</span>}</span>
                       <span className="num">{r.result.final}</span>
                     </div>
-                    <div className="muted small">{r.result.team.university} · {r.result.judges}/{board.judges} judges · C1 {r.c1} · C2 {r.c2} · overall #{r.overallRank}</div>
+                    <div className="muted small">{r.result.team.university} · {r.result.judges}/{board.judges} judges · {subs.map((l) => `${l} ${r.sub[l]} · `).join('')}overall #{r.overallRank}</div>
                   </li>
                 ))}
                 {c.missing.map((t) => (
@@ -148,7 +152,7 @@ export function Leaderboard({ records, judges = 5, tieBreaks, updatedAt, error, 
   )
 }
 
-function Row({ row, judges, move, fresh }: { row: LeaderRow; judges: number; move?: number; fresh: boolean }) {
+function Row({ row, subs, catName, judges, move, fresh }: { row: LeaderRow; subs: string[]; catName: (id: string) => string; judges: number; move?: number; fresh: boolean }) {
   const t = row.result.team
   return (
     <tr className={[row.categoryRank === 1 ? 'leader' : '', fresh ? 'flash' : ''].join(' ')}>
@@ -160,10 +164,9 @@ function Row({ row, judges, move, fresh }: { row: LeaderRow; judges: number; mov
         <strong>{t.appName}</strong> <span className="muted small">{t.university}</span>
         {row.award && <div className="small award">{row.award}</div>}
       </td>
-      <td>{categoryOf(t.category).name}{row.categoryRank === 1 && <span className="pill submitted">1st</span>}</td>
+      <td>{catName(t.category)}{row.categoryRank === 1 && <span className="pill submitted">1st</span>}</td>
       <td className="num light">{row.result.judges}/{judges}</td>
-      <td className="num light">{row.c1}</td>
-      <td className="num light">{row.c2}</td>
+      {subs.map((l) => <td key={l} className="num light">{row.sub[l]}</td>)}
       <td className="num">{row.result.final}</td>
       <td>{row.provisional && <span className="pill draft">draft</span>}</td>
     </tr>
