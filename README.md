@@ -78,7 +78,7 @@ API: `GET /config` (public: configuration without judges), `GET /admin/config` (
 
 1. **Deploy** as in [Deploy to AWS (SAM)](#deploy-to-aws-sam); `PRESET=grand-finale-dec-2026 TABLE_NAME=… npm run seed` sets the operator PIN (and the preset if nothing is stored yet).
 2. **Load the preset.** Operator board → **Settings** → Load preset: *Grand Finale Dec 2026*. Check event name, dates, venue and days.
-3. **Import the finalists.** In Round 1, open the final stage (Top 10 selection) and press **CSV**. In Settings → Teams → paste or upload that file, keep Top N = 10, press **Import finalists from Round 1 Top 10 export**, check the matched columns and the list, then **Use these 10 teams**. Fix categories, order, long university names and app links in the table if needed.
+3. **Import the finalists.** In Round 1, open the Round 1 results tab (Top 10) and press **CSV**. In Settings → Teams → paste or upload that file, keep Top N = 10, press **Import finalists from Round 1 Top 10 export**, check the matched columns and the list, then **Use these 10 teams**. Fix categories, order, long university names and app links in the table if needed.
 4. **Judges.** Add every judge (name, role; optionally the category they own). Save: the PINs are shown **once**. Hand them out in person.
 5. **Awards and rubric.** Overall Top 3 (Winner, 1st runner-up, 2nd runner-up) and People's Choice are preset; rename or add awards, set the pitch length. Save.
 6. **Rehearse**, then **Reset event data** with the reset phrase. Judges and PINs stay.
@@ -91,12 +91,12 @@ The import (`web/src/event/finalists.ts`) reads the Round 1 stage CSV written by
 
 ## Round 1 (async judging)
 
-Round 1 shortlists team entries in stages (by default about 90 entries to a Top 30, then a Top 10). Judges score on their own phone or laptop, at their own time, from each team's deck (PDF), demo video and app link. There is no timer or running order. By default each entry gets 5 judges (k = 5), judge loads differ by at most 1, and an entry's score is the average of its submitted sheets (rounded half-up once). Exact ties across the cut line are flagged for the operator, never broken automatically. The rules are in [ADR 0012](docs/adr/0012-round1-async-judging.md) and [ADR 0013](docs/adr/0013-round1-config-and-stages.md). The live app has its own configuration (below); Round 1's Top 10 export is imported into it.
+Round 1 scores the ~30 teams the committee picked from all submissions (that pick happens outside the app) and cuts them to a Top 10, in one stage. More stages can be added in Settings but are off by default, and the stage switcher is hidden while there is only one. Judges score on their own phone or laptop, at their own time, from each team's deck (PDF), demo video and app link. There is no timer or running order. By default each entry gets 5 judges (k = 5), judge loads differ by at most 1, and an entry's score is the average of its submitted sheets (rounded half-up once). Exact ties across the cut line are flagged for the operator, never broken automatically. The rules are in [ADR 0012](docs/adr/0012-round1-async-judging.md) and [ADR 0013](docs/adr/0013-round1-config-and-stages.md). The live app has its own configuration (below); Round 1's Top 10 export is imported into it.
 
 ### Modes
 
 - **Round 1 UI**: build with `VITE_MODE=round1`, or open any build with `?mode=round1`. Without either, the Grand Final app runs as before.
-- **Mock (no `VITE_API_URL`)**: an in-memory demo backend in the browser with 12 entries and 7 judges. Judge PINs `111111` … `777777`, operator `99999999`. Nothing is saved.
+- **Mock (no `VITE_API_URL`)**: an in-memory demo backend in the browser with 30 entries and 7 judges. Judge PINs `111111` … `777777`, operator `99999999`. Nothing is saved.
 - **Connected (`VITE_API_URL` set)**: the real API under `/r1` on the same Lambda and DynamoDB table (items under pk prefix `R1#`). Each tap is saved on the device first and synced every few seconds, so a dropped connection loses nothing.
 
 ### Environment variables
@@ -141,7 +141,7 @@ Nothing about the event is hard-coded in the Round 1 app. The operator edits eve
 | `deadlineAt`, `announceAt` | ISO date-times shown in the UI (empty = not set) | 2026-12-08T04:00Z / 2026-12-11T04:00Z |
 | `categories[{id,name}]` | Entry categories (import is validated against them) | education, health, environment, finance, govtech |
 | `conflictRule{enabled,entryField,judgeField}` | Never assign a judge to an entry where the two fields match (case-insensitive) | on, `university` = `affiliation` |
-| `stages[{id,name,cutN,kPerEntry,source}]` | Stages in order. `source` is `all` for the first, `shortlist-of-previous` after | `stage1` "Round 1": cut 30, k 5, all entries; `stage2` "Top 10 selection": cut 10, k 5, stage 1's shortlist |
+| `stages[{id,name,cutN,kPerEntry,source}]` | Stages in order. `source` is `all` for the first, `shortlist-of-previous` after | one stage, `stage1` "Round 1": cut 10, k 5, all imported entries (import the ~30 chosen teams); add stages only if needed |
 | `rubric.levelNames` | Four level names | Poor, Fair, Good, Excellent |
 | `rubric.criteria[{key,name,segment,question,points,levels{1..4}}]` | Criteria in order; same consecutive `segment` share a heading. Final = round-half-up(100 x sum(points x level) / (4 x sum(points))) | the 8 Grand Final criteria (20, 20, 25, ... points, total 185); same finals as `web/src/domain/scoring.ts` |
 | `rubric.noteMaxLen`, `rubric.showWeights` | Note length (0 = no note); show each weight in % to judges | 200, true |

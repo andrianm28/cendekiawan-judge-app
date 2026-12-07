@@ -19,3 +19,7 @@ The first Round 1 build held event facts in code: names, categories, the rubric 
 ## Consequences
 
 An operator mistake in Settings now reaches every device, so the guard and the audit entry matter. The in-browser mock mirrors the rules but is not the server. The shared defaults make the first deploy work with no configuration step. Old Round 1 data written under the 8-criterion layout (before stages) is not migrated: Round 1 had not run on this schema.
+
+## Amendment (ADR 0015)
+
+The default is now one stage (cut 10). Multi-stage stays supported but is not the default.

@@ -125,8 +125,9 @@ export const DEFAULT_CONFIG: Round1Config = {
   ],
   conflictRule: { enabled: true, entryField: 'university', judgeField: 'affiliation' },
   stages: [
-    { id: 'stage1', name: 'Round 1', cutN: 30, kPerEntry: 5, source: 'all' },
-    { id: 'stage2', name: 'Top 10 selection', cutN: 10, kPerEntry: 5, source: 'shortlist-of-previous' },
+    // One stage: the committee picks the ~30 teams outside the app; the judges here score those and the cut is the Top 10.
+    // Extra stages stay supported (Settings -> Add stage) but are not used by default.
+    { id: 'stage1', name: 'Round 1', cutN: 10, kPerEntry: 5, source: 'all' },
   ],
   rubric: {
     levelNames: ['Poor', 'Fair', 'Good', 'Excellent'],
