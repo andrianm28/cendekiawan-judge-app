@@ -47,6 +47,8 @@ export function Results({ records, onBack, io = localDeliberation, judges = [] }
   io?: DeliberationIO
 }) {
   const [delib, setDelib] = useState<Deliberation>(EMPTY_DELIBERATION)
+  // Edits are held back until the saved deliberation has loaded: the load replaces `delib`, which would wipe an edit made first.
+  const [loaded, setLoaded] = useState(false)
   const [pending, setPending] = useState<{ from: number; to: number } | null>(null)
   const [reason, setReason] = useState('')
   const [ties, setTies] = useState<TieBreaks>({})
@@ -58,7 +60,8 @@ export function Results({ records, onBack, io = localDeliberation, judges = [] }
     ev.rubric.tieHelpKeys.map((k) => `${ev.rubric.criteria.find((c) => c.key === k)?.name ?? k} ${x.help[k]}`).join(', ')
 
   useEffect(() => {
-    void io.load().then(setDelib)
+    setLoaded(false)
+    void io.load().then((d) => { setDelib(d); setLoaded(true) })
   }, [io])
   // A judge may pick a tie winner on their tablet while this screen is open.
   useEffect(() => {
@@ -164,9 +167,9 @@ export function Results({ records, onBack, io = localDeliberation, judges = [] }
                 <td className="moves">
                   {!locked && (
                     <>
-                      <button className="small-btn" disabled={!canSwap(ranks, r.rank, r.rank - 1)} aria-label="Move up"
+                      <button className="small-btn" disabled={!loaded || !canSwap(ranks, r.rank, r.rank - 1)} aria-label="Move up"
                         onClick={() => setPending({ from: r.rank, to: r.rank - 1 })}>▲</button>
-                      <button className="small-btn" disabled={!canSwap(ranks, r.rank, r.rank + 1)} aria-label="Move down"
+                      <button className="small-btn" disabled={!loaded || !canSwap(ranks, r.rank, r.rank + 1)} aria-label="Move down"
                         onClick={() => setPending({ from: r.rank, to: r.rank + 1 })}>▼</button>
                     </>
                   )}
@@ -203,7 +206,7 @@ export function Results({ records, onBack, io = localDeliberation, judges = [] }
         {!locked && ranks.length === fullPodium && fullPodium > 0 && (
           <button
             className="primary"
-            disabled={!allIn || unresolved}
+            disabled={!loaded || !allIn || unresolved}
             title={!allIn ? 'Every judge must submit every team first' : unresolved ? 'A tie still needs its winner' : undefined}
             data-testid="lock-result"
             onClick={() => window.confirm('Lock the result? It cannot be changed afterwards.') && void persist(lock(ranks, delib))}
@@ -271,12 +274,12 @@ export function Results({ records, onBack, io = localDeliberation, judges = [] }
             return (
               <div className="row manual-award" key={a.id}>
                 <label><span>{a.name}</span>
-                  <select data-testid={`manual-${a.id}`} value={v.teamId} onChange={(e) => set({ ...v, teamId: e.target.value })}>
+                  <select data-testid={`manual-${a.id}`} disabled={!loaded} value={v.teamId} onChange={(e) => set({ ...v, teamId: e.target.value })}>
                     <option value="">{text(ev, 'manualAwardPlaceholder')}</option>
                     {TEAMS.map((x) => <option key={x.id} value={x.id}>{x.appName} ({x.teamName})</option>)}
                   </select>
                 </label>
-                <input type="text" aria-label={`${a.name} note`} placeholder="Note (optional)" defaultValue={v.text}
+                <input type="text" aria-label={`${a.name} note`} disabled={!loaded} placeholder="Note (optional)" defaultValue={v.text}
                   onBlur={(e) => e.target.value !== v.text && set({ ...v, text: e.target.value })} />
               </div>
             )
