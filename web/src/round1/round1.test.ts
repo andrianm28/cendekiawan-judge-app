@@ -26,7 +26,7 @@ describe('queue and progress', () => {
     expect(queue(R, SEED_ENTRIES, sheets, 'health').every((i) => i.entry.category === 'health')).toBe(true)
   })
   it('counts submitted', () => {
-    expect(progress(queue(R, SEED_ENTRIES, sheets))).toEqual({ submitted: 1, total: 12, percent: 8 })
+    expect(progress(queue(R, SEED_ENTRIES, sheets))).toEqual({ submitted: 1, total: 30, percent: 3 })
     expect(progress([])).toEqual({ submitted: 0, total: 0, percent: 0 })
   })
   it('editing a submitted sheet makes it a draft with a higher version', () => {
@@ -173,13 +173,13 @@ describe('mock API: configuration and stage 2', () => {
     expect((await admin.saveConfig({ ...cfg, eventName: 'Renamed' })).version).toBe(1)
   })
 
-  it('opens stage 2 only after stage 1 is locked and a cut-line tie is resolved', async () => {
+  it('with an extra stage configured, opens stage 2 only after stage 1 is locked and a cut-line tie is resolved', async () => {
     const base = createMockApi()
     const admin = base.withToken((await base.login('99999999')).token)
     const cfg = (await admin.config()).config
-    // Top 3 of 12 with ties: levels by entry index 4,4,3,3,3,... all entries submitted by their judges
+    // Top 3 of 30 with ties: levels by entry index 4,4,3,3,3,... all entries submitted by their judges
     const small = structuredClone(cfg)
-    small.stages = [{ ...cfg.stages[0], cutN: 3 }, { ...cfg.stages[1], cutN: 2 }]
+    small.stages = [{ ...cfg.stages[0], cutN: 3 }, { ...cfg.stages[0], id: 'stage2', name: 'Extra stage', cutN: 2, source: 'shortlist-of-previous' }]
     await admin.saveConfig(small)
     const st = await admin.adminState(S1)
     const level = (i: number) => (i === 0 ? 4 : i < 4 ? 3 : 2) as 1 | 2 | 3 | 4
@@ -198,5 +198,17 @@ describe('mock API: configuration and stage 2', () => {
     expect((await admin.stages()).map((s) => s.open)).toEqual([true, true])
     expect((await admin.adminState('stage2')).entries.map((e) => e.id)).toEqual(['e01', 'e03', 'e04'])
     await expect(admin.setLocked(S1, false)).rejects.toMatchObject({ code: 'next_stage_open' })
+  })
+})
+
+describe('default flow: 30 teams, one stage, Top 10', () => {
+  it('seeds one stage that cuts 30 demo teams to 10 with 5 judges each, and shows no stage switcher data', async () => {
+    expect(DEFAULT_CONFIG.stages).toEqual([{ id: 'stage1', name: 'Round 1', cutN: 10, kPerEntry: 5, source: 'all' }])
+    const admin = createMockApi()
+    const a = admin.withToken((await admin.login('99999999')).token)
+    expect((await a.stages()).map((s) => s.cutN)).toEqual([10])
+    const st = await a.adminState(S1)
+    expect(st.entries).toHaveLength(30)
+    expect(st.judges.length).toBeGreaterThanOrEqual(7)
   })
 })

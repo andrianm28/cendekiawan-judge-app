@@ -6,7 +6,11 @@ import type { Entry, Judge } from './domain/types'
 
 const CATS = DEFAULT_CONFIG.categories.map((c) => c.id)
 const UNIS = ['Universiti Malaya', 'Universiti Putra Malaysia', 'Universitas Indonesia', 'Sunway University']
-const APPS = ['EduBuddy', 'MediScan', 'GreenLoop', 'PayWise', 'CivicDesk', 'LearnLens', 'ClinicQ', 'EcoTrace', 'BudgetBee', 'PermitPal', 'TutorMate', 'CareLink']
+const APPS = [
+  'EduBuddy', 'MediScan', 'GreenLoop', 'PayWise', 'CivicDesk', 'LearnLens', 'ClinicQ', 'EcoTrace', 'BudgetBee', 'PermitPal',
+  'TutorMate', 'CareLink', 'FarmSense', 'AidRoute', 'LegalLite', 'WasteWise', 'SkillBridge', 'HealthHub', 'CashCoach', 'TownTalk',
+  'ReadRight', 'VitalWatch', 'SolarSage', 'LoanLens', 'FormFlow', 'MathMentor', 'DoseDesk', 'RiverWatch', 'FairFund', 'QueueQuick',
+] // 30 teams: the committee's pick that Round 1 scores
 
 export const DEMO_ENTRIES: Entry[] = APPS.map((appName, i) => ({
   id: `e${String(i + 1).padStart(2, '0')}`,

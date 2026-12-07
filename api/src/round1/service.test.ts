@@ -102,7 +102,7 @@ describe('Round 1 service: full flow', () => {
     expect(results.incomplete).toEqual([])
     expect(results.ranked[0].rank).toBe(1)
     expect(results.ranked[0].final).toBe(100)
-    // 90 entries over 4 levels: a big tie group at the top straddles the Top-30 cut
+    // 90 entries over 4 levels: a big tie group at the top straddles the cut
     expect(results.cutLine.tiedAcrossCut.length).toBeGreaterThan(10)
 
     // lock: judges are frozen, the operator can still correct with a reason
