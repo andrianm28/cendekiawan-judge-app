@@ -1,11 +1,12 @@
 // In-memory Round 1 backend for development and tests, behaving like the contract:
 // assigned entries only, version rule (409), lock (423), results with Top-N cut line.
-// Demo PINs: judges 111111..555555, operator 99999999.
+// Demo PINs: judges 111111..777777, operator 99999999.
 import { isComplete } from '../domain/scoring'
 import type { Round1Api } from './api'
 import { conflictsIn, planAssignments } from './domain/assignment'
 import { round1Csv } from './domain/exportCsv'
 import { computeResults } from './domain/results'
+import { DEFAULT_K } from './domain/types'
 import {
   ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
   type R1Category, type R1Judge, type SheetBody, type SheetRecord,
@@ -27,13 +28,15 @@ export const SEED_ENTRIES: Entry[] = APPS.map((appName, i) => ({
 }))
 
 export const SEED_JUDGES: R1Judge[] = [
-  { id: 'j1', name: 'Dr. Aisha Rahman', title: 'Head of AI', affiliation: 'Universiti Malaya' },
-  { id: 'j2', name: 'Budi Santoso', title: 'CTO', affiliation: 'Universitas Indonesia' },
+  { id: 'j1', name: 'Dr. Aisha Rahman', title: 'Head of AI', affiliation: 'AWS' },
+  { id: 'j2', name: 'Budi Santoso', title: 'CTO', affiliation: 'Elitery' },
   { id: 'j3', name: 'Chen Wei Ling', title: 'Solutions Architect', affiliation: 'AWS' },
-  { id: 'j4', name: 'Prof. Daniel Lim', title: 'Professor', affiliation: 'Sunway University' },
-  { id: 'j5', name: 'Eka Putri', title: 'Founder', affiliation: 'Startup Hub' },
+  { id: 'j4', name: 'Daniel Lim', title: 'Principal Engineer', affiliation: 'Elitery' },
+  { id: 'j5', name: 'Eka Putri', title: 'Founder', affiliation: 'Elitery' },
+  { id: 'j6', name: 'Farah Zain', title: 'Specialist SA', affiliation: 'AWS' },
+  { id: 'j7', name: 'Gita Wirawan', title: 'Mentor', affiliation: 'Elitery' },
 ]
-const PINS: Record<string, string> = { '111111': 'j1', '222222': 'j2', '333333': 'j3', '444444': 'j4', '555555': 'j5' }
+const PINS: Record<string, string> = { '111111': 'j1', '222222': 'j2', '333333': 'j3', '444444': 'j4', '555555': 'j5', '666666': 'j6', '777777': 'j7' }
 const ADMIN_PIN = '99999999'
 
 interface Db {
@@ -50,7 +53,7 @@ interface Db {
 }
 
 const fresh = (): Db => ({
-  entries: SEED_ENTRIES, judges: SEED_JUDGES, assignments: planAssignments({ entries: SEED_ENTRIES, judges: SEED_JUDGES, k: 3 }).assignments, k: 3,
+  entries: SEED_ENTRIES, judges: SEED_JUDGES, assignments: planAssignments({ entries: SEED_ENTRIES, judges: SEED_JUDGES, k: DEFAULT_K }).assignments, k: DEFAULT_K,
   sheets: new Map(), absent: new Set(), locked: false, epoch: String(Date.now()), audit: [], pins: { ...PINS },
 })
 
@@ -124,7 +127,7 @@ class MockApi implements Round1Api {
       for (const u of [e.appUrl, e.deckUrl, e.videoUrl]) if (!u.startsWith('https://')) fail(400, 'link', `Links must be https (${e.id})`)
     }
     if (new Set(data.judges.map((j) => j.id)).size !== data.judges.length) fail(400, 'duplicate', 'Duplicate judge id')
-    d.entries = data.entries; d.judges = data.judges; d.assignments = {}; d.k = 3; d.sheets = new Map(); d.absent = new Set(); d.pins = {}
+    d.entries = data.entries; d.judges = data.judges; d.assignments = {}; d.k = DEFAULT_K; d.sheets = new Map(); d.absent = new Set(); d.pins = {}
     const judges = data.judges.map((j) => {
       let pin = ''
       do pin = String(100000 + Math.floor(Math.random() * 900000)); while (d.pins[pin])

@@ -101,3 +101,16 @@ describe('round1Csv', () => {
     expect(lines[2]).toContain("'=cmd()")
   })
 })
+
+describe('owner defaults', () => {
+  it('cuts at Top 30 and assigns 5 judges per entry by default, both configurable', async () => {
+    const { DEFAULT_K, DEFAULT_TOP_N } = await import('./types')
+    expect([DEFAULT_K, DEFAULT_TOP_N]).toEqual([5, 30])
+    const es = entries(31)
+    const asg = Object.fromEntries(es.map((e) => [e.id, ['j1']]))
+    // e30 and e31 tie exactly on the 30th/31st line
+    const sheets = es.map((e, i) => sheet('j1', e.id, i < 29 ? 4 : 1))
+    expect(computeResults(es, asg, sheets).cutLine).toEqual({ n: 30, tiedAcrossCut: ['e30', 'e31'] })
+    expect(computeResults(es, asg, sheets, 10).cutLine).toEqual({ n: 10, tiedAcrossCut: expect.any(Array) })
+  })
+})

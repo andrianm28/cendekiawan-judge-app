@@ -63,7 +63,7 @@ describe('assignment (shared domain)', () => {
       const load = st.judges.map((j) => Object.values(st.assignments).filter((x) => x.includes(j.id)).length)
       expect(Math.max(...load) - Math.min(...load)).toBeLessThanOrEqual(1)
       for (const e of st.entries) {
-        expect(st.assignments[e.id]).toHaveLength(3)
+        expect(st.assignments[e.id]).toHaveLength(5)
         for (const id of st.assignments[e.id]) expect(st.judges.find((j) => j.id === id)!.affiliation).not.toBe(e.university)
       }
     })
@@ -111,9 +111,11 @@ describe('mock API behaves like the contract', () => {
     await expect(admin.importData(data)).rejects.toMatchObject({ status: 409, code: 'has_scores' })
     const asg = (await admin.adminState()).assignments[id]
     await expect(admin.setAssignment(id, asg.slice(1))).rejects.toMatchObject({ status: 409, code: 'has_sheet' })
-    const conflicted = SEED_ENTRIES.find((e) => e.university === 'Universiti Malaya')!
-    await expect(admin.setAssignment(conflicted.id, ['j1'])).rejects.toMatchObject({ status: 409, code: 'conflict' })
     const forced = await admin.importData({ ...data, force: true })
+    const conflicted = SEED_ENTRIES[0]
+    const rigged = data.judges.map((j) => (j.id === 'j1' ? { ...j, affiliation: conflicted.university } : j))
+    await admin.importData({ entries: SEED_ENTRIES, judges: rigged })
+    await expect(admin.setAssignment(conflicted.id, ['j1'])).rejects.toMatchObject({ status: 409, code: 'conflict' })
     expect(forced.judges[0].pin).toMatch(/^\d{6}$/)
   })
   it('an absent judge gets 423 absent, not locked', async () => {

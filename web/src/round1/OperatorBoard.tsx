@@ -4,12 +4,13 @@ import { Header } from '../ui/Header'
 import { download } from '../ui/download'
 import type { Round1Api } from './api'
 import { hasConflict } from './domain/assignment'
+import { DEFAULT_K, DEFAULT_TOP_N } from './domain/types'
 import { adminProgress, finalOf } from './logic'
 import { RubricForm } from './RubricForm'
 import { ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type Results, type SheetRecord } from './types'
 
 type Tab = 'overview' | 'results' | 'assign' | 'scores' | 'import' | 'audit'
-const TABS: [Tab, string][] = [['overview', 'Progress'], ['results', 'Top 10'], ['assign', 'Assign'], ['scores', 'Scores'], ['import', 'Import'], ['audit', 'Audit']]
+const tabs = (n: number): [Tab, string][] => [['overview', 'Progress'], ['results', `Top ${n}`], ['assign', 'Assign'], ['scores', 'Scores'], ['import', 'Import'], ['audit', 'Audit']]
 const POLL_MS = 8000
 
 /** A clear message for the refusals the operator can act on (409 has_scores / has_sheet / conflict). */
@@ -66,7 +67,7 @@ export function OperatorBoard({ api, onLogout }: { api: Round1Api; onLogout: () 
       </Header>
       {error && <p className="banner" role="alert">{error}</p>}
       <nav className="r1-tabs" role="tablist">
-        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>{name}</button>)}
+        {tabs(results?.cutLine.n ?? DEFAULT_TOP_N).map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>{name}</button>)}
       </nav>
       {!state || !results ? <p className="muted">Loading…</p> : (
         <>
@@ -156,7 +157,7 @@ function ResultsTab({ state, results }: { state: AdminState; results: Results })
 }
 
 function AssignTab({ state, act, api }: TabProps) {
-  const [k, setK] = useState(3)
+  const [k, setK] = useState(DEFAULT_K)
   const [preview, setPreview] = useState<AssignResult | null>(null)
   const [warn, setWarn] = useState('')
   const toggle = (e: Entry, judgeId: string) => {

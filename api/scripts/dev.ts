@@ -3,9 +3,9 @@
 //   npm run dev            (API on http://localhost:8787)
 //   cd ../web && VITE_API_URL=http://localhost:8787 npm run dev
 //
-// Demo PINs: judges 111111 … 555555 (Group 1–5), operator 99999999.
-// Round 1 (async judging) runs under /r1 with 12 demo entries, 5 judges (PINs 111111 … 555555, one
-// per judge r1, r2 … r5, assigned k=3) and the same operator PIN 99999999.
+// Demo PINs: Grand Final judges 111111 … 555555 (Group 1–5), operator 99999999.
+// Round 1 (async judging) runs under /r1 with 12 demo entries, 7 judges from AWS and Elitery (PINs 111111 … 777777, one
+// per judge r1 … r7, assigned k=5) and the same operator PIN 99999999.
 
 import { createServer } from 'node:http'
 import { JUDGES } from '../../web/src/judges'
@@ -32,14 +32,14 @@ const demoEntries: Entry[] = Array.from({ length: 12 }, (_, i) => ({
   university: UNIS[i % UNIS.length], category: CATS[i % CATS.length],
   appUrl: 'https://example.com/app', deckUrl: 'https://example.com/deck.pdf', videoUrl: 'https://example.com/video',
 }))
-const demoJudges: Judge[] = ['Dr Aisha', 'Prof Budi', 'Ms Chen', 'Mr Dewi', 'Dr Evan'].map((name, i) => ({
-  id: `r${i + 1}`, name, title: 'Demo judge', affiliation: i === 0 ? UNIS[0] : `Demo Org ${i + 1}`,
+const demoJudges: Judge[] = ['Dr Aisha', 'Prof Budi', 'Ms Chen', 'Mr Dewi', 'Dr Evan', 'Ms Farah', 'Mr Gita'].map((name, i) => ({
+  id: `r${i + 1}`, name, title: 'Demo judge', affiliation: i % 2 === 0 ? 'AWS' : 'Elitery',
 }))
 await r1Store.putAdminPinHash(hashPin('99999999'))
 await r1.importRoster(adminSession, { entries: demoEntries, judges: demoJudges })
 // Fixed demo PINs instead of the random ones import returns.
 await r1Store.putRoster(demoEntries, demoJudges.map((j, i) => ({ ...j, pinHash: hashPin(String(i + 1).repeat(6)) })))
-await r1.autoAssign(adminSession, { k: 3 })
+await r1.autoAssign(adminSession, { k: 5 })
 const handle = makeHandler(new JudgingService(store, secret), secret, r1)
 
 const port = Number(process.env.PORT ?? 8787)

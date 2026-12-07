@@ -83,5 +83,5 @@ export interface AssignmentPlan {
   problems: AssignmentProblem[]
 }
 
-export const DEFAULT_K = 3
-export const DEFAULT_TOP_N = 10
+export const DEFAULT_K = 5
+export const DEFAULT_TOP_N = 30

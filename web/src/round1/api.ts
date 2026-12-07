@@ -96,5 +96,5 @@ export class HttpRound1Api implements Round1Api {
   reset = (confirm: string) => this.call('POST', '/admin/reset', { confirm })
 }
 
-/** The real client when VITE_API_URL is set, else the in-memory mock (demo PINs 111111..555555, operator 99999999). */
+/** The real client when VITE_API_URL is set, else the in-memory mock (demo PINs 111111..777777, operator 99999999). */
 export const createApi = (): Round1Api => (R1_API_URL ? new HttpRound1Api(R1_API_URL) : createMockApi())

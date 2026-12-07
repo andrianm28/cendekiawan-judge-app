@@ -41,17 +41,17 @@ describe('Round 1 service: full flow', () => {
     const login = await service.login(imported.judges[3].pin)
     expect(login).toMatchObject({ role: 'judge', judge: { id: 'j4' } })
 
-    // assign k=3: 270 pairs, balanced, no conflicts
+    // assign k=5 (the default): 450 pairs, balanced, no conflicts
     const dry = await service.autoAssign(admin, { dryRun: true })
     expect((await service.state(admin) as { assignments: object }).assignments).toEqual({})
     const plan = await service.autoAssign(admin, {})
     expect(plan.problems).toEqual([])
     expect(plan.assignments).toEqual(dry.assignments)
     const loads = judges.map((j) => Object.values(plan.assignments).filter((l) => l.includes(j.id)).length)
-    expect(loads.reduce((a, b) => a + b, 0)).toBe(270)
+    expect(loads.reduce((a, b) => a + b, 0)).toBe(450)
     expect(Math.max(...loads) - Math.min(...loads)).toBeLessThanOrEqual(1)
     for (const e of entries) {
-      expect(plan.assignments[e.id]).toHaveLength(3)
+      expect(plan.assignments[e.id]).toHaveLength(5)
       for (const jid of plan.assignments[e.id]) expect(judges.find((j) => j.id === jid)!.affiliation).not.toBe(e.university)
     }
 
@@ -84,7 +84,9 @@ describe('Round 1 service: full flow', () => {
 
     // absent judge: unsubmitted entries move to others, then all complete
     const moved = await service.setJudgeAbsent(admin, 'j2', true)
-    expect(moved.problems).toEqual([])
+    // Every other sheet is already submitted and cannot move, so with k=5 the greedy top-up may leave a
+    // spread above 1; it must say so (never hide it) and never break the conflict or k rules.
+    expect(moved.problems.every((p) => p.code === 'unbalanced')).toBe(true)
     expect(Object.values(moved.assignments).some((l) => l.includes('j2'))).toBe(false)
     await expect(service.saveScore(asJudge('j2'), entries[0].id, { sheet: lv(1), note: '', status: 'draft', version: 9 })).rejects.toBeInstanceOf(ApiError)
     for (const [i, e] of entries.entries()) {
@@ -99,7 +101,7 @@ describe('Round 1 service: full flow', () => {
     expect(results.incomplete).toEqual([])
     expect(results.ranked[0].rank).toBe(1)
     expect(results.ranked[0].final).toBe(100)
-    // 90 entries over 4 levels: a big tie group at the top straddles the Top-10 cut
+    // 90 entries over 4 levels: a big tie group at the top straddles the Top-30 cut
     expect(results.cutLine.tiedAcrossCut.length).toBeGreaterThan(10)
 
     // lock: judges are frozen, the operator can still correct with a reason
