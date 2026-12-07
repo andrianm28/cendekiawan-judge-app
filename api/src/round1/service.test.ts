@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest'
+import { hashPin } from '../auth'
+import { makeHandler } from '../handler'
+import { ApiError, CORRECTION_STEP, JudgingService } from '../service'
+import { memoryStore } from '../store'
+import { Round1Service } from './service'
+import { memoryR1Store } from './store'
+
+const SECRET = 'test-secret-test-secret-test-secret'
+const UNIS = ['UM', 'UPM', 'UKM', 'USM', 'UTM', 'UiTM']
+const lv = (n: 1 | 2 | 3 | 4) => ({ d1: n, d2: n, d3: n, d4: n, d5: n, v1: n, v2: n, v4: n })
+
+const entries = Array.from({ length: 90 }, (_, i) => ({
+  id: `e${String(i + 1).padStart(2, '0')}`, teamName: `Team ${i + 1}`, appName: `App ${i + 1}`, university: UNIS[i % UNIS.length],
+  category: (['education', 'health', 'environment', 'finance', 'govtech'] as const)[i % 5],
+  appUrl: 'https://app.example/x', deckUrl: 'https://deck.example/x.pdf', videoUrl: 'https://video.example/x',
+}))
+const judges = Array.from({ length: 8 }, (_, i) => ({ id: `j${i + 1}`, name: `Judge ${i + 1}`, title: 'Dr', affiliation: i < 3 ? UNIS[i] : `Org ${i}` }))
+
+async function setup() {
+  const r1 = memoryR1Store()
+  await r1.putAdminPinHash(hashPin('99999999'))
+  let t = Date.parse('2026-12-07T02:00:00Z')
+  const service = new Round1Service(r1, SECRET, () => new Date((t += 1000)))
+  const admin = await service.login('99999999')
+  return { r1, service, adminSession: { role: 'admin' as const, sub: 'admin', exp: 9e9 }, admin }
+}
+
+describe('Round 1 service: full flow', () => {
+  it('imports, assigns, scores, ranks, reassigns an absent judge, locks, corrects and resets', async () => {
+    const { service, r1 } = await setup()
+    const admin = { role: 'admin' as const, sub: 'admin', exp: 9e9 }
+    const asJudge = (id: string) => ({ role: 'judge' as const, sub: id, exp: 9e9 })
+
+    // import: PINs come back once, links must be https
+    await expect(service.importRoster(admin, { entries: [{ ...entries[0], deckUrl: 'http://x.example' }], judges })).rejects.toMatchObject({ code: 'bad_import' })
+    const imported = await service.importRoster(admin, { entries, judges })
+    expect(imported.entries).toBe(90)
+    expect(imported.judges).toHaveLength(8)
+    expect(new Set(imported.judges.map((j) => j.pin)).size).toBe(8)
+    const login = await service.login(imported.judges[3].pin)
+    expect(login).toMatchObject({ role: 'judge', judge: { id: 'j4' } })
+
+    // assign k=3: 270 pairs, balanced, no conflicts
+    const dry = await service.autoAssign(admin, { dryRun: true })
+    expect((await service.state(admin) as { assignments: object }).assignments).toEqual({})
+    const plan = await service.autoAssign(admin, {})
+    expect(plan.problems).toEqual([])
+    expect(plan.assignments).toEqual(dry.assignments)
+    const loads = judges.map((j) => Object.values(plan.assignments).filter((l) => l.includes(j.id)).length)
+    expect(loads.reduce((a, b) => a + b, 0)).toBe(270)
+    expect(Math.max(...loads) - Math.min(...loads)).toBeLessThanOrEqual(1)
+    for (const e of entries) {
+      expect(plan.assignments[e.id]).toHaveLength(3)
+      for (const jid of plan.assignments[e.id]) expect(judges.find((j) => j.id === jid)!.affiliation).not.toBe(e.university)
+    }
+
+    // a judge only sees and scores assigned entries
+    const j1 = (await service.state(asJudge('j1'))) as { entries: { id: string }[] }
+    expect(j1.entries.length).toBe(loads[0])
+    const notMine = entries.find((e) => !plan.assignments[e.id].includes('j1'))!
+    await expect(service.saveScore(asJudge('j1'), notMine.id, { sheet: lv(3), note: '', status: 'submitted', version: 1 })).rejects.toMatchObject({ code: 'not_assigned' })
+    await expect(service.saveScore(asJudge('j1'), j1.entries[0].id, { sheet: { d1: 3 }, note: '', status: 'submitted', version: 1 })).rejects.toMatchObject({ code: 'incomplete' })
+
+    // everyone submits everything: the level depends on the entry number so there is a spread
+    const levelOf = (i: number) => ((i % 4) + 1) as 1 | 2 | 3 | 4
+    const submitAll = async (only?: (jid: string, eid: string) => boolean) => {
+      for (const [i, e] of entries.entries()) {
+        for (const jid of plan.assignments[e.id]) {
+          if (only && !only(jid, e.id)) continue
+          await service.saveScore(asJudge(jid), e.id, { sheet: lv(levelOf(i)), note: '', status: 'submitted', version: 1 })
+        }
+      }
+    }
+    // j2 is absent from the start of scoring: submit all except j2's sheets
+    await submitAll((jid) => jid !== 'j2')
+    let results = await service.results(admin)
+    expect(results.ranked.length).toBeLessThan(90)
+    expect(results.incomplete.every((r) => r.judgesDone < r.judgesTotal)).toBe(true)
+
+    // stale version is refused with the current sheet
+    const first = j1.entries[0].id
+    await expect(service.saveScore(asJudge('j1'), first, { sheet: lv(1), note: '', status: 'submitted', version: 1 })).rejects.toMatchObject({ status: 409, code: 'stale' })
+
+    // absent judge: unsubmitted entries move to others, then all complete
+    const moved = await service.setJudgeAbsent(admin, 'j2', true)
+    expect(moved.problems).toEqual([])
+    expect(Object.values(moved.assignments).some((l) => l.includes('j2'))).toBe(false)
+    await expect(service.saveScore(asJudge('j2'), entries[0].id, { sheet: lv(1), note: '', status: 'draft', version: 9 })).rejects.toBeInstanceOf(ApiError)
+    for (const [i, e] of entries.entries()) {
+      for (const jid of moved.assignments[e.id]) {
+        const have = (await service.state(admin) as { sheets: { judgeId: string; entryId: string; status: string }[] }).sheets
+          .some((s) => s.judgeId === jid && s.entryId === e.id && s.status === 'submitted')
+        if (!have) await service.saveScore(asJudge(jid), e.id, { sheet: lv(levelOf(i)), note: '', status: 'submitted', version: 1 })
+      }
+    }
+    results = await service.results(admin)
+    expect(results.ranked).toHaveLength(90)
+    expect(results.incomplete).toEqual([])
+    expect(results.ranked[0].rank).toBe(1)
+    expect(results.ranked[0].final).toBe(100)
+    // 90 entries over 4 levels: a big tie group at the top straddles the Top-10 cut
+    expect(results.cutLine.tiedAcrossCut.length).toBeGreaterThan(10)
+
+    // lock: judges are frozen, the operator can still correct with a reason
+    await service.setLocked(admin, true)
+    await expect(service.saveScore(asJudge('j1'), first, { sheet: lv(1), note: '', status: 'submitted', version: 2 })).rejects.toMatchObject({ code: 'locked' })
+    const target = results.ranked[0].entryId
+    const judgeOfTarget = moved.assignments[target][0]
+    await expect(service.correctScore(admin, judgeOfTarget, target, { sheet: lv(1), note: '', status: 'submitted', reason: '  ' })).rejects.toMatchObject({ code: 'reason_required' })
+    const fixed = await service.correctScore(admin, judgeOfTarget, target, { sheet: lv(1), note: 'typo', status: 'submitted', reason: 'Tablet mis-tap' })
+    expect(fixed.version).toBeGreaterThanOrEqual(CORRECTION_STEP)
+    const audit = await service.listAudit(admin)
+    expect(audit.find((a) => a.action === 'correct_score')?.detail).toMatchObject({ reason: 'Tablet mis-tap', judgeId: judgeOfTarget, entryId: target })
+    const after = await service.results(admin)
+    expect(after.ranked.find((r) => r.entryId === target)!.final).toBeLessThan(100)
+
+    // csv: header + 90 rows
+    expect((await service.exportCsv(admin)).trim().split('\r\n')).toHaveLength(91)
+
+    // reset: needs the stronger phrase while locked, keeps judges and PINs, clears the rest
+    await expect(service.reset(admin, 'RESET')).rejects.toMatchObject({ code: 'confirm_required' })
+    await service.reset(admin, 'RESET LOCKED ROUND')
+    expect((await service.state(admin) as { locked: boolean; sheets: unknown[] }).locked).toBe(false)
+    expect((await service.state(admin) as { sheets: unknown[] }).sheets).toEqual([])
+    expect((await r1.getJudges()).length).toBe(8)
+    expect(await service.login(imported.judges[0].pin)).toMatchObject({ role: 'judge' })
+  })
+
+  it('refuses manual assignments with a conflict and warns below k', async () => {
+    const { service } = await setup()
+    const admin = { role: 'admin' as const, sub: 'admin', exp: 9e9 }
+    await service.importRoster(admin, { entries: entries.slice(0, 6), judges })
+    await service.autoAssign(admin, {})
+    await expect(service.setAssignment(admin, 'e01', { judgeIds: ['j1', 'j4', 'j5'] })).rejects.toMatchObject({ code: 'conflict' })
+    const r = await service.setAssignment(admin, 'e01', { judgeIds: ['j4', 'j5'] })
+    expect(r.warnings).toHaveLength(1)
+  })
+
+  it('rejects judges calling admin routes and bad PINs, and serves /r1 through the handler', async () => {
+    const { service, r1 } = await setup()
+    const old = new JudgingService(memoryStore(), SECRET)
+    const handler = makeHandler(old, SECRET, service)
+    const call = async (method: string, path: string, body?: unknown, token?: string) => {
+      const r = (await handler({
+        requestContext: { http: { method } } as never, rawPath: path, headers: token ? { authorization: `Bearer ${token}` } : {},
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })) as { statusCode: number; body: string }
+      return { status: r.statusCode, body: r.body && r.body.startsWith('{') ? JSON.parse(r.body) : r.body }
+    }
+    expect((await call('POST', '/r1/login', { pin: '00000000' })).status).toBe(401)
+    const admin = (await call('POST', '/r1/login', { pin: '99999999' })).body.token
+    const imp = await call('PUT', '/r1/admin/import', { entries: entries.slice(0, 6), judges }, admin)
+    expect(imp.status).toBe(200)
+    const judge = (await call('POST', '/r1/login', { pin: imp.body.judges[4].pin })).body.token
+    expect((await call('GET', '/r1/admin/results', undefined, judge)).status).toBe(403)
+    expect((await call('GET', '/r1/state')).status).toBe(401)
+    expect((await call('GET', '/r1/admin/export.csv', undefined, admin)).status).toBe(200)
+    expect((await call('GET', '/r1/nope', undefined, admin)).status).toBe(404)
+    await r1.getEntries()
+  })
+})
