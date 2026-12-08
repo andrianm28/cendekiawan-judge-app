@@ -52,3 +52,33 @@
 .r1 .r1-guide details { border-top: 1px solid var(--border); padding: 8px 0; }
 .r1 .r1-guide summary { font-weight: 600; min-height: 32px; cursor: pointer; }
 .r1 .r1-teams-h { font-size: 1.1rem; margin: 12px 0 4px; }
+
+/* Countdown bar, info buttons, scoring-guide popup, guided tour. No animation anywhere. */
+.r1 .r1-countdown-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-weight: 600; }
+.r1 .r1-countdown-bar.past { background: #fdecea; }
+.r1 .r1-cd { display: inline-flex; gap: 8px; }
+.r1 .r1-cd-unit { display: inline-flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
+.r1 .r1-cd-unit b { font-size: 1.25rem; }
+.r1 .r1-cd-unit i { font-style: normal; font-size: 0.8rem; opacity: 0.75; }
+.r1 .info-btn, .r1 .help-btn { min-width: 32px; min-height: 32px; width: 32px; height: 32px; margin-left: 8px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; vertical-align: middle; }
+.r1 .info-btn { font-family: Georgia, serif; font-style: italic; }
+.r1 .header .help-btn { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.55); }
+.r1 .help-btn:focus-visible, .r1 .info-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.r1-modal-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgb(0 0 0 / 0.55); }
+.r1-modal-back.clear { background: transparent; pointer-events: none; align-items: flex-end; padding-bottom: 8px; }
+.r1-modal { pointer-events: auto; box-sizing: border-box; width: 100%; max-width: 560px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; background: var(--surface, #fff); color: var(--text, #111); border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 40px rgb(0 0 0 / 0.4); }
+.r1-modal:focus { outline: none; }
+.r1-modal h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.r1-modal h3 { margin: 14px 0 4px; font-size: 0.95rem; }
+.r1-modal p, .r1-modal li { font-size: 0.92rem; line-height: 1.4; }
+.r1-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -14px; background: inherit; padding: 4px 0; }
+.r1-levels-guide { margin: 0; }
+.r1-levels-guide > div { padding: 6px 0; border-top: 1px solid var(--border); }
+.r1-levels-guide dt { font-weight: 700; }
+.r1-levels-guide dd { margin: 2px 0 0; font-size: 0.92rem; }
+.r1-tour { border: 2px solid var(--orange); }
+.r1-tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.r1-tour-nav { display: inline-flex; gap: 8px; }
+.r1 .tour-hl { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 8px; }
+.r1 .r1-tour-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.r1 .r1-tour-card p { margin: 0; }

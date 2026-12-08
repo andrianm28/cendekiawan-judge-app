@@ -1,7 +1,8 @@
 // Round 1 configuration: validation, change classification and the few helpers the UI and API share.
 // The shape and the seed values are in ./defaults. Pure: no I/O.
 
-import { GUIDE_LANGS, type GuideLang } from './guide'
+import { GUIDE_SOURCES, type GuideSource } from './criterionGuide'
+import { GUIDE_LANGS } from './guide'
 import {
   CSV_HEADER_KEYS, DEFAULT_CONFIG, DEFAULT_TEXTS, defaultConfig,
   type CriterionConfig, type Round1Config, type StageConfig, type TextKey,
@@ -134,10 +135,26 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
     seenKey.add(key)
     const lv = isObj(o.levels) ? o.levels : (err(`${p}levels`, 'Missing'), {})
     const levels = Object.fromEntries(['1', '2', '3', '4'].map((l) => [l, text(lv, l, `${p}levels.`, { max: 300 })])) as CriterionConfig['levels']
-    return {
+    const out: CriterionConfig = {
       key, name: text(o, 'name', p, { max: 60 }), segment: text(o, 'segment', p, { max: 60 }), question: text(o, 'question', p, { max: 300 }),
       points: int(o, 'points', p, 1, 1000), levels,
     }
+    // Optional: a rubric stored before the scoring guide existed has none (the popup then falls back to the seed).
+    if (o.guide !== undefined) {
+      const g = isObj(o.guide) ? o.guide : (err(`${p}guide`, 'Must be an object'), {})
+      for (const k of Object.keys(g)) if (!['asks', 'tip', 'evidence4', 'how', 'sources'].includes(k)) err(`${p}guide.${k}`, 'Unknown field')
+      out.guide = {
+        asks: text(g, 'asks', `${p}guide.`, { optional: true, max: 400 }),
+        tip: text(g, 'tip', `${p}guide.`, { optional: true, max: 600 }),
+        evidence4: text(g, 'evidence4', `${p}guide.`, { optional: true, max: 400 }),
+        how: text(g, 'how', `${p}guide.`, { optional: true, max: 800 }),
+        sources: [],
+      }
+      const src = g.sources
+      if (!Array.isArray(src) || src.length > 3 || src.some((x) => !(GUIDE_SOURCES as readonly unknown[]).includes(x)) || new Set(src).size !== src.length) err(`${p}guide.sources`, "A list of up to 3 of 'deck', 'video', 'app'")
+      else out.guide.sources = src as GuideSource[]
+    }
+    return out
   })
   const noteMaxLen = int(ru, 'noteMaxLen', 'rubric.', 0, 2000)
   if (typeof ru.showWeights !== 'boolean') err('rubric.showWeights', 'Must be true or false')
@@ -155,11 +172,8 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       if (typeof hm[k] !== 'boolean') err(`home.${k}`, 'Must be true or false')
       else home[k] = hm[k]
     }
-    if (hm.defaultLang !== undefined) {
-      if (hm.defaultLang === 'en' || hm.defaultLang === 'id') home.defaultLang = hm.defaultLang
-      else err('home.defaultLang', "Must be 'en' or 'id'")
-    }
-    for (const k of Object.keys(hm)) if (!(k in DEFAULT_CONFIG.home)) err(`home.${k}`, 'Unknown field')
+    // defaultLang is a legacy field (the guide is English only): accepted and dropped.
+    for (const k of Object.keys(hm)) if (!(k in DEFAULT_CONFIG.home) && k !== 'defaultLang') err(`home.${k}`, 'Unknown field')
   }
   const vw = optSection('viewer')
   const viewer = { ...DEFAULT_CONFIG.viewer }
@@ -170,10 +184,29 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
     }
     for (const k of Object.keys(vw)) if (!(k in DEFAULT_CONFIG.viewer)) err(`viewer.${k}`, 'Unknown field')
   }
+  const tr = optSection('tour')
+  const tour = structuredClone(DEFAULT_CONFIG.tour)
+  if (tr) {
+    for (const k of Object.keys(tr)) if (k !== 'enabled' && k !== 'steps') err(`tour.${k}`, 'Unknown field')
+    if (tr.enabled !== undefined) { if (typeof tr.enabled !== 'boolean') err('tour.enabled', 'Must be true or false'); else tour.enabled = tr.enabled }
+    if (tr.steps !== undefined) {
+      if (!Array.isArray(tr.steps) || tr.steps.length < 1 || tr.steps.length > 30) err('tour.steps', 'Must be a list of 1 to 30 steps')
+      else {
+        tour.steps = tr.steps.map((x: unknown, i: number) => {
+          const o = isObj(x) ? x : {}
+          const p = `tour.steps[${i}].`
+          const target = text(o, 'target', p, { optional: true, max: 30 })
+          if (target && !/^[a-z][a-z-]*$/.test(target)) err(`${p}target`, 'Lower-case letters and - only, or empty')
+          return { title: text(o, 'title', p, { max: 80 }), body: text(o, 'body', p, { max: 1000 }), target }
+        })
+      }
+    }
+  }
   const gd = optSection('guide')
   const guide = structuredClone(DEFAULT_CONFIG.guide)
   if (gd) {
-    for (const k of Object.keys(gd)) if (!GUIDE_LANGS.includes(k as GuideLang)) err(`guide.${k}`, 'Unknown language')
+    // A legacy `id` list (Indonesian guide) is accepted and dropped: the guide is English only.
+    for (const k of Object.keys(gd)) if (!(GUIDE_LANGS as readonly string[]).includes(k) && k !== 'id') err(`guide.${k}`, 'Unknown language')
     for (const lang of GUIDE_LANGS) {
       if (gd[lang] === undefined) continue
       const arr = gd[lang]
@@ -187,7 +220,8 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   }
 
   const tx = section('texts')
-  for (const k of Object.keys(tx)) if (!(k in DEFAULT_TEXTS)) err(`texts.${k}`, 'Unknown text')
+  // Legacy language-toggle texts are accepted and dropped.
+  for (const k of Object.keys(tx)) if (!(k in DEFAULT_TEXTS) && !['langEn', 'langId', 'langLabel'].includes(k)) err(`texts.${k}`, 'Unknown text')
   const texts = { ...DEFAULT_TEXTS } as Record<TextKey, string>
   for (const k of Object.keys(DEFAULT_TEXTS) as TextKey[]) {
     if (k in tx) {
@@ -230,7 +264,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
-      home, guide, viewer, texts, limits, timing, csv: { filename, headers },
+      home, guide, viewer, tour, texts, limits, timing, csv: { filename, headers },
     },
   }
 }

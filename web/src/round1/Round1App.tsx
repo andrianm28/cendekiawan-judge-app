@@ -5,6 +5,7 @@ import { ConfigContext } from './config'
 import { defaultConfig, DEFAULT_TEXTS } from './domain/defaults'
 import { fmt } from './domain/text'
 import { JudgeApp } from './JudgeScreens'
+import { HelpButton, Tour } from './Tour'
 import { OperatorBoard } from './OperatorBoard'
 import { ApiError, type LoginResult, type PublicConfig, type StoredConfig } from './types'
 import './round1.css'
@@ -51,6 +52,7 @@ function Login({ api, onLogin }: { api: Round1Api; onLogin: (s: LoginResult) => 
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [touring, setTouring] = useState(false)
   useEffect(() => {
     let live = true
     void api.publicConfig().then((p) => { if (live) setPub(p) }).catch(() => { /* defaults stay */ })
@@ -73,7 +75,11 @@ function Login({ api, onLogin }: { api: Round1Api; onLogin: (s: LoginResult) => 
   const eventName = pub?.eventName ?? d.eventName
   return (
     <div className="screen r1">
-      <Header hero={<div className="hero"><span className="eyebrow">{eventName}</span><h1>{pub?.roundTitle ?? d.roundTitle}</h1><span className="sub">{pub?.subtitle ?? d.subtitle}</span></div>} />
+      <Header hero={<div className="hero"><span className="eyebrow">{eventName}</span><h1>{pub?.roundTitle ?? d.roundTitle}</h1><span className="sub">{pub?.subtitle ?? d.subtitle}</span></div>}>
+        <div className="bar-title" />
+        {d.tour.enabled && <HelpButton onClick={() => setTouring(true)} />}
+      </Header>
+      {touring && <Tour steps={d.tour.steps} onClose={() => setTouring(false)} />}
       <form className="login" onSubmit={(e) => { e.preventDefault(); if (pin.length >= MIN_PIN) void submit() }}>
         <h2 className="section-title">{tx.loginTitle}</h2>
         {tx.loginHint && <p className="muted small">{fmt(tx.loginHint, { event: eventName })}</p>}
@@ -81,7 +87,7 @@ function Login({ api, onLogin }: { api: Round1Api; onLogin: (s: LoginResult) => 
           {Array.from({ length: Math.max(pub?.pinLength ?? d.limits.pinLength, pin.length) }, (_, i) => <span key={i} className={i < pin.length ? 'dot on' : 'dot'} />)}
         </div>
         {error && <p className="banner" role="alert">{error}</p>}
-        <div className="pinpad">
+        <div className="pinpad" data-tour="pin">
           {KEYS.map((k, i) => <button type="button" key={i} className="pin-key" disabled={!k || busy} aria-label={k === '⌫' ? tx.pinDelete : k} onClick={() => press(k)}>{k}</button>)}
         </div>
         <button className="primary" type="submit" disabled={pin.length < MIN_PIN || busy}>{busy ? tx.loginChecking : tx.loginButton}</button>

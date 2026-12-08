@@ -74,26 +74,23 @@ describe('judge status', () => {
     expect(s).toMatchObject({ assigned: 1, submitted: 1, draft: 0, todo: 0 })
     expect(JSON.stringify(s)).not.toContain('zzz')
   })
-  it('the panel shows the countdown from judgeDeadlineAt and no team totals', () => {
+  it('the panel shows the counts only; the countdown is its own bar', () => {
     const config = defaultConfig()
-    config.judgeDeadlineAt = new Date(Date.now() + 90 * 60_000).toISOString()
     const html = renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><StatusPanel status={judgeStatus(rubric, entries, sheets)} /></ConfigContext.Provider>)
-    expect(html).toMatch(/1h \d+m left/)
     expect(html).toContain('Not started')
-    config.judgeDeadlineAt = ''
-    const none = renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><StatusPanel status={judgeStatus(rubric, entries, sheets)} /></ConfigContext.Provider>)
-    expect(none).toContain('No scoring deadline is set.')
+    expect(html).not.toContain('Judging closes')
   })
 })
 
 describe('guide', () => {
-  it('shows the language asked for, from the configuration', () => {
+  it('shows the configured English guide, with no language toggle', () => {
     const config = defaultConfig()
-    config.guide.id[0].title = 'Judul khusus'
-    const html = (lang: 'en' | 'id') => renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><Guide sections={config.guide} lang={lang} onLang={() => undefined} /></ConfigContext.Provider>)
-    expect(html('id')).toContain('Judul khusus')
-    expect(html('id')).not.toContain(DEFAULT_GUIDE.en[0].title)
-    expect(html('en')).toContain(DEFAULT_GUIDE.en[0].title)
+    config.guide.en[0].title = 'Custom first section'
+    const html = renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><Guide sections={config.guide} /></ConfigContext.Provider>)
+    expect(html).toContain('Custom first section')
+    expect(html).not.toContain('aria-pressed')
+    expect(html).not.toMatch(/Bahasa|Indonesia/)
+    expect(DEFAULT_GUIDE.en.length).toBeGreaterThan(3)
   })
   it('renders bullets and paragraphs as text, never as HTML', () => {
     const html = renderToStaticMarkup(<GuideBody body={'Hello <b>x</b>\n- one\n- two'} />)
@@ -113,8 +110,15 @@ describe('configuration of home, guide and viewer', () => {
   })
   it('rejects a bad language, an empty section and unknown fields', () => {
     const c = defaultConfig() as unknown as Record<string, unknown>
-    const paths = validateConfig({ ...c, home: { defaultLang: 'fr', extra: 1 }, viewer: { enabled: 'yes' }, guide: { en: [{ title: '', body: 'x' }], fr: [] } }).errors.map((e) => e.path)
-    expect(paths).toEqual(expect.arrayContaining(['home.defaultLang', 'home.extra', 'viewer.enabled', 'guide.en[0].title', 'guide.fr']))
+    const paths = validateConfig({ ...c, home: { extra: 1 }, viewer: { enabled: 'yes' }, guide: { en: [{ title: '', body: 'x' }], fr: [] } }).errors.map((e) => e.path)
+    expect(paths).toEqual(expect.arrayContaining(['home.extra', 'viewer.enabled', 'guide.en[0].title', 'guide.fr']))
+  })
+  it('a stored configuration with the old Indonesian guide, defaultLang and language texts still validates and drops them', () => {
+    const c = defaultConfig() as unknown as Record<string, unknown>
+    const r = validateConfig({ ...c, home: { showGuide: true, showStatus: true, defaultLang: 'id' }, guide: { en: [{ title: 'A', body: 'b' }], id: [{ title: 'Judul', body: 'x' }] },
+      texts: { ...(c.texts as object), langEn: 'English', langId: 'Bahasa Indonesia', langLabel: 'Guide language' } })
+    expect(r.errors).toEqual([])
+    expect(JSON.stringify(r.config)).not.toMatch(/Judul|Bahasa|defaultLang/)
   })
 })
 
@@ -122,7 +126,7 @@ describe('viewer buttons', () => {
   const html = (e: Entry) => renderToStaticMarkup(<ConfigContext.Provider value={{ config: defaultConfig(), version: 1 }}><Viewer entry={e} /></ConfigContext.Provider>)
   it('shows the app link as a chip in the same row, opening a new tab', () => {
     const out = html({ ...entry('1'), appUrl: 'https://app.example/x' })
-    expect(out).toMatch(/<a class="chip" href="https:\/\/app\.example\/x" target="_blank" rel="noopener noreferrer">App<\/a>/)
+    expect(out).toMatch(/<a class="chip" href="https:\/\/app\.example\/x" target="_blank" rel="noopener noreferrer"[^>]*>App<\/a>/)
     expect(out.match(/r1-viewer-tabs/g)).toHaveLength(1)
     expect(out).not.toContain('r1-links')
     expect(out).not.toContain('class="secondary"')

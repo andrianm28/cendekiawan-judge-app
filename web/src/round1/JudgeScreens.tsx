@@ -4,12 +4,13 @@ import type { Round1Api } from './api'
 import { useCfg } from './config'
 import { isCompleteSheet } from './domain/rubric'
 import { deadlineLocks } from './domain/config'
-import { finalOf, fmtLocal, fmtMyt, judgeStatus, progress, queue, scoredCount, statusOf, timeLeft, type LocalSheets } from './logic'
-import { Guide, StatusPanel } from './JudgeHome'
+import { finalOf, judgeStatus, progress, queue, scoredCount, statusOf, type LocalSheets } from './logic'
+import { Countdown, Guide, StatusPanel } from './JudgeHome'
+import { CriterionGuideModal } from './CriterionGuide'
+import { HelpButton, Tour, useTour } from './Tour'
 import { RubricForm } from './RubricForm'
 import { Viewer } from './Viewer'
 import { SheetStore, syncJudge, type SyncResult } from './sync'
-import type { GuideLang } from './domain/guide'
 import type { Entry, R1Category, R1Judge, StageStatus } from './types'
 
 /** Judge device state: sheets live on the device first and sync in the background. */
@@ -49,6 +50,7 @@ function useJudgeSheets(api: Round1Api, judge: R1Judge, stageId: string, syncMs:
 /** The judge's screens. A stage switcher shows only when more than one stage is open. */
 export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Judge; onLogout: () => void }) {
   const { c } = useCfg()
+  const tour = useTour(judge.id)
   const [stages, setStages] = useState<StageStatus[]>([])
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => {
@@ -61,31 +63,24 @@ export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Ju
   // Default to the latest open stage; keep the judge's pick while it stays open.
   const stage = open.find((s) => s.id === picked) ?? open[open.length - 1] ?? stages[0]
   if (!stage) return <div className="screen r1"><p className="muted">…</p></div>
-  return <JudgeStage key={stage.id} api={api} judge={judge} stage={stage} stages={open} onPick={setPicked} onLogout={onLogout} />
+  return (
+    <>
+      <JudgeStage key={stage.id} api={api} judge={judge} stage={stage} stages={open} onPick={setPicked} onLogout={onLogout} onHelp={tour.start} tourDone={tour.done} />
+      {tour.open && c.tour.enabled && <Tour steps={c.tour.steps} onClose={tour.close} />}
+    </>
+  )
 }
 
-/** 'Scoring closes ...' in MYT and on the judge's device, with the time left; refreshed every 30 s. */
-function DeadlineLine() {
-  const { c, t } = useCfg()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id) }, [])
-  const iso = c.judgeDeadlineAt
-  if (!iso || Number.isNaN(Date.parse(iso))) return null
-  const ms = Date.parse(iso) - now
-  const myt = fmtMyt(iso)
-  return ms > 0
-    ? <p className="banner r1-deadline" role="status">{t('deadlineLine', { myt, local: fmtLocal(iso), left: timeLeft(ms) })}</p>
-    : <p className="banner r1-deadline past" role="status">{t('deadlinePast', { myt })}</p>
-}
-
-function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
-  api: Round1Api; judge: R1Judge; stage: StageStatus; stages: StageStatus[]; onPick: (id: string) => void; onLogout: () => void
+function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourDone }: {
+  api: Round1Api; judge: R1Judge; stage: StageStatus; stages: StageStatus[]; onPick: (id: string) => void; onLogout: () => void; onHelp: () => void; tourDone: boolean
 }) {
   const { c, t } = useCfg()
   const { sheets, entries, info, edit } = useJudgeSheets(api, judge, stage.id, c.timing.syncMs)
   const [open, setOpen] = useState<string | null>(null)
   const [cat, setCat] = useState<R1Category | 'all'>('all')
-  const [lang, setLang] = useState<GuideLang>(c.home.defaultLang)
+  const [guideKey, setGuideKey] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<'deck' | 'video' | null>(null)
+  const [from, setFrom] = useState<string | null>(null)
   const locked = info?.locked === true || deadlineLocks(c, Date.now())
   const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
@@ -112,21 +107,32 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
     return (
       <div className="screen r1">
         <Header>
-          <button className="link" onClick={() => setOpen(null)}>{t('backToQueue')}</button>
+          <button className="link" onClick={() => { setOpen(null); setViewing(null); setFrom(null) }}>{t('backToQueue')}</button>
           <div className="bar-title">
             <strong>{entry.appName}</strong>
             <span className="sub">{entry.teamName} · {entry.university}</span>
           </div>
-          {syncPill}
+          <span data-tour="sync">{syncPill}</span>
+          {c.tour.enabled && <HelpButton onClick={onHelp} />}
           <div className="final" aria-live="polite"><span className="final-num">{finalOf(rubric, sheet) ?? '–'}</span><span className="sub small">{t('scoreSuffix')}</span></div>
         </Header>
-        <DeadlineLine />
+        <Countdown />
         {locked && <p className="banner">{lockedBanner}</p>}
         {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
-        <Viewer entry={entry} />
-        <RubricForm sheet={sheet} note={s?.note ?? ''} disabled={frozen}
+        <Viewer entry={entry} open={viewing} onOpen={setViewing}
+          returnTo={from ? { label: t('criterionGuideBack', { name: rubric.criteria.find((x) => x.key === from)?.name ?? '' }), onReturn: () => { const k = from; setFrom(null); setViewing(null); setGuideKey(k); document.getElementById(`crit-${k}`)?.scrollIntoView({ block: 'center' }) } } : null} />
+        <RubricForm sheet={sheet} note={s?.note ?? ''} disabled={frozen} onInfo={setGuideKey}
           onPick={(k, l) => edit(entry.id, { sheet: { [k]: l } })} onNote={(note) => edit(entry.id, { note })} />
-        <footer className="actions">
+        {guideKey && rubric.criteria.find((x) => x.key === guideKey) && (
+          <CriterionGuideModal criterion={rubric.criteria.find((x) => x.key === guideKey)!} entry={entry} onClose={() => setGuideKey(null)}
+            onView={(w) => {
+              const url = w === 'deck' ? entry.deckUrl : entry.videoUrl
+              if (!c.viewer.enabled) { if (url) window.open(url, '_blank', 'noopener,noreferrer'); return }
+              setFrom(guideKey); setGuideKey(null); setViewing(w)
+              setTimeout(() => document.querySelector('[data-tour="viewer"]')?.scrollIntoView({ block: 'start' }), 0)
+            }} />
+        )}
+        <footer className="actions" data-tour="submit">
           {submitted ? (
             <p className="muted submitted-note">{frozen ? t('submittedLockedNote') : t('submittedNote')}</p>
           ) : (
@@ -154,15 +160,22 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
         </div>
       }>
         <div className="bar-title" />
-        {syncPill}
+        <span data-tour="sync">{syncPill}</span>
+        {c.tour.enabled && <HelpButton onClick={onHelp} />}
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>
       {switcher}
-      {!c.home.showStatus && <DeadlineLine />}
+      <Countdown />
       {locked && <p className="banner">{lockedBanner}</p>}
       {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
       {c.home.showStatus && <StatusPanel status={judgeStatus(rubric, entries, sheets)} />}
-      {c.home.showGuide && <Guide sections={c.guide} lang={lang} onLang={setLang} />}
+      {c.tour.enabled && (
+        <section className="card r1-tour-card" aria-label={t('tourTitle')}>
+          <p>{tourDone ? t('tourFinished') : t('tourIntro')}</p>
+          <button className={tourDone ? 'secondary' : 'primary'} onClick={onHelp}>{tourDone ? t('tourReplay') : t('tourTake')}</button>
+        </section>
+      )}
+      {c.home.showGuide && <Guide sections={c.guide} />}
       <h2 className="r1-teams-h">{t('statusTeams')}</h2>
       <div className="r1-progress" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
         <div className="r1-bar"><span style={{ width: `${p.percent}%` }} /></div>
@@ -174,7 +187,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
         ))}
       </div>
       {items.length === 0 && <p className="muted">{entries.length === 0 ? t('noEntries') : t('noneInCategory')}</p>}
-      <ul className="teams">
+      <ul className="teams" data-tour="queue">
         {items.map(({ entry: e, status, scored, final }) => (
           <li key={e.id}>
             <button className="team" onClick={() => setOpen(e.id)}>
