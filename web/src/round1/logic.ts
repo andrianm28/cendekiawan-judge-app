@@ -86,3 +86,6 @@ export function adminProgress(s: AdminState): { judges: JudgeProgress[]; entries
   })
   return { judges, entries }
 }
+
+/** The same instant in Malaysia time (UTC+8), shown next to the UTC input so the operator cannot misread the deadline. */
+export const toMyt = (iso: string) => (iso && !Number.isNaN(Date.parse(iso)) ? `${new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')} MYT` : '')
