@@ -5,7 +5,7 @@
 import { randomInt } from 'node:crypto'
 import { conflictsIn, planAssignments } from '../../../web/src/round1/domain/assignment'
 import {
-  changedSections, publicConfig, scoringChanged, validateConfig, type PublicConfig, type StoredConfig,
+  deadlineLocks, changedSections, publicConfig, scoringChanged, validateConfig, type PublicConfig, type StoredConfig,
 } from '../../../web/src/round1/domain/config'
 import { defaultConfig, type Round1Config, type StageConfig } from '../../../web/src/round1/domain/defaults'
 import { round1Csv } from '../../../web/src/round1/domain/exportCsv'
@@ -46,7 +46,11 @@ export class Round1Service {
 
   /** The stored configuration, or the seed defaults while nothing is stored. */
   async storedConfig(): Promise<StoredConfig> {
-    return (await this.store.getConfig()) ?? { version: 0, updatedAt: '', config: defaultConfig() }
+    const s = await this.store.getConfig()
+    if (!s) return { version: 0, updatedAt: '', config: defaultConfig() }
+    // A configuration stored before the judge deadline existed has neither field: fill the defaults.
+    const d = defaultConfig()
+    return { ...s, config: { ...s.config, judgeDeadlineAt: s.config.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: s.config.lockAtDeadline ?? d.lockAtDeadline } }
   }
 
   private async cfg(): Promise<Round1Config> {
@@ -251,7 +255,7 @@ export class Round1Service {
     if (!judge || !entries.some((e) => e.id === entryId)) throw new ApiError(404, 'not_found', 'Unknown judge or entry')
     validate(cfg, input)
     if (!(assignments[entryId] ?? []).includes(judge.id)) throw new ApiError(403, 'not_assigned', 'This entry is not assigned to you')
-    if (await this.store.getLocked(stageId)) throw this.lockedError(stage, cfg)
+    if ((await this.store.getLocked(stageId)) || deadlineLocks(cfg, this.now().getTime())) throw this.lockedError(stage, cfg)
     const epoch = await this.store.getEpoch()
     if (input.epoch !== undefined && input.epoch !== epoch) {
       throw new ApiError(409, 'epoch_changed', 'The event data was reset; this sheet belongs to the old data')

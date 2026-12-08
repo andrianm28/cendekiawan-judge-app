@@ -67,7 +67,7 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
       {errAt(segs) && <small className="field-error" role="alert">{errAt(segs)}</small>}
     </label>
   )
-  const date = (label: string, key: 'deadlineAt' | 'announceAt') => (
+  const date = (label: string, key: 'deadlineAt' | 'announceAt' | 'judgeDeadlineAt') => (
     <label className="set-field">
       <span>{label} (UTC)</span>
       <input type="datetime-local" value={toLocal(draft[key])} onChange={(e) => set([key], fromLocal(e.target.value))} />
@@ -129,7 +129,9 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           {input('Round title', ['roundTitle'], draft.roundTitle)}
           {input('Subtitle', ['subtitle'], draft.subtitle, { wide: true })}
           {date('Submission deadline', 'deadlineAt')}
+          {date('Judge scoring deadline', 'judgeDeadlineAt')}
           {date('Results announced', 'announceAt')}
+          <label className="toggle wide"><input type="checkbox" checked={draft.lockAtDeadline} onChange={(e) => set(['lockAtDeadline'], e.target.checked)} /> Lock at deadline: refuse scores after the judge deadline (off: you lock by hand and may extend it)</label>
         </div>
       </section>
 

@@ -33,3 +33,5 @@
 .r1 .field-error { color: #c0392b }
 .r1 .field-errors { color: #c0392b; font-size: 13px; padding-left: 18px }
 .r1 .r1-preview { font-size: 13px; background: rgba(127,127,127,.1); padding: 8px; border-radius: 6px }
+.r1-deadline { font-weight: 600 }
+.r1-deadline.past { background: #fdecea }

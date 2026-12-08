@@ -35,6 +35,10 @@ export interface Round1Config {
   /** ISO date-time shown in the UI; '' = not set. */
   deadlineAt: string
   announceAt: string
+  /** ISO date-time when judges must finish scoring; shown to judges. '' = not set. */
+  judgeDeadlineAt: string
+  /** true: scores are refused after judgeDeadlineAt. false (default): the operator locks by hand and may extend. */
+  lockAtDeadline: boolean
   categories: { id: string; name: string }[]
   conflictRule: { enabled: boolean; entryField: 'university' | 'teamName' | 'appName' | 'category'; judgeField: 'affiliation' | 'title' | 'name' }
   stages: StageConfig[]
@@ -63,6 +67,8 @@ export const DEFAULT_TEXTS = {
   offlineWaiting: 'Offline · {n} waiting',
   offline: 'Offline',
   scoreSuffix: '/100',
+  deadlineLine: 'Scoring closes {myt} MYT · {local} on your device · {left} left',
+  deadlinePast: 'The scoring deadline has passed ({myt} MYT). Ask the organiser if you still need to score.',
   lockedBanner: '{stage} is locked. Scores can no longer be changed.',
   absentBanner: 'You are marked absent, so your scores are not saved. Ask the operator.',
   linkDeck: 'Deck (PDF)',
@@ -116,6 +122,8 @@ export const DEFAULT_CONFIG: Round1Config = {
   subtitle: 'Score your assigned entries at your own pace',
   deadlineAt: '2026-12-08T04:00:00Z',
   announceAt: '2026-12-11T04:00:00Z',
+  judgeDeadlineAt: '2026-12-10T10:00:00Z',
+  lockAtDeadline: false,
   categories: [
     { id: 'education', name: 'Education' },
     { id: 'health', name: 'Health' },
