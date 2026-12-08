@@ -1,6 +1,7 @@
 // Judge home: the short usage guide (English, text from the configuration), the countdown and the judge's own scoring status.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useCfg } from './config'
+import { videoEmbed } from './domain/embed'
 import type { GuideLang, GuideSection } from './domain/guide'
 import { fmtMyt, type JudgeStatus } from './logic'
 
@@ -91,6 +92,35 @@ export function StatusPanel({ status }: { status: JudgeStatus }) {
         {count(status.todo, 'statusTodoCount', 'todo')}
       </div>
       {status.assigned > 0 && status.submitted === status.assigned && <p className="banner" role="status">{t('statusAllDone')}</p>}
+    </section>
+  )
+}
+
+/** The admin-set guide video: a card with one button that plays it in place; the new-tab link is always there. */
+export function GuideVideo() {
+  const { c, t } = useCfg()
+  const [open, setOpen] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const url = c.home.guideVideoUrl
+  if (!url) return null
+  const embed = videoEmbed(url)
+  const label = c.home.guideVideoTitle || t('guideVideoButton')
+  const inApp = c.viewer.enabled && embed.kind !== 'none'
+  return (
+    <section className="card r1-guide-video" aria-label={label} data-tour="guide-video">
+      {inApp
+        ? <button className="primary" aria-expanded={open} onClick={() => { setFailed(false); setOpen(!open) }}>{open ? t('guideVideoHide') : label}</button>
+        : <a className="primary" href={url} target="_blank" rel="noopener noreferrer">{label}</a>}
+      {inApp && open && (
+        <div className="r1-viewer-box">
+          {embed.kind === 'video' && !failed && <video className="r1-frame" src={embed.src} controls playsInline preload="metadata" onError={() => setFailed(true)} />}
+          {embed.kind === 'frame' && <iframe className="r1-frame" src={embed.src} title={label} loading="lazy"
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+            referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen; picture-in-picture" allowFullScreen />}
+          {(failed || embed.kind === 'pdf') && <p className="banner small" role="status">{t('pdfFailed')}</p>}
+          <p className="row"><a className="chip" href={url} target="_blank" rel="noopener noreferrer">{t('openNewTab')}</a></p>
+        </div>
+      )}
     </section>
   )
 }

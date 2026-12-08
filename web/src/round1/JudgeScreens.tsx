@@ -5,7 +5,7 @@ import { useCfg } from './config'
 import { isCompleteSheet } from './domain/rubric'
 import { deadlineLocks } from './domain/config'
 import { finalOf, judgeStatus, progress, queue, scoredCount, statusOf, type LocalSheets } from './logic'
-import { Countdown, Guide, StatusPanel } from './JudgeHome'
+import { Countdown, Guide, GuideVideo, StatusPanel } from './JudgeHome'
 import { CriterionGuideModal } from './CriterionGuide'
 import { HelpButton, Tour, useTour } from './Tour'
 import { RubricForm } from './RubricForm'
@@ -175,6 +175,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
           <button className={tourDone ? 'secondary' : 'primary'} onClick={onHelp}>{tourDone ? t('tourReplay') : t('tourTake')}</button>
         </section>
       )}
+      {c.home.guideVideoUrl && <GuideVideo />}
       {c.home.showGuide && <Guide sections={c.guide} />}
       <h2 className="r1-teams-h">{t('statusTeams')}</h2>
       <div className="r1-progress" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
