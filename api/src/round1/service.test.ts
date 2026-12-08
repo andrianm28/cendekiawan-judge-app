@@ -176,3 +176,68 @@ describe('Round 1 service: full flow', () => {
     await r1.getEntries()
   })
 })
+
+// PIN hashing is slow on purpose, so these tests run many logins and need more time.
+describe('Round 1 login lockout', { timeout: 60_000 }, () => {
+  const A = '203.0.113.10'
+  const B = '203.0.113.20'
+  async function lockSetup() {
+    const s = await setup()
+    const imp = await s.service.importRoster(s.adminSession, { entries: entries.slice(0, 6), judges: judges.slice(0, 2) })
+    return { ...s, pin: imp.judges[0].pin as string }
+  }
+  const wrong = async (service: Round1Service, ip: string, n: number, base = 200000) => {
+    for (let i = 0; i < n; i++) await service.login(String(base + i), ip).catch(() => undefined)
+  }
+
+  it('a typo storm from IP A does not block IP B', async () => {
+    const { service, pin } = await lockSetup()
+    const max = (await service.getConfig()).config.limits.loginMaxFailures
+    await wrong(service, A, max)
+    await expect(service.login(pin, A)).rejects.toMatchObject({ status: 429, code: 'too_many_tries' })
+    expect(await service.login(pin, B)).toMatchObject({ role: 'judge' })
+  })
+
+  it('brute force from one IP is still blocked, and the operator still gets in and clears it', async () => {
+    const { service, pin } = await lockSetup()
+    const max = (await service.getConfig()).config.limits.loginMaxFailures
+    await wrong(service, A, max)
+    for (let i = 0; i < 5; i++) await expect(service.login(String(300000 + i), A)).rejects.toMatchObject({ status: 429 })
+    expect(await service.login('99999999', A)).toMatchObject({ role: 'admin' })
+    expect(await service.login(pin, A)).toMatchObject({ role: 'judge' })
+  })
+
+  it('the global backstop pauses judges from every IP, but not the operator', async () => {
+    const { service, pin } = await lockSetup()
+    const cur = await service.getConfig()
+    const config = { ...cur.config, limits: { ...cur.config.limits, loginMaxFailures: 3, loginGlobalMaxFailures: 10 } }
+    await service.putConfig({ role: 'admin', sub: 'admin', exp: 9e9 }, { config })
+    for (let k = 0; k < 4; k++) await wrong(service, `198.51.100.${k}`, 3, 400000 + k * 10)
+    await expect(service.login(pin, '198.51.100.99')).rejects.toMatchObject({ status: 429 })
+    expect(await service.login('99999999', '198.51.100.99')).toMatchObject({ role: 'admin' })
+    expect(await service.login(pin, '198.51.100.99')).toMatchObject({ role: 'judge' })
+  })
+
+  it('a config saved without the new limit still validates, and the global limit cannot be below the per-IP one', async () => {
+    const { service } = await lockSetup()
+    const cur = (await service.getConfig()).config
+    const { loginGlobalMaxFailures: _g, ...old } = cur.limits
+    await service.putConfig({ role: 'admin', sub: 'admin', exp: 9e9 }, { config: { ...cur, limits: old } })
+    await expect(service.putConfig({ role: 'admin', sub: 'admin', exp: 9e9 }, { config: { ...cur, limits: { ...cur.limits, loginGlobalMaxFailures: 5 } } }))
+      .rejects.toMatchObject({ status: 400 })
+  })
+
+  it('the handler counts by the API Gateway source IP, not by a client header', async () => {
+    const { service, pin } = await lockSetup()
+    const cur = await service.getConfig()
+    await service.putConfig({ role: 'admin', sub: 'admin', exp: 9e9 }, { config: { ...cur.config, limits: { ...cur.config.limits, loginMaxFailures: 3 } } })
+    const handler = makeHandler(new JudgingService(memoryStore(), SECRET), SECRET, service)
+    const login = async (p: string, sourceIp: string, xff?: string) => (await handler({
+      requestContext: { http: { method: 'POST', sourceIp } } as never, rawPath: '/r1/login',
+      headers: xff ? { 'x-forwarded-for': xff } : {}, body: JSON.stringify({ pin: p }),
+    }) as { statusCode: number }).statusCode
+    for (let i = 0; i < 3; i++) expect(await login(String(500000 + i), A, `10.0.0.${i}`)).toBe(401)
+    expect(await login(pin, A, '10.0.0.99')).toBe(429)
+    expect(await login(pin, B)).toBe(200)
+  })
+})

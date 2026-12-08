@@ -220,7 +220,8 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           {input('Max link length', ['limits', 'maxUrl'], draft.limits.maxUrl, { type: 'number' })}
           {input('Judge PIN length', ['limits', 'pinLength'], draft.limits.pinLength, { type: 'number' })}
           {input('Session days', ['limits', 'sessionDays'], draft.limits.sessionDays, { type: 'number' })}
-          {input('Wrong PINs before lockout', ['limits', 'loginMaxFailures'], draft.limits.loginMaxFailures, { type: 'number' })}
+          {input('Wrong PINs before lockout (per device/IP)', ['limits', 'loginMaxFailures'], draft.limits.loginMaxFailures, { type: 'number' })}
+          {input('Wrong PINs before lockout (everyone)', ['limits', 'loginGlobalMaxFailures'], draft.limits.loginGlobalMaxFailures ?? 500, { type: 'number' })}
           {input('Lockout window (minutes)', ['limits', 'loginWindowMinutes'], draft.limits.loginWindowMinutes, { type: 'number' })}
           {input('Judge sync every (ms)', ['timing', 'syncMs'], draft.timing.syncMs, { type: 'number' })}
           {input('Operator refresh every (ms)', ['timing', 'pollMs'], draft.timing.pollMs, { type: 'number' })}

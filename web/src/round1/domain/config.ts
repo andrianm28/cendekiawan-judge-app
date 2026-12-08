@@ -155,8 +155,11 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
     maxEntries: int(li, 'maxEntries', 'limits.', 1, 5000), maxJudges: int(li, 'maxJudges', 'limits.', 1, 500),
     maxText: int(li, 'maxText', 'limits.', 20, 2000), maxUrl: int(li, 'maxUrl', 'limits.', 50, 2000),
     pinLength: int(li, 'pinLength', 'limits.', 4, 8), sessionDays: int(li, 'sessionDays', 'limits.', 1, 3650),
-    loginMaxFailures: int(li, 'loginMaxFailures', 'limits.', 3, 1000), loginWindowMinutes: int(li, 'loginWindowMinutes', 'limits.', 1, 1440),
+    loginMaxFailures: int(li, 'loginMaxFailures', 'limits.', 3, 1000),
+    // Optional so a configuration saved before this limit existed still validates.
+    loginGlobalMaxFailures: li.loginGlobalMaxFailures === undefined ? 500 : int(li, 'loginGlobalMaxFailures', 'limits.', 10, 100000), loginWindowMinutes: int(li, 'loginWindowMinutes', 'limits.', 1, 1440),
   }
+  if (limits.loginGlobalMaxFailures < limits.loginMaxFailures) err('limits.loginGlobalMaxFailures', 'Must be at least limits.loginMaxFailures')
   const ti = section('timing')
   const timing = {
     syncMs: int(ti, 'syncMs', 'timing.', 1000, 600000), pollMs: int(ti, 'pollMs', 'timing.', 2000, 600000),

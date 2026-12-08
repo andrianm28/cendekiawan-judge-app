@@ -43,8 +43,9 @@ export interface R1Store {
   getLocked(stageId: string): Promise<boolean>
   setLocked(stageId: string, locked: boolean): Promise<void>
 
-  getLoginFailures(): Promise<LoginFailures | undefined>
-  putLoginFailures(f: LoginFailures): Promise<void>
+  /** Wrong-PIN counter for one key: 'global' (all sources) or 'src#<hash of the client IP>'. */
+  getLoginFailures(key: string): Promise<LoginFailures | undefined>
+  putLoginFailures(key: string, f: LoginFailures): Promise<void>
 
   appendAudit(e: AuditEntry): Promise<void>
   listAudit(): Promise<AuditEntry[]>
@@ -63,7 +64,7 @@ export function memoryR1Store(): R1Store {
   const stageRows = new Map<string, unknown>()
   const sheets = new Map<string, StoredSheet>()
   const absent = new Set<string>()
-  let failures: LoginFailures | undefined
+  const failures = new Map<string, LoginFailures>()
   const audit: AuditEntry[] = []
   const archives = new Map<string, Record<string, unknown>>()
   let epoch: string | null = null
@@ -92,8 +93,8 @@ export function memoryR1Store(): R1Store {
     setAbsent: async (j, a) => void (a ? absent.add(j) : absent.delete(j)),
     getLocked: async (st) => (stageRows.get(`locked#${st}`) as boolean | undefined) ?? false,
     setLocked: async (st, l) => void stageRows.set(`locked#${st}`, l),
-    getLoginFailures: async () => clone(failures),
-    putLoginFailures: async (f) => void (failures = clone(f)),
+    getLoginFailures: async (k) => clone(failures.get(k)),
+    putLoginFailures: async (k, f) => void failures.set(k, clone(f)),
     appendAudit: async (e) => void audit.push(clone(e)),
     listAudit: async () => audit.map(clone),
     getEpoch: async () => epoch,
@@ -159,8 +160,8 @@ export function dynamoR1Store(table: string, client = DynamoDBDocumentClient.fro
     },
     getLocked: async (st) => (await get<boolean>(STAGE, `locked#${st}`)) ?? false,
     setLocked: (st, l) => put(STAGE, `locked#${st}`, l),
-    getLoginFailures: () => get<LoginFailures>(META, 'wrong-pin-count'),
-    putLoginFailures: (f) => put(META, 'wrong-pin-count', f),
+    getLoginFailures: (k) => get<LoginFailures>(META, k === 'global' ? 'wrong-pin-count' : `wrong-pin#${k}`),
+    putLoginFailures: (k, f) => put(META, k === 'global' ? 'wrong-pin-count' : `wrong-pin#${k}`, f),
     appendAudit: (e) => put('R1#AUDIT', `${e.at}#${randomUUID()}`, e),
     listAudit: () => query<AuditEntry>('R1#AUDIT'),
     getEpoch: async () => (await get<string>(META, 'epoch')) ?? null,

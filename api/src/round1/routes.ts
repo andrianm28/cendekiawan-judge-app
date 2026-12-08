@@ -30,6 +30,8 @@ export interface R1Request {
   parts: string[]
   headers: Record<string, string | undefined>
   body: string | undefined
+  /** Client IP as API Gateway reports it (requestContext.http.sourceIp); never taken from a header the client can set. */
+  sourceIp?: string
 }
 
 export interface R1Reply {
@@ -45,7 +47,7 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
   try {
     const body = req.body ? JSON.parse(req.body) : {}
     if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
-    if (method === 'POST' && parts.join('/') === 'login') return json(200, await service.login(String(body.pin ?? '')))
+    if (method === 'POST' && parts.join('/') === 'login') return json(200, await service.login(String(body.pin ?? ''), req.sourceIp || undefined))
     if (method === 'GET' && parts.join('/') === 'public-config') return json(200, await service.publicConfig())
 
     const header = req.headers.authorization ?? req.headers.Authorization ?? ''
