@@ -177,6 +177,22 @@ describe('Round 1 service: full flow', () => {
   })
 })
 
+describe('Round 1 import keepJudges', () => {
+  it('replaces teams, keeps judges and PINs, clears assignments, and survives a reset', async () => {
+    const { service, adminSession } = await setup()
+    await expect(service.importRoster(adminSession, { entries: entries.slice(0, 6), keepJudges: true })).rejects.toMatchObject({ code: 'no_judges' })
+    const first = await service.importRoster(adminSession, { entries: entries.slice(0, 6), judges: judges.slice(0, 3) })
+    await service.autoAssign(adminSession, S1, { k: 2 })
+    await expect(service.importRoster(adminSession, { entries, judges, keepJudges: true })).rejects.toMatchObject({ code: 'bad_import' })
+    const again = await service.importRoster(adminSession, { entries: entries.slice(10, 20), keepJudges: true })
+    expect(again).toMatchObject({ entries: 10, keptJudges: 3, judges: [] })
+    expect((await service.state(adminSession, S1) as { assignments: object }).assignments).toEqual({})
+    for (const j of first.judges) expect(await service.login(j.pin)).toMatchObject({ role: 'judge', judge: { id: j.id } })
+    await service.reset(adminSession, 'RESET')
+    for (const j of first.judges) expect(await service.login(j.pin)).toMatchObject({ role: 'judge' })
+  })
+})
+
 // PIN hashing is slow on purpose, so these tests run many logins and need more time.
 describe('Round 1 login lockout', { timeout: 60_000 }, () => {
   const A = '203.0.113.10'

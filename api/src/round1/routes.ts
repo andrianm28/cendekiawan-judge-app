@@ -8,6 +8,7 @@
 //   PUT  /r1/scores/{stage}/{entryId}       judge saves { sheet, note, status, version }
 //   PUT  /r1/admin/config                   { config, force? } validated; 400 bad_config lists errors; 409 has_scores
 //   PUT  /r1/admin/import                   { entries, judges, force? } replaces the roster; PINs returned once
+//        add keepJudges:true (and no judges) to replace teams only; judges and PINs stay
 //   POST /r1/admin/judges/{judgeId}/absent  { absent }
 //   GET  /r1/admin/audit
 //   POST /r1/admin/reset                    { confirm }
