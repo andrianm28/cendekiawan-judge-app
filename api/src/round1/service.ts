@@ -301,18 +301,32 @@ export class Round1Service {
    * salted hashes are stored). Assignments of every stage are cleared. Refused once sheets are submitted,
    * unless force, and refused while a later stage is open.
    */
-  async importRoster(s: Session, body: { entries?: unknown; judges?: unknown; force?: unknown }) {
+  async importRoster(s: Session, body: { entries?: unknown; judges?: unknown; force?: unknown; keepJudges?: unknown }) {
     requireAdmin(s)
     const cfg = await this.cfg()
+    const keep = body.keepJudges === true
+    if (keep && body.judges !== undefined) throw new ApiError(400, 'bad_import', 'keepJudges cannot be combined with judges')
     const entries = validateEntries(cfg, body.entries)
-    const judges = validateJudges(cfg, body.judges)
+    const judges = keep ? [] : validateJudges(cfg, body.judges)
     if (await this.store.getLocked(cfg.stages[0].id)) throw this.lockedError(cfg.stages[0], cfg)
     for (const st of cfg.stages.slice(1)) {
       if (await this.store.getOpened(st.id)) throw new ApiError(409, 'stage_open', `${st.name} is already open; reset the event data to import again`)
     }
     const existing = (await this.sheets()).filter((x) => x.status === 'submitted').length
-    if (existing > 0 && body.force !== true) {
+    if (existing > 0 && !keep && body.force !== true) {
       throw new ApiError(409, 'has_scores', `${existing} submitted sheets exist; importing would orphan them. Send force: true to continue.`)
+    }
+    if (keep) {
+      // Teams only: judges, PINs and absent marks stay. Assignments are cleared, so assign again.
+      const kept = await this.store.getJudges()
+      if (!kept.length) throw new ApiError(409, 'no_judges', 'No judges to keep; import with judges first')
+      await this.store.putRoster(entries, kept)
+      for (const st of cfg.stages) await this.store.putAssignments(st.id, { assignments: {}, k: st.kPerEntry })
+      // Scores for teams that are still in the list stay; only scores of removed teams are orphaned.
+      const ids = new Set(entries.map((e) => e.id))
+      for (const x of await this.store.listSheets()) if (!ids.has(x.entryId)) await this.store.putSheet({ ...x, epoch: '__orphaned__' })
+      await this.audit('import', { entries: entries.length, judges: kept.length, keepJudges: true })
+      return { entries: entries.length, judges: [] as { id: string; name: string; pin: string }[], keptJudges: kept.length }
     }
     const admin = await this.store.getAdminPinHash()
     const lo = 10 ** (cfg.limits.pinLength - 1)
