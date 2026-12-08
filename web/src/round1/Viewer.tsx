@@ -23,12 +23,15 @@ export function Viewer({ entry }: { entry: Entry }) {
 
   return (
     <section className="r1-viewer" aria-label={`${t('deckTitle')} / ${t('videoTitle')}`}>
-      {c.viewer.enabled && (
-        <div className="r1-viewer-tabs r1-chips" role="group">
-          {deck.kind !== 'none' && <button className={open === 'deck' ? 'chip on' : 'chip'} aria-pressed={open === 'deck'} onClick={() => toggle('deck')}>{t('viewDeck')}</button>}
-          {video.kind !== 'none' && <button className={open === 'video' ? 'chip on' : 'chip'} aria-pressed={open === 'video'} onClick={() => toggle('video')}>{t('viewVideo')}</button>}
-        </div>
-      )}
+      <div className="r1-viewer-tabs r1-chips" role="group">
+        {c.viewer.enabled && deck.kind !== 'none'
+          ? <button className={open === 'deck' ? 'chip on' : 'chip'} aria-pressed={open === 'deck'} onClick={() => toggle('deck')}>{t('viewDeck')}</button>
+          : entry.deckUrl && <a className="chip" href={entry.deckUrl} target="_blank" rel="noopener noreferrer">{t('linkDeck')}</a>}
+        {c.viewer.enabled && video.kind !== 'none'
+          ? <button className={open === 'video' ? 'chip on' : 'chip'} aria-pressed={open === 'video'} onClick={() => toggle('video')}>{t('viewVideo')}</button>
+          : entry.videoUrl && <a className="chip" href={entry.videoUrl} target="_blank" rel="noopener noreferrer">{t('linkVideo')}</a>}
+        {entry.appUrl && <a className="chip" href={entry.appUrl} target="_blank" rel="noopener noreferrer">{t('linkApp')}</a>}
+      </div>
       {c.viewer.enabled && open && embed.kind !== 'none' && (
         <div className="r1-viewer-box">
           {embed.kind === 'frame' && !failed && (
@@ -45,16 +48,11 @@ export function Viewer({ entry }: { entry: Entry }) {
           {failed && <p className="banner small" role="status">{t('pdfFailed')}</p>}
           <p className="muted small">{t('viewerFallback')}</p>
           <div className="row">
-            <a className="secondary" href={url} target="_blank" rel="noopener noreferrer">{t('openNewTab')}</a>
-            <button className="link" onClick={() => setOpen(null)}>{t('hideViewer')}</button>
+            <a className="chip" href={url} target="_blank" rel="noopener noreferrer">{t('openNewTab')}</a>
+            <button className="chip" onClick={() => setOpen(null)}>{t('hideViewer')}</button>
           </div>
         </div>
       )}
-      <div className="r1-links">
-        <a className="secondary" href={entry.deckUrl} target="_blank" rel="noopener noreferrer">{t('linkDeck')}</a>
-        <a className="secondary" href={entry.videoUrl} target="_blank" rel="noopener noreferrer">{t('linkVideo')}</a>
-        {entry.appUrl && <a className="secondary" href={entry.appUrl} target="_blank" rel="noopener noreferrer">{t('linkApp')}</a>}
-      </div>
     </section>
   )
 }

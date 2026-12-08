@@ -5,6 +5,7 @@ import { validateConfig } from './domain/config'
 import { defaultConfig } from './domain/defaults'
 import { deckEmbed, videoEmbed } from './domain/embed'
 import { DEFAULT_GUIDE } from './domain/guide'
+import { Viewer } from './Viewer'
 import { Guide, GuideBody, StatusPanel } from './JudgeHome'
 import { judgeStatus, type LocalSheets } from './logic'
 import type { Entry } from './types'
@@ -114,5 +115,19 @@ describe('configuration of home, guide and viewer', () => {
     const c = defaultConfig() as unknown as Record<string, unknown>
     const paths = validateConfig({ ...c, home: { defaultLang: 'fr', extra: 1 }, viewer: { enabled: 'yes' }, guide: { en: [{ title: '', body: 'x' }], fr: [] } }).errors.map((e) => e.path)
     expect(paths).toEqual(expect.arrayContaining(['home.defaultLang', 'home.extra', 'viewer.enabled', 'guide.en[0].title', 'guide.fr']))
+  })
+})
+
+describe('viewer buttons', () => {
+  const html = (e: Entry) => renderToStaticMarkup(<ConfigContext.Provider value={{ config: defaultConfig(), version: 1 }}><Viewer entry={e} /></ConfigContext.Provider>)
+  it('shows the app link as a chip in the same row, opening a new tab', () => {
+    const out = html({ ...entry('1'), appUrl: 'https://app.example/x' })
+    expect(out).toMatch(/<a class="chip" href="https:\/\/app\.example\/x" target="_blank" rel="noopener noreferrer">App<\/a>/)
+    expect(out.match(/r1-viewer-tabs/g)).toHaveLength(1)
+    expect(out).not.toContain('r1-links')
+    expect(out).not.toContain('class="secondary"')
+  })
+  it('hides the app button when there is no app link', () => {
+    expect(html(entry('1'))).not.toContain('>App<')
   })
 })
