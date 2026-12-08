@@ -1,11 +1,11 @@
 /* Round 1 additions; everything is scoped under .r1 so the Grand Final screens are unaffected. */
-.r1 .r1-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
-.r1 .r1-links a { display: flex; align-items: center; justify-content: center; min-height: 48px; text-decoration: none; text-align: center; font-weight: 600; }
 .r1 .r1-progress { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
 .r1 .r1-bar { display: inline-block; vertical-align: middle; flex: 1; min-width: 80px; height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
 .r1 .r1-bar > span { display: block; height: 100%; background: var(--green); transition: width 0.3s; }
 .r1 .r1-chips, .r1 .r1-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
 .r1 .chip { min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; }
+.r1 .chip { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.r1 a.chip:visited { color: var(--text); }
 .r1 .chip.on { background: var(--orange); color: var(--navy-900); border-color: var(--orange); }
 .r1 .chip:disabled { opacity: 0.35; }
 .r1 .r1-table { width: 100%; border-collapse: collapse; }
@@ -18,7 +18,6 @@
 .r1 .r1-assign { display: flex; flex-wrap: wrap; gap: 6px; }
 .r1 .r1-json { width: 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; margin: 8px 0; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .r1 .header .secondary { color: #fff; border-color: #ffffff55; background: transparent; }
-@media (max-width: 480px) { .r1 .r1-links { grid-template-columns: 1fr; } }
 .r1-force { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 0.9rem; }
 
 /* Settings tab */
