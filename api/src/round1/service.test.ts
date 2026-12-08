@@ -191,6 +191,20 @@ describe('Round 1 import keepJudges', () => {
     await service.reset(adminSession, 'RESET')
     for (const j of first.judges) expect(await service.login(j.pin)).toMatchObject({ role: 'judge' })
   })
+
+  it('keeps submitted scores of teams that stay, without force', async () => {
+    const { service, adminSession } = await setup()
+    await service.importRoster(adminSession, { entries: entries.slice(0, 6), judges: judges.slice(0, 3) })
+    await service.autoAssign(adminSession, S1, { k: 2 })
+    const st = (await service.state(adminSession, S1)) as { assignments: Record<string, string[]> }
+    const jid = st.assignments.e01[0]
+    await service.saveScore({ role: 'judge', sub: jid, exp: 9e9 }, S1, 'e01', { sheet: lv(3), note: '', status: 'submitted', version: 1 })
+    await service.importRoster(adminSession, { entries: entries.slice(0, 8), keepJudges: true })
+    await service.autoAssign(adminSession, S1, { k: 2 })
+    const after = (await service.state(adminSession, S1)) as { assignments: Record<string, string[]> }
+    expect(after.assignments.e01).toContain(jid)
+    expect(Object.keys(after.assignments)).toHaveLength(8)
+  })
 })
 
 // PIN hashing is slow on purpose, so these tests run many logins and need more time.
