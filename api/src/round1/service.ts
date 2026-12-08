@@ -5,14 +5,14 @@
 import { createHash, randomInt } from 'node:crypto'
 import { conflictsIn, planAssignments } from '../../../web/src/round1/domain/assignment'
 import {
-  deadlineLocks, changedSections, publicConfig, scoringChanged, validateConfig, withDefaults, type PublicConfig, type StoredConfig,
+  deadlineLocks, changedSections, withFeedbackDefaults, publicConfig, scoringChanged, validateConfig, withDefaults, type PublicConfig, type StoredConfig,
 } from '../../../web/src/round1/domain/config'
 import { defaultConfig, type Round1Config, type StageConfig } from '../../../web/src/round1/domain/defaults'
-import { round1Csv } from '../../../web/src/round1/domain/exportCsv'
+import { feedbackCsv, round1Csv } from '../../../web/src/round1/domain/exportCsv'
 import { computeResults } from '../../../web/src/round1/domain/results'
 import { isCompleteSheet, isLevel } from '../../../web/src/round1/domain/rubric'
 import { fmt } from '../../../web/src/round1/domain/text'
-import type { AssignmentPlan, Assignments, Entry, Judge, Sheet, StoredSheet } from '../../../web/src/round1/domain/types'
+import type { AppFeedback, AssignmentPlan, Assignments, Entry, Judge, Sheet, StoredSheet } from '../../../web/src/round1/domain/types'
 import { hashPin, pinKey, signToken, verifyPin, type Session } from '../auth'
 import { ApiError, CORRECTION_STEP } from '../service'
 import type { R1Judge, R1Store } from './store'
@@ -32,6 +32,8 @@ const publicJudge = ({ id, name, title, affiliation }: R1Judge): Judge => ({ id,
 
 export interface StageStatus { id: string; name: string; open: boolean; locked: boolean; cutN: number; kPerEntry: number }
 
+const MAX_FEEDBACK_PER_JUDGE = 500
+
 export class Round1Service {
   private store: R1Store
   private secret: string
@@ -50,7 +52,7 @@ export class Round1Service {
     const s = await this.store.getConfig()
     if (!s) return { version: 0, updatedAt: '', config: defaultConfig() }
     // A configuration stored before newer keys existed: fill every missing key (texts included) from the defaults.
-    return { ...s, config: withDefaults(s.config) }
+    return { ...s, config: withDefaults(withFeedbackDefaults(s.config)) }
   }
 
   private async cfg(): Promise<Round1Config> {
@@ -252,7 +254,7 @@ export class Round1Service {
     const { stage, entries } = await this.open(cfg, stageId)
     const [judges, { assignments }, sheets, resolution] = await Promise.all([this.store.getJudges(), this.assignments(stage), this.sheets(stageId), this.store.getResolution(stageId)])
     const results = computeResults(cfg.rubric, entries, assignments, sheets, stage.cutN, resolution ?? [])
-    return { filename: cfg.csv.filename, body: round1Csv(cfg.csv, cfg.rubric, entries, judges.map(publicJudge), assignments, sheets, results) }
+    return { filename: cfg.csv.filename, body: round1Csv(cfg.csv, cfg.rubric, entries, judges.map(publicJudge), assignments, sheets, results, cfg.teamFeedback.enabled) }
   }
 
   async listAudit(s: Session) {
@@ -281,7 +283,7 @@ export class Round1Service {
     const prev = stored && (stored.epoch === undefined || stored.epoch === epoch) ? stored : undefined
     if (prev && input.version <= prev.version) throw new ApiError(409, 'stale', 'A newer version is already saved', prev)
     const next: StoredSheet = {
-      stageId, judgeId: judge.id, entryId, sheet: input.sheet, note: input.note, status: input.status,
+      stageId, judgeId: judge.id, entryId, sheet: input.sheet, note: input.note, feedback: feedbackOf(cfg, input, prev), status: input.status,
       version: input.version, updatedAt: this.now().toISOString(), epoch,
     }
     await this.store.putSheet(next)
@@ -510,12 +512,49 @@ export class Round1Service {
       ? stored
       : { stageId, judgeId, entryId, sheet: {}, note: '', status: 'draft', version: 0, updatedAt: '' }
     const next: StoredSheet = {
-      ...prev, sheet: input.sheet, note: input.note, status: input.status,
+      ...prev, sheet: input.sheet, note: input.note, feedback: feedbackOf(cfg, input, prev), status: input.status,
       version: prev.version + CORRECTION_STEP, updatedAt: this.now().toISOString(), epoch,
     }
     await this.store.putSheet(next)
     await this.audit('correct_score', { stage: stageId, judgeId, entryId, reason, before: prev, after: next })
     return next
+  }
+
+  // ---- app feedback (judges about this app) ----
+
+  /** A judge sends feedback about the app. Works while a stage is locked or after the deadline; never touches sheets. Idempotent by id. */
+  async sendFeedback(s: Session, input: Record<string, unknown>): Promise<AppFeedback> {
+    if (s.role !== 'judge') throw new ApiError(403, 'forbidden', 'Only judges send feedback')
+    const cfg = await this.cfg()
+    const f = cfg.appFeedback
+    if (!f.enabled) throw new ApiError(403, 'feedback_off', 'Feedback is switched off')
+    const judge = (await this.store.getJudges()).find((j) => j.id === s.sub)
+    if (!judge) throw new ApiError(404, 'not_found', 'Unknown judge')
+    const id = input.id, text = typeof input.text === 'string' ? input.text.trim() : ''
+    if (typeof id !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(id)) throw new ApiError(400, 'bad_feedback', 'Invalid feedback id')
+    if (typeof input.category !== 'string' || !f.categories.some((c) => c.id === input.category)) throw new ApiError(400, 'bad_feedback', 'Unknown category')
+    if (!text || text.length > f.maxLen) throw new ApiError(400, 'bad_feedback', `Feedback must be 1 to ${f.maxLen} characters`)
+    const screen = typeof input.screen === 'string' ? input.screen.slice(0, 200) : ''
+    const device = typeof input.device === 'string' ? input.device.slice(0, 400) : ''
+    const all = await this.store.listFeedback()
+    const same = all.find((x) => x.id === id)
+    if (same) return same.judgeId === judge.id ? same : (() => { throw new ApiError(409, 'duplicate', 'Feedback id already used') })()
+    if (all.filter((x) => x.judgeId === judge.id).length >= MAX_FEEDBACK_PER_JUDGE) throw new ApiError(429, 'too_much', 'Too much feedback from this judge')
+    const row: AppFeedback = { id, judgeId: judge.id, judgeName: judge.name, at: this.now().toISOString(), category: input.category, screen, text, device }
+    await this.store.putFeedback(row)
+    return row
+  }
+
+  /** A judge reads their own; the operator reads all. Newest first. */
+  async listFeedback(s: Session): Promise<AppFeedback[]> {
+    const all = await this.store.listFeedback()
+    return all.filter((x) => s.role === 'admin' || x.judgeId === s.sub).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
+  }
+
+  async feedbackCsv(s: Session) {
+    requireAdmin(s)
+    const cfg = await this.cfg()
+    return { filename: 'round1-app-feedback.csv', body: feedbackCsv(await this.listFeedback(s), cfg.appFeedback.categories) }
   }
 
   async reset(s: Session, confirm: string) {
@@ -545,6 +584,12 @@ function requireAdmin(s: Session) {
   if (s.role !== 'admin') throw new ApiError(403, 'forbidden', 'Operator only')
 }
 
+/** The feedback text to store: the sent one while the field is on, else what was there before. A client that does not send it keeps the old text. */
+function feedbackOf(cfg: Round1Config, input: Pick<Sheet, 'feedback'>, prev: StoredSheet | undefined): string {
+  if (!cfg.teamFeedback.enabled) return prev?.feedback ?? ''
+  return input.feedback ?? prev?.feedback ?? ''
+}
+
 function validate(cfg: Round1Config, input: Sheet) {
   const keys = cfg.rubric.criteria.map((c) => c.key)
   if (typeof input?.sheet !== 'object' || input.sheet === null || Array.isArray(input.sheet)) throw new ApiError(400, 'bad_score', 'Invalid score sheet')
@@ -554,7 +599,10 @@ function validate(cfg: Round1Config, input: Sheet) {
     typeof input.note === 'string' && input.note.length <= cfg.rubric.noteMaxLen &&
     (input.status === 'draft' || input.status === 'submitted') &&
     Number.isInteger(input.version) && input.version >= 0 && input.version <= MAX_VERSION
-  if (!ok) throw new ApiError(400, 'bad_score', 'Invalid score sheet')
+  if (!ok || (input.feedback !== undefined && (typeof input.feedback !== 'string' || input.feedback.length > cfg.teamFeedback.maxLen))) throw new ApiError(400, 'bad_score', 'Invalid score sheet')
+  if (input.status === 'submitted' && cfg.teamFeedback.enabled && cfg.teamFeedback.required && !feedbackOf(cfg, input, undefined).trim()) {
+    throw new ApiError(400, 'feedback_required', `${cfg.teamFeedback.label} is required to submit`)
+  }
   if (input.status === 'submitted' && !isCompleteSheet(cfg.rubric, input.sheet)) {
     throw new ApiError(400, 'incomplete', `All ${keys.length} criteria are needed to submit`)
   }

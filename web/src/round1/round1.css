@@ -82,3 +82,15 @@
 .r1 .tour-hl { outline: 3px solid var(--orange); outline-offset: 3px; border-radius: 8px; }
 .r1 .r1-tour-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .r1 .r1-tour-card p { margin: 0; }
+
+/* Judge feedback: header button, team feedback box, app feedback form and lists. */
+.r1 .fb-btn { min-height: 32px; margin-left: 8px; padding: 0 10px; border-radius: 16px; border: 1px solid rgb(255 255 255 / 0.55); background: transparent; color: #fff; font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+.r1 .fb-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.r1 .header-row { flex-wrap: wrap; }
+.r1 .team-feedback textarea, .r1 .r1-fb textarea, .r1 .r1-fb select, .r1 .r1-fb input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; }
+.r1 .team-feedback label { display: block; margin-bottom: 6px; }
+.r1 .fb-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.r1 .fb-list li { padding: 6px 0; border-top: 1px solid var(--border); }
+.r1 .fb-list p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.r1 .fb-device { display: block; word-break: break-all; }
+.r1 .fb-team { margin-top: 10px; }

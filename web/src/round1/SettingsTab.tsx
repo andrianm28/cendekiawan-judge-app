@@ -247,6 +247,33 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
       </section>
 
       <section className="card">
+        <h2>Feedback from judges</h2>
+        <p className="muted small">Team feedback: an optional text box under the criteria on each sheet. It is saved with the sheet and never changes a score. App feedback: the "Send feedback" button, for bugs and suggestions about this app.</p>
+        <div className="set-grid">
+          <label className="toggle wide"><input type="checkbox" checked={draft.teamFeedback.enabled} onChange={(e) => set(['teamFeedback', 'enabled'], e.target.checked)} /> Team feedback box on the scoring sheet</label>
+          <label className="toggle wide"><input type="checkbox" checked={draft.teamFeedback.required} onChange={(e) => set(['teamFeedback', 'required'], e.target.checked)} /> Team feedback is required to submit a sheet</label>
+          {input('Team feedback label', ['teamFeedback', 'label'], draft.teamFeedback.label)}
+          {input('Team feedback max length', ['teamFeedback', 'maxLen'], draft.teamFeedback.maxLen, { type: 'number' })}
+          {area('Team feedback placeholder', ['teamFeedback', 'placeholder'], draft.teamFeedback.placeholder)}
+          <label className="toggle wide"><input type="checkbox" checked={draft.appFeedback.enabled} onChange={(e) => set(['appFeedback', 'enabled'], e.target.checked)} /> "Send feedback" button for judges</label>
+          {input('Button label', ['appFeedback', 'buttonLabel'], draft.appFeedback.buttonLabel)}
+          {input('Form title', ['appFeedback', 'title'], draft.appFeedback.title)}
+          {input('Max length', ['appFeedback', 'maxLen'], draft.appFeedback.maxLen, { type: 'number' })}
+          {area('Placeholder', ['appFeedback', 'placeholder'], draft.appFeedback.placeholder)}
+          {area('Thank-you text', ['appFeedback', 'thanks'], draft.appFeedback.thanks)}
+        </div>
+        {draft.appFeedback.categories.map((x, i) => (
+          <div className="set-row" key={i}>
+            {input('Category id', ['appFeedback', 'categories', i, 'id'], x.id)}
+            {input('Category name', ['appFeedback', 'categories', i, 'name'], x.name)}
+            <button className="secondary" disabled={draft.appFeedback.categories.length < 2} onClick={() => set(['appFeedback', 'categories'], draft.appFeedback.categories.filter((_, j) => j !== i))}>Remove</button>
+          </div>
+        ))}
+        <button className="secondary" disabled={draft.appFeedback.categories.length >= 12}
+          onClick={() => set(['appFeedback', 'categories'], [...draft.appFeedback.categories, { id: `cat${draft.appFeedback.categories.length + 1}`, name: 'New category' }])}>Add category</button>
+      </section>
+
+      <section className="card">
         <h2>CSV</h2>
         <div className="set-grid">
           {input('File name', ['csv', 'filename'], draft.csv.filename)}

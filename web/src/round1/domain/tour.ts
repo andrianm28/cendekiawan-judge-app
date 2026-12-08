@@ -108,6 +108,22 @@ export const DEFAULT_TOUR: TourConfig = {
       ].join('\n'),
     },
     {
+      title: 'Feedback for the team (optional)',
+      target: 'feedback',
+      body: [
+        'Under the criteria there is an optional box for feedback about the team. Only the organisers read it. Other judges never see it.',
+        'It does not change your score. It is saved and submitted with the sheet.',
+      ].join('\n'),
+    },
+    {
+      title: 'Tell us about the app',
+      target: 'feedback-btn',
+      body: [
+        'Found a bug, a confusing screen or have an idea? Tap the feedback button at the top of any screen.',
+        'Pick a category and write a few words. The screen you are on is filled in for you. It works offline too.',
+      ].join('\n'),
+    },
+    {
       title: 'Offline and sync',
       target: 'sync',
       body: [
