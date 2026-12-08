@@ -1,8 +1,8 @@
-// Judge home: the short usage guide (EN/ID, text from the configuration) and the judge's own scoring status.
+// Judge home: the short usage guide (English, text from the configuration), the countdown and the judge's own scoring status.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useCfg } from './config'
 import type { GuideLang, GuideSection } from './domain/guide'
-import { fmtLocal, fmtMyt, timeLeft, type JudgeStatus } from './logic'
+import { fmtMyt, type JudgeStatus } from './logic'
 
 /** A guide body: one paragraph per line; lines starting with "- " are bullets. Plain text only. */
 export function GuideBody({ body }: { body: string }) {
@@ -17,47 +17,72 @@ export function GuideBody({ body }: { body: string }) {
   return <>{out}</>
 }
 
-export function Guide({ sections, lang, onLang }: { sections: Record<GuideLang, GuideSection[]>; lang: GuideLang; onLang: (l: GuideLang) => void }) {
+export function Guide({ sections }: { sections: Record<GuideLang, GuideSection[]> }) {
   const { t } = useCfg()
   const [open, setOpen] = useState(true)
   return (
-    <section className="card r1-guide" aria-label={t('guideTitle')}>
+    <section className="card r1-guide" aria-label={t('guideTitle')} data-tour="guide">
       <div className="row r1-guide-head">
         <h2>{t('guideTitle')}</h2>
         <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('guideHide') : t('guideShow')}</button>
       </div>
-      {open && (
-        <>
-          <div className="r1-chips" role="group" aria-label={t('langLabel')}>
-            {(['en', 'id'] as const).map((l) => (
-              <button key={l} className={lang === l ? 'chip on' : 'chip'} aria-pressed={lang === l} onClick={() => onLang(l)}>{t(l === 'en' ? 'langEn' : 'langId')}</button>
-            ))}
-          </div>
-          {sections[lang].map((s, i) => (
-            <details key={`${lang}${i}`} open={i === 0}>
-              <summary>{s.title}</summary>
-              <GuideBody body={s.body} />
-            </details>
-          ))}
-        </>
-      )}
+      {open && sections.en.map((s, i) => (
+        <details key={i} open={i === 0}>
+          <summary>{s.title}</summary>
+          <GuideBody body={s.body} />
+        </details>
+      ))}
     </section>
   )
 }
 
-/** The scoring status: counts and the judge deadline countdown. The judge's teams are listed right below, in the queue. */
-export function StatusPanel({ status }: { status: JudgeStatus }) {
+/** Split a span into days, hours, minutes and seconds. A negative span counts as zero. */
+export function countdownParts(ms: number): { d: number; h: number; m: number; s: number } {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  return { d: Math.floor(total / 86400), h: Math.floor((total % 86400) / 3600), m: Math.floor((total % 3600) / 60), s: total % 60 }
+}
+
+/**
+ * The judge deadline countdown (days, hours, minutes, seconds), ticking every second, with the deadline in MYT.
+ * Past the deadline it says "Judging closed". Scoring locks only when lockAtDeadline is on (see deadlineLocks).
+ * No animation, and the digits are hidden from screen readers (the label carries the time, rounded to the minute).
+ */
+export function Countdown({ now: nowProp }: { now?: number } = {}) {
   const { c, t } = useCfg()
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id) }, [])
+  const [tick, setTick] = useState(() => Date.now())
+  useEffect(() => {
+    if (nowProp !== undefined) return
+    const id = setInterval(() => setTick(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [nowProp])
   const iso = c.judgeDeadlineAt
-  const hasDeadline = !!iso && !Number.isNaN(Date.parse(iso))
-  const ms = hasDeadline ? Date.parse(iso) - now : 0
+  if (!iso || Number.isNaN(Date.parse(iso))) return null
+  const ms = Date.parse(iso) - (nowProp ?? tick)
+  const myt = t('countdownAt', { myt: fmtMyt(iso) })
+  if (ms <= 0) {
+    return <div className="banner r1-countdown-bar past" role="status" data-tour="countdown"><strong>{t('countdownClosed')}</strong><span className="small">{myt}</span></div>
+  }
+  const p = countdownParts(ms)
+  const unit = (n: number, k: 'countdownUnitD' | 'countdownUnitH' | 'countdownUnitM' | 'countdownUnitS') => (
+    <span className="r1-cd-unit"><b>{String(n).padStart(2, '0')}</b><i>{t(k)}</i></span>
+  )
+  return (
+    <div className="banner r1-countdown-bar" role="timer" aria-label={`${t('countdownTitle')} ${p.d} days ${p.h} hours ${p.m} minutes. ${myt}`} data-tour="countdown">
+      <span className="small">{t('countdownTitle')}</span>
+      <span className="r1-cd" aria-hidden="true">{unit(p.d, 'countdownUnitD')}{unit(p.h, 'countdownUnitH')}{unit(p.m, 'countdownUnitM')}{unit(p.s, 'countdownUnitS')}</span>
+      <span className="small">{myt}</span>
+    </div>
+  )
+}
+
+/** The scoring status: counts. The judge's teams are listed right below, in the queue. */
+export function StatusPanel({ status }: { status: JudgeStatus }) {
+  const { t } = useCfg()
   const count = (n: number, k: 'statusSubmittedCount' | 'statusDraftCount' | 'statusTodoCount', cls: string) => (
     <div className={`r1-stat ${cls}`}><strong>{n}</strong><span className="small">{t(k)}</span></div>
   )
   return (
-    <section className="card r1-status" aria-label={t('statusTitle')}>
+    <section className="card r1-status" aria-label={t('statusTitle')} data-tour="status">
       <h2>{t('statusTitle')}</h2>
       <div className="r1-stats">
         <div className="r1-stat"><strong>{status.assigned}</strong><span className="small">{t('statusAssigned')}</span></div>
@@ -66,11 +91,6 @@ export function StatusPanel({ status }: { status: JudgeStatus }) {
         {count(status.todo, 'statusTodoCount', 'todo')}
       </div>
       {status.assigned > 0 && status.submitted === status.assigned && <p className="banner" role="status">{t('statusAllDone')}</p>}
-      {hasDeadline
-        ? <p className={ms > 0 ? 'r1-countdown' : 'r1-countdown past'} role="status">
-            {ms > 0 ? t('deadlineLine', { myt: fmtMyt(iso), local: fmtLocal(iso), left: timeLeft(ms) }) : t('deadlinePast', { myt: fmtMyt(iso) })}
-          </p>
-        : <p className="muted small">{t('statusNoDeadline')}</p>}
     </section>
   )
 }

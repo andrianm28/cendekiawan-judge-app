@@ -3,6 +3,8 @@
 // tab edits it, and "Reset to defaults" returns here). Shared by the API and the web app.
 // Nothing outside this module (and ./demo.ts for demo data) may hold an event value.
 
+import { DEFAULT_CRITERION_GUIDES, type CriterionGuide } from './criterionGuide'
+import { DEFAULT_TOUR, type TourConfig } from './tour'
 import { DEFAULT_GUIDE, type GuideLang, type GuideSection } from './guide'
 
 export type LevelText = Record<'1' | '2' | '3' | '4', string>
@@ -17,6 +19,8 @@ export interface CriterionConfig {
   /** Weight of this criterion; the final score is 100 x sum(points x level) / (4 x sum(points)). */
   points: number
   levels: LevelText
+  /** The scoring guide popup: what it asks, a tip and the evidence a 4 needs. Optional: older stored rubrics lack it (see criterionGuide). */
+  guide?: CriterionGuide
 }
 
 export interface StageConfig {
@@ -46,11 +50,13 @@ export interface Round1Config {
   stages: StageConfig[]
   rubric: { levelNames: [string, string, string, string]; criteria: CriterionConfig[]; noteMaxLen: number; showWeights: boolean }
   /** What the judge's home screen and team page show. */
-  home: { showGuide: boolean; showStatus: boolean; defaultLang: GuideLang }
+  home: { showGuide: boolean; showStatus: boolean }
   /** The usage guide on the judge's home screen, one list of sections per language. */
   guide: Record<GuideLang, GuideSection[]>
   /** In-app viewer for each team's deck and video. Off: judges get only the open-in-new-tab links. */
   viewer: { enabled: boolean }
+  /** The guided tour: on/off and the steps. */
+  tour: TourConfig
   texts: Record<TextKey, string>
   limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginGlobalMaxFailures: number; loginWindowMinutes: number }
   timing: { syncMs: number; pollMs: number; requestTimeoutMs: number; tokenCheckMs: number }
@@ -76,6 +82,33 @@ export const DEFAULT_TEXTS = {
   offline: 'Offline',
   scoreSuffix: '/100',
   deadlineLine: 'Scoring closes {myt} MYT · {local} on your device · {left} left',
+  countdownTitle: 'Judging closes in',
+  countdownClosed: 'Judging closed',
+  countdownAt: '{myt} MYT',
+  countdownUnitD: 'd',
+  countdownUnitH: 'h',
+  countdownUnitM: 'm',
+  countdownUnitS: 's',
+  criterionGuideOpen: 'Scoring guide for {name}',
+  criterionGuideClose: 'Close',
+  criterionGuideAsks: 'What it asks',
+  criterionGuideLevels: 'What each level looks like',
+  criterionGuideEvidence: 'Evidence needed for a 4',
+  criterionGuideTip: 'How to decide',
+  criterionGuideHow: 'How to find the evidence',
+  criterionGuideSources: 'Open it now',
+  criterionGuideBack: 'Back to {name}',
+  tourTitle: 'Guided tour',
+  tourTake: 'Take the tour',
+  tourReplay: 'Replay the tour',
+  tourFinished: '✓ You finished the tour.',
+  tourHelp: 'Help',
+  tourStep: 'Step {n} of {total}',
+  tourNext: 'Next',
+  tourBack: 'Back',
+  tourSkip: 'Skip tour',
+  tourFinish: 'Finish',
+  tourIntro: 'New here? A two-minute tour shows the whole judging job.',
   deadlinePast: 'The scoring deadline has passed ({myt} MYT). Ask the organiser if you still need to score.',
   lockedBanner: '{stage} is locked. Scores can no longer be changed.',
   absentBanner: 'You are marked absent, so your scores are not saved. Ask the operator.',
@@ -97,9 +130,6 @@ export const DEFAULT_TEXTS = {
   guideTitle: 'How to use this app',
   guideShow: 'Show guide',
   guideHide: 'Hide guide',
-  langEn: 'English',
-  langId: 'Bahasa Indonesia',
-  langLabel: 'Guide language',
   statusTitle: 'My scoring status',
   statusAssigned: 'Assigned',
   statusSubmittedCount: 'Submitted',
@@ -173,7 +203,7 @@ export const DEFAULT_CONFIG: Round1Config = {
   ],
   rubric: {
     levelNames: ['Poor', 'Fair', 'Good', 'Excellent'],
-    criteria: [
+    criteria: ([
     {
       key: "d1", name: "Real problem", segment: "Problem",
       question: "Is it a real problem for real people?",
@@ -262,13 +292,14 @@ export const DEFAULT_CONFIG: Round1Config = {
         4: "Easy to follow, within 5 minutes, and memorable: I could repeat their main point",
       },
     },
-    ],
+    ] as CriterionConfig[]).map((c) => ({ ...c, guide: { ...DEFAULT_CRITERION_GUIDES[c.key] } })),
     noteMaxLen: 200,
     showWeights: true,
   },
-  home: { showGuide: true, showStatus: true, defaultLang: 'en' },
+  home: { showGuide: true, showStatus: true },
   guide: structuredClone(DEFAULT_GUIDE),
   viewer: { enabled: true },
+  tour: structuredClone(DEFAULT_TOUR),
   texts: { ...DEFAULT_TEXTS },
   limits: { maxEntries: 500, maxJudges: 100, maxText: 200, maxUrl: 500, pinLength: 6, sessionDays: 365, loginMaxFailures: 20, loginGlobalMaxFailures: 500, loginWindowMinutes: 15 },
   timing: { syncMs: 4000, pollMs: 8000, requestTimeoutMs: 8000, tokenCheckMs: 30000 },

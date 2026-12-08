@@ -19,7 +19,10 @@ describe('screens read their strings from the configuration', () => {
         <RubricForm sheet={{ x0: 3 }} note="" disabled={false} onPick={() => undefined} onNote={() => undefined} />
       </ConfigContext.Provider>,
     )
-    for (const s of ['Custom 0', 'Custom 1', 'Superb', 'Weak', '25%', '75%', 'Say it in one line', 'Only']) expect(html).toContain(s)
+    for (const s of ['Custom 0', 'Custom 1', 'Superb', 'Weak', 'Say it in one line', 'Only']) expect(html).toContain(s)
+    // Weights are never shown to judges, whatever showWeights says.
+    expect(html).not.toContain('25%')
+    expect(html).not.toContain('75%')
     expect(html).not.toContain('Real problem')
     expect((html.match(/role="radiogroup"/g) ?? []).length).toBe(2)
     config.rubric.showWeights = false

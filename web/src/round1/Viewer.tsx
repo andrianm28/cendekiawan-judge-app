@@ -9,9 +9,12 @@ const PdfViewer = lazy(() => import('./PdfViewer').then((m) => ({ default: m.Pdf
 
 type Which = 'deck' | 'video'
 
-export function Viewer({ entry }: { entry: Entry }) {
+/** `open`/`onOpen` make the viewer controlled (the criterion popup opens it); without them it keeps its own state. */
+export function Viewer({ entry, open: openProp, onOpen, returnTo }: { entry: Entry; open?: Which | null; onOpen?: (w: Which | null) => void; returnTo?: { label: string; onReturn: () => void } | null }) {
   const { c, t } = useCfg()
-  const [open, setOpen] = useState<Which | null>(null)
+  const [inner, setInner] = useState<Which | null>(null)
+  const open = openProp !== undefined ? openProp : inner
+  const setOpen = (w: Which | null) => { setInner(w); onOpen?.(w) }
   const [failed, setFailed] = useState(false)
   const fail = useCallback(() => setFailed(true), [])
   const deck = deckEmbed(entry.deckUrl)
@@ -22,7 +25,7 @@ export function Viewer({ entry }: { entry: Entry }) {
   const toggle = (w: Which) => { setFailed(false); setOpen(open === w ? null : w) }
 
   return (
-    <section className="r1-viewer" aria-label={`${t('deckTitle')} / ${t('videoTitle')}`}>
+    <section className="r1-viewer" data-tour="viewer" aria-label={`${t('deckTitle')} / ${t('videoTitle')}`}>
       <div className="r1-viewer-tabs r1-chips" role="group">
         {c.viewer.enabled && deck.kind !== 'none'
           ? <button className={open === 'deck' ? 'chip on' : 'chip'} aria-pressed={open === 'deck'} onClick={() => toggle('deck')}>{t('viewDeck')}</button>
@@ -30,7 +33,8 @@ export function Viewer({ entry }: { entry: Entry }) {
         {c.viewer.enabled && video.kind !== 'none'
           ? <button className={open === 'video' ? 'chip on' : 'chip'} aria-pressed={open === 'video'} onClick={() => toggle('video')}>{t('viewVideo')}</button>
           : entry.videoUrl && <a className="chip" href={entry.videoUrl} target="_blank" rel="noopener noreferrer">{t('linkVideo')}</a>}
-        {entry.appUrl && <a className="chip" href={entry.appUrl} target="_blank" rel="noopener noreferrer">{t('linkApp')}</a>}
+        {returnTo && <button className="chip" onClick={returnTo.onReturn}>{returnTo.label}</button>}
+        {entry.appUrl && <a className="chip" href={entry.appUrl} target="_blank" rel="noopener noreferrer" data-tour="app">{t('linkApp')}</a>}
       </div>
       {c.viewer.enabled && open && embed.kind !== 'none' && (
         <div className="r1-viewer-box">

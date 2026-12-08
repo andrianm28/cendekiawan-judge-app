@@ -8,6 +8,7 @@ import { useCfg } from './config'
 import { validateConfig, type ConfigError } from './domain/config'
 import { CSV_HEADER_KEYS, DEFAULT_TEXTS, defaultConfig, type Round1Config, type TextKey } from './domain/defaults'
 import { GUIDE_LANGS } from './domain/guide'
+import { criterionGuide, GUIDE_SOURCES, type CriterionGuide, type GuideSource } from './domain/criterionGuide'
 import { totalPoints, weightPercent } from './domain/rubric'
 import { ApiError, type StoredConfig } from './types'
 
@@ -61,10 +62,10 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
       {errAt(segs) && <small className="field-error" role="alert">{errAt(segs)}</small>}
     </label>
   )
-  const area = (label: string, segs: Seg[], value: string) => (
+  const area = (label: string, segs: Seg[], value: string, onText?: (v: string) => void) => (
     <label className="set-field wide">
       <span>{label}</span>
-      <textarea rows={2} value={value} aria-invalid={!!errAt(segs)} onChange={(e) => set(segs, e.target.value)} />
+      <textarea rows={2} value={value} aria-invalid={!!errAt(segs)} onChange={(e) => (onText ? onText(e.target.value) : set(segs, e.target.value))} />
       {errAt(segs) && <small className="field-error" role="alert">{errAt(segs)}</small>}
     </label>
   )
@@ -93,6 +94,7 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
   }
 
   const crit = draft.rubric.criteria
+  const setGuide = (i: number, patch: Partial<CriterionGuide>) => set(['rubric', 'criteria', i, 'guide'], { ...criterionGuide(crit[i]), ...patch })
   const P = totalPoints(draft.rubric)
   const addCrit = () => {
     let n = crit.length + 1
@@ -203,6 +205,17 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
               {input('Points', ['rubric', 'criteria', i, 'points'], x.points, { type: 'number' })}
               {area('Question', ['rubric', 'criteria', i, 'question'], x.question)}
               {(['1', '2', '3', '4'] as const).map((l) => area(`Level ${l} (${draft.rubric.levelNames[Number(l) - 1]})`, ['rubric', 'criteria', i, 'levels', l], x.levels[l]))}
+              <p className="muted small wide">Scoring guide popup (never shows weights). Levels 1 to 4 above are shown in it too.</p>
+              {area('Guide: what it asks', ['rubric', 'criteria', i, 'guide', 'asks'], criterionGuide(x).asks, (v) => setGuide(i, { asks: v }))}
+              {area('Guide: how to assess (one step per line; start a line with "- " for a bullet)', ['rubric', 'criteria', i, 'guide', 'how'], criterionGuide(x).how, (v) => setGuide(i, { how: v }))}
+              {area('Guide: evidence needed for a 4', ['rubric', 'criteria', i, 'guide', 'evidence4'], criterionGuide(x).evidence4, (v) => setGuide(i, { evidence4: v }))}
+              {area('Guide: how to decide (tip)', ['rubric', 'criteria', i, 'guide', 'tip'], criterionGuide(x).tip, (v) => setGuide(i, { tip: v }))}
+              <fieldset className="set-field wide"><legend>Guide: sources to open (buttons in the popup)</legend>
+                {GUIDE_SOURCES.map((src) => (
+                  <label key={src} className="toggle"><input type="checkbox" checked={criterionGuide(x).sources.includes(src)}
+                    onChange={(e) => setGuide(i, { sources: GUIDE_SOURCES.filter((o) => (o === src ? e.target.checked : criterionGuide(x).sources.includes(o))) as GuideSource[] })} /> {src === 'deck' ? 'Deck (PDF)' : src === 'video' ? 'Demo video' : 'App'}</label>
+                ))}
+              </fieldset>
             </div>
             <div className="row">
               <button className="secondary" aria-label="Move criterion up" disabled={i === 0} onClick={() => set(['rubric', 'criteria'], move(crit, i, -1))}>↑</button>
@@ -248,15 +261,10 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           <label className="toggle wide"><input type="checkbox" checked={draft.viewer.enabled} onChange={(e) => set(['viewer', 'enabled'], e.target.checked)} /> Show the deck and video inside the app (off: judges get only the open-in-new-tab links)</label>
           <label className="toggle wide"><input type="checkbox" checked={draft.home.showStatus} onChange={(e) => set(['home', 'showStatus'], e.target.checked)} /> Show the scoring status on the judge home</label>
           <label className="toggle wide"><input type="checkbox" checked={draft.home.showGuide} onChange={(e) => set(['home', 'showGuide'], e.target.checked)} /> Show the usage guide on the judge home</label>
-          <label className="set-field"><span>Guide opens in</span>
-            <select value={draft.home.defaultLang} onChange={(e) => set(['home', 'defaultLang'], e.target.value)}>
-              <option value="en">English</option><option value="id">Bahasa Indonesia</option>
-            </select>
-          </label>
         </div>
         {GUIDE_LANGS.map((lang) => (
           <fieldset key={lang} className="set-guide">
-            <legend>Guide ({lang === 'en' ? 'English' : 'Bahasa Indonesia'})</legend>
+            <legend>Guide{lang === 'en' ? '' : ` (${lang})`}</legend>
             {draft.guide[lang].map((sec, i) => (
               <div key={i} className="set-grid">
                 {input('Title', ['guide', lang, i, 'title'], sec.title, { wide: true })}
@@ -275,6 +283,25 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
             <button className="secondary" onClick={() => set(['guide', lang], [...draft.guide[lang], { title: 'New section', body: 'Text' }])}>Add section</button>
           </fieldset>
         ))}
+      </section>
+
+      <section className="card">
+        <h2>Guided tour</h2>
+        <label className="toggle wide"><input type="checkbox" checked={draft.tour.enabled} onChange={(e) => set(['tour', 'enabled'], e.target.checked)} /> Offer the guided tour (the ? button and the home card)</label>
+        <p className="muted small">Highlight: the part of the screen to point at (pin, guide, status, countdown, queue, viewer, app, criteria, submit, sync, help), or empty. Body: one paragraph per line; start a line with "- " for a bullet.</p>
+        {draft.tour.steps.map((st, i) => (
+          <div key={i} className="set-grid">
+            {input(`Step ${i + 1} title`, ['tour', 'steps', i, 'title'], st.title)}
+            {input('Highlight', ['tour', 'steps', i, 'target'], st.target)}
+            {area('Body', ['tour', 'steps', i, 'body'], st.body)}
+            <div className="row">
+              <button className="secondary" disabled={i === 0} onClick={() => set(['tour', 'steps'], move(draft.tour.steps, i, -1))}>Up</button>
+              <button className="secondary" disabled={i === draft.tour.steps.length - 1} onClick={() => set(['tour', 'steps'], move(draft.tour.steps, i, 1))}>Down</button>
+              <button className="secondary danger" disabled={draft.tour.steps.length < 2} onClick={() => set(['tour', 'steps'], draft.tour.steps.filter((_, j) => j !== i))}>Remove</button>
+            </div>
+          </div>
+        ))}
+        <button className="secondary" onClick={() => set(['tour', 'steps'], [...draft.tour.steps, { title: 'New step', body: 'Text', target: '' }])}>Add step</button>
       </section>
 
       <section className="card">
