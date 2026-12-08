@@ -81,6 +81,10 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   const subtitle = text(raw, 'subtitle', '', { optional: true, max: 200 })
   const deadlineAt = date('deadlineAt')
   const announceAt = date('announceAt')
+  // Added later: a stored configuration without these two fields keeps the defaults.
+  const judgeDeadlineAt = raw.judgeDeadlineAt === undefined ? DEFAULT_CONFIG.judgeDeadlineAt : date('judgeDeadlineAt')
+  const lockAtDeadline = raw.lockAtDeadline === undefined ? DEFAULT_CONFIG.lockAtDeadline : raw.lockAtDeadline
+  if (typeof lockAtDeadline !== 'boolean') err('lockAtDeadline', 'Must be true or false')
 
   const seenCat = new Set<string>()
   const categories = list('categories', 1, 30).map((c, i) => {
@@ -178,7 +182,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   return {
     errors,
     config: {
-      eventName, roundTitle, subtitle, deadlineAt, announceAt, categories,
+      eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
       texts, limits, timing, csv: { filename, headers },
@@ -198,6 +202,10 @@ export function scoringChanged(a: Round1Config, b: Round1Config): boolean {
 /** Top-level sections that differ, for the audit log. */
 export const changedSections = (a: Round1Config, b: Round1Config): string[] =>
   (Object.keys(a) as (keyof Round1Config)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+
+/** True when the judge deadline has passed and the operator chose to refuse scores after it. */
+export const deadlineLocks = (c: Pick<Round1Config, 'judgeDeadlineAt' | 'lockAtDeadline'>, now: number): boolean =>
+  c.lockAtDeadline && c.judgeDeadlineAt !== '' && now >= Date.parse(c.judgeDeadlineAt)
 
 export const stageOf = (c: Round1Config, id: string): StageConfig | undefined => c.stages.find((s) => s.id === id)
 export { defaultConfig }

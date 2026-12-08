@@ -54,3 +54,18 @@ describe('deadline in Malaysia time', () => {
     expect(toMyt('')).toBe('')
   })
 })
+
+describe('judge deadline line', () => {
+  it('formats MYT, time left and the lock rule', async () => {
+    const { fmtMyt, timeLeft } = await import('./logic')
+    const { deadlineLocks } = await import('./domain/config')
+    expect(fmtMyt('2026-12-10T10:00:00Z')).toBe('Thu 10 Dec 18:00')
+    expect(timeLeft(2 * 86400_000 + 3 * 3600_000)).toBe('2d 3h')
+    expect(timeLeft(65 * 60_000)).toBe('1h 5m')
+    expect(timeLeft(12 * 60_000)).toBe('12m')
+    const at = Date.parse('2026-12-10T10:00:00Z')
+    expect(deadlineLocks({ judgeDeadlineAt: '2026-12-10T10:00:00Z', lockAtDeadline: false }, at + 1)).toBe(false)
+    expect(deadlineLocks({ judgeDeadlineAt: '2026-12-10T10:00:00Z', lockAtDeadline: true }, at - 1)).toBe(false)
+    expect(deadlineLocks({ judgeDeadlineAt: '2026-12-10T10:00:00Z', lockAtDeadline: true }, at)).toBe(true)
+  })
+})

@@ -3,7 +3,8 @@ import { Header } from '../ui/Header'
 import type { Round1Api } from './api'
 import { useCfg } from './config'
 import { isCompleteSheet } from './domain/rubric'
-import { finalOf, progress, queue, scoredCount, statusOf, type LocalSheets } from './logic'
+import { deadlineLocks } from './domain/config'
+import { finalOf, fmtLocal, fmtMyt, progress, queue, scoredCount, statusOf, timeLeft, type LocalSheets } from './logic'
 import { RubricForm } from './RubricForm'
 import { SheetStore, syncJudge, type SyncResult } from './sync'
 import type { Entry, R1Category, R1Judge, StageStatus } from './types'
@@ -60,6 +61,20 @@ export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Ju
   return <JudgeStage key={stage.id} api={api} judge={judge} stage={stage} stages={open} onPick={setPicked} onLogout={onLogout} />
 }
 
+/** 'Scoring closes ...' in MYT and on the judge's device, with the time left; refreshed every 30 s. */
+function DeadlineLine() {
+  const { c, t } = useCfg()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id) }, [])
+  const iso = c.judgeDeadlineAt
+  if (!iso || Number.isNaN(Date.parse(iso))) return null
+  const ms = Date.parse(iso) - now
+  const myt = fmtMyt(iso)
+  return ms > 0
+    ? <p className="banner r1-deadline" role="status">{t('deadlineLine', { myt, local: fmtLocal(iso), left: timeLeft(ms) })}</p>
+    : <p className="banner r1-deadline past" role="status">{t('deadlinePast', { myt })}</p>
+}
+
 function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
   api: Round1Api; judge: R1Judge; stage: StageStatus; stages: StageStatus[]; onPick: (id: string) => void; onLogout: () => void
 }) {
@@ -67,7 +82,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
   const { sheets, entries, info, edit } = useJudgeSheets(api, judge, stage.id, c.timing.syncMs)
   const [open, setOpen] = useState<string | null>(null)
   const [cat, setCat] = useState<R1Category | 'all'>('all')
-  const locked = info?.locked === true
+  const locked = info?.locked === true || deadlineLocks(c, Date.now())
   const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
   const rubric = c.rubric
@@ -101,6 +116,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
           {syncPill}
           <div className="final" aria-live="polite"><span className="final-num">{finalOf(rubric, sheet) ?? '–'}</span><span className="sub small">{t('scoreSuffix')}</span></div>
         </Header>
+        <DeadlineLine />
         {locked && <p className="banner">{lockedBanner}</p>}
         {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
         <div className="r1-links">
@@ -142,6 +158,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>
       {switcher}
+      <DeadlineLine />
       {locked && <p className="banner">{lockedBanner}</p>}
       {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
       <div className="r1-progress" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>

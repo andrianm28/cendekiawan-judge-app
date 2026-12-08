@@ -89,3 +89,16 @@ export function adminProgress(s: AdminState): { judges: JudgeProgress[]; entries
 
 /** The same instant in Malaysia time (UTC+8), shown next to the UTC input so the operator cannot misread the deadline. */
 export const toMyt = (iso: string) => (iso && !Number.isNaN(Date.parse(iso)) ? `${new Date(Date.parse(iso) + 8 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')} MYT` : '')
+
+const MYT_FMT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+/** 'Wed 10 Dec, 18:00' in Malaysia time (the caller adds 'MYT'). */
+export const fmtMyt = (iso: string): string => MYT_FMT.format(new Date(iso)).replace(',', '')
+/** The same instant in the device's own time zone, with its short zone name. */
+export const fmtLocal = (iso: string): string =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' }).format(new Date(iso)).replace(',', '')
+/** '2d 3h', '3h 5m' or '12m' for a positive span. */
+export const timeLeft = (ms: number): string => {
+  const m = Math.max(0, Math.floor(ms / 60_000))
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60)
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m % 60}m` : `${m}m`
+}
