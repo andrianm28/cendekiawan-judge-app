@@ -67,7 +67,7 @@ export type AppFeedbackState = ReturnType<typeof useAppFeedback>
 export function FeedbackButton({ onClick }: { onClick: () => void }) {
   const { c } = useCfg()
   if (!c.appFeedback.enabled) return null
-  return <button className="fb-btn" onClick={onClick} data-tour="feedback-btn">{c.appFeedback.buttonLabel}</button>
+  return <button className="fb-btn" onClick={onClick} data-tour="feedback-btn" aria-label={c.appFeedback.buttonLabel} title={c.appFeedback.buttonLabel}><span className="fb-ico" aria-hidden="true">💬</span><span className="fb-label">{c.appFeedback.buttonLabel}</span></button>
 }
 
 export function FeedbackModal({ state, screen, onClose }: { state: AppFeedbackState; screen: string; onClose: () => void }) {
