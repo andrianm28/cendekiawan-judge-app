@@ -35,3 +35,21 @@
 .r1 .r1-preview { font-size: 13px; background: rgba(127,127,127,.1); padding: 8px; border-radius: 6px }
 .r1-deadline { font-weight: 600 }
 .r1-deadline.past { background: #fdecea }
+
+/* Viewer, guide and status (judge home) */
+.r1 .r1-viewer-box { margin: 8px 0; }
+.r1 .r1-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 8px; background: #000; }
+.r1 .r1-frame.deck { aspect-ratio: auto; height: 70vh; background: #fff; }
+.r1 .r1-pdf { width: 100%; }
+.r1 .r1-pdf canvas { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.r1 .r1-pdf-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.r1 .r1-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
+.r1 .r1-stat { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+.r1 .r1-stat strong { font-size: 1.4rem; }
+.r1 .r1-stat.submitted strong { color: var(--green); }
+.r1 .r1-countdown { font-weight: 600; }
+.r1 .r1-countdown.past { background: #fdecea; padding: 8px 10px; border-radius: 8px; }
+.r1 .r1-guide-head { justify-content: space-between; align-items: center; }
+.r1 .r1-guide details { border-top: 1px solid var(--border); padding: 8px 0; }
+.r1 .r1-guide summary { font-weight: 600; min-height: 32px; cursor: pointer; }
+.r1 .r1-teams-h { font-size: 1.1rem; margin: 12px 0 4px; }

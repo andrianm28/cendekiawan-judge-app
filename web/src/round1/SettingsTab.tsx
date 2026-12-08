@@ -7,6 +7,7 @@ import type { Round1Api } from './api'
 import { useCfg } from './config'
 import { validateConfig, type ConfigError } from './domain/config'
 import { CSV_HEADER_KEYS, DEFAULT_TEXTS, defaultConfig, type Round1Config, type TextKey } from './domain/defaults'
+import { GUIDE_LANGS } from './domain/guide'
 import { totalPoints, weightPercent } from './domain/rubric'
 import { ApiError, type StoredConfig } from './types'
 
@@ -239,6 +240,41 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           {CSV_HEADER_KEYS.map((k) => input(`Header: ${k}`, ['csv', 'headers', k], draft.csv.headers[k]))}
         </div>
         <p className="muted small">{'{name}'} in the judge header is the judge's name; {'{key}'} and {'{name}'} in the criterion header are the criterion's.</p>
+      </section>
+
+      <section className="card">
+        <h2>Judge home and viewer</h2>
+        <div className="set-grid">
+          <label className="toggle wide"><input type="checkbox" checked={draft.viewer.enabled} onChange={(e) => set(['viewer', 'enabled'], e.target.checked)} /> Show the deck and video inside the app (off: judges get only the open-in-new-tab links)</label>
+          <label className="toggle wide"><input type="checkbox" checked={draft.home.showStatus} onChange={(e) => set(['home', 'showStatus'], e.target.checked)} /> Show the scoring status on the judge home</label>
+          <label className="toggle wide"><input type="checkbox" checked={draft.home.showGuide} onChange={(e) => set(['home', 'showGuide'], e.target.checked)} /> Show the usage guide on the judge home</label>
+          <label className="set-field"><span>Guide opens in</span>
+            <select value={draft.home.defaultLang} onChange={(e) => set(['home', 'defaultLang'], e.target.value)}>
+              <option value="en">English</option><option value="id">Bahasa Indonesia</option>
+            </select>
+          </label>
+        </div>
+        {GUIDE_LANGS.map((lang) => (
+          <fieldset key={lang} className="set-guide">
+            <legend>Guide ({lang === 'en' ? 'English' : 'Bahasa Indonesia'})</legend>
+            {draft.guide[lang].map((sec, i) => (
+              <div key={i} className="set-grid">
+                {input('Title', ['guide', lang, i, 'title'], sec.title, { wide: true })}
+                <label className="set-field wide">
+                  <span>Text (one paragraph per line; start a line with "- " for a bullet)</span>
+                  <textarea rows={5} value={sec.body} aria-invalid={!!errAt(['guide', lang, i, 'body'])} onChange={(e) => set(['guide', lang, i, 'body'], e.target.value)} />
+                  {errAt(['guide', lang, i, 'body']) && <small className="field-error" role="alert">{errAt(['guide', lang, i, 'body'])}</small>}
+                </label>
+                <div className="row">
+                  <button className="secondary" disabled={i === 0} onClick={() => set(['guide', lang], move(draft.guide[lang], i, -1))}>Up</button>
+                  <button className="secondary" disabled={i === draft.guide[lang].length - 1} onClick={() => set(['guide', lang], move(draft.guide[lang], i, 1))}>Down</button>
+                  <button className="secondary danger" onClick={() => set(['guide', lang], draft.guide[lang].filter((_, j) => j !== i))}>Remove</button>
+                </div>
+              </div>
+            ))}
+            <button className="secondary" onClick={() => set(['guide', lang], [...draft.guide[lang], { title: 'New section', body: 'Text' }])}>Add section</button>
+          </fieldset>
+        ))}
       </section>
 
       <section className="card">

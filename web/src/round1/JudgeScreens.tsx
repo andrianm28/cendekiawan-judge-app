@@ -4,9 +4,12 @@ import type { Round1Api } from './api'
 import { useCfg } from './config'
 import { isCompleteSheet } from './domain/rubric'
 import { deadlineLocks } from './domain/config'
-import { finalOf, fmtLocal, fmtMyt, progress, queue, scoredCount, statusOf, timeLeft, type LocalSheets } from './logic'
+import { finalOf, fmtLocal, fmtMyt, judgeStatus, progress, queue, scoredCount, statusOf, timeLeft, type LocalSheets } from './logic'
+import { Guide, StatusPanel } from './JudgeHome'
 import { RubricForm } from './RubricForm'
+import { Viewer } from './Viewer'
 import { SheetStore, syncJudge, type SyncResult } from './sync'
+import type { GuideLang } from './domain/guide'
 import type { Entry, R1Category, R1Judge, StageStatus } from './types'
 
 /** Judge device state: sheets live on the device first and sync in the background. */
@@ -82,6 +85,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
   const { sheets, entries, info, edit } = useJudgeSheets(api, judge, stage.id, c.timing.syncMs)
   const [open, setOpen] = useState<string | null>(null)
   const [cat, setCat] = useState<R1Category | 'all'>('all')
+  const [lang, setLang] = useState<GuideLang>(c.home.defaultLang)
   const locked = info?.locked === true || deadlineLocks(c, Date.now())
   const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
@@ -119,11 +123,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
         <DeadlineLine />
         {locked && <p className="banner">{lockedBanner}</p>}
         {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
-        <div className="r1-links">
-          <a className="secondary" href={entry.deckUrl} target="_blank" rel="noopener noreferrer">{t('linkDeck')}</a>
-          <a className="secondary" href={entry.videoUrl} target="_blank" rel="noopener noreferrer">{t('linkVideo')}</a>
-          {entry.appUrl && <a className="secondary" href={entry.appUrl} target="_blank" rel="noopener noreferrer">{t('linkApp')}</a>}
-        </div>
+        <Viewer entry={entry} />
         <RubricForm sheet={sheet} note={s?.note ?? ''} disabled={frozen}
           onPick={(k, l) => edit(entry.id, { sheet: { [k]: l } })} onNote={(note) => edit(entry.id, { note })} />
         <footer className="actions">
@@ -158,9 +158,12 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout }: {
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>
       {switcher}
-      <DeadlineLine />
+      {!c.home.showStatus && <DeadlineLine />}
       {locked && <p className="banner">{lockedBanner}</p>}
       {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
+      {c.home.showStatus && <StatusPanel status={judgeStatus(rubric, entries, sheets)} />}
+      {c.home.showGuide && <Guide sections={c.guide} lang={lang} onLang={setLang} />}
+      <h2 className="r1-teams-h">{t('statusTeams')}</h2>
       <div className="r1-progress" role="progressbar" aria-valuenow={p.percent} aria-valuemin={0} aria-valuemax={100}>
         <div className="r1-bar"><span style={{ width: `${p.percent}%` }} /></div>
         <span className="small">{t('progress', { done: p.submitted, total: p.total })}</span>

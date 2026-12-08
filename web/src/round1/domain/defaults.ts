@@ -3,6 +3,8 @@
 // tab edits it, and "Reset to defaults" returns here). Shared by the API and the web app.
 // Nothing outside this module (and ./demo.ts for demo data) may hold an event value.
 
+import { DEFAULT_GUIDE, type GuideLang, type GuideSection } from './guide'
+
 export type LevelText = Record<'1' | '2' | '3' | '4', string>
 
 export interface CriterionConfig {
@@ -43,6 +45,12 @@ export interface Round1Config {
   conflictRule: { enabled: boolean; entryField: 'university' | 'teamName' | 'appName' | 'category'; judgeField: 'affiliation' | 'title' | 'name' }
   stages: StageConfig[]
   rubric: { levelNames: [string, string, string, string]; criteria: CriterionConfig[]; noteMaxLen: number; showWeights: boolean }
+  /** What the judge's home screen and team page show. */
+  home: { showGuide: boolean; showStatus: boolean; defaultLang: GuideLang }
+  /** The usage guide on the judge's home screen, one list of sections per language. */
+  guide: Record<GuideLang, GuideSection[]>
+  /** In-app viewer for each team's deck and video. Off: judges get only the open-in-new-tab links. */
+  viewer: { enabled: boolean }
   texts: Record<TextKey, string>
   limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginGlobalMaxFailures: number; loginWindowMinutes: number }
   timing: { syncMs: number; pollMs: number; requestTimeoutMs: number; tokenCheckMs: number }
@@ -74,6 +82,32 @@ export const DEFAULT_TEXTS = {
   linkDeck: 'Deck (PDF)',
   linkVideo: 'Demo video',
   linkApp: 'App',
+  viewDeck: 'View deck here',
+  viewVideo: 'Watch video here',
+  hideViewer: 'Hide',
+  openNewTab: 'Open in new tab',
+  viewerLoading: 'Loading…',
+  viewerFallback: 'This file may not show here. If it stays blank, use Open in new tab.',
+  pdfPage: 'Page {n} of {total}',
+  pdfPrev: 'Previous page',
+  pdfNext: 'Next page',
+  pdfFailed: 'The deck could not be shown here.',
+  videoTitle: 'Demo video',
+  deckTitle: 'Deck (PDF)',
+  guideTitle: 'How to use this app',
+  guideShow: 'Show guide',
+  guideHide: 'Hide guide',
+  langEn: 'English',
+  langId: 'Bahasa Indonesia',
+  langLabel: 'Guide language',
+  statusTitle: 'My scoring status',
+  statusAssigned: 'Assigned',
+  statusSubmittedCount: 'Submitted',
+  statusDraftCount: 'Draft',
+  statusTodoCount: 'Not started',
+  statusAllDone: 'All your teams are submitted. Thank you.',
+  statusNoDeadline: 'No scoring deadline is set.',
+  statusTeams: 'My teams',
   rubricHint: "Score from the team's deck, demo video and app. Give the highest level whose whole description is met; if only part of a level is met, give the level below. Give 1 or 4 only when you can point to what earns it.",
   noteLabel: 'Note (optional): their main point in one sentence',
   submit: 'Submit score',
@@ -232,6 +266,9 @@ export const DEFAULT_CONFIG: Round1Config = {
     noteMaxLen: 200,
     showWeights: true,
   },
+  home: { showGuide: true, showStatus: true, defaultLang: 'en' },
+  guide: structuredClone(DEFAULT_GUIDE),
+  viewer: { enabled: true },
   texts: { ...DEFAULT_TEXTS },
   limits: { maxEntries: 500, maxJudges: 100, maxText: 200, maxUrl: 500, pinLength: 6, sessionDays: 365, loginMaxFailures: 20, loginGlobalMaxFailures: 500, loginWindowMinutes: 15 },
   timing: { syncMs: 4000, pollMs: 8000, requestTimeoutMs: 8000, tokenCheckMs: 30000 },
