@@ -45,3 +45,12 @@ describe('screens read their strings from the configuration', () => {
     expect(after.texts.loginTitle).toBe('Type your code')
   })
 })
+
+describe('deadline in Malaysia time', () => {
+  it('shows the UTC deadline as MYT (UTC+8)', async () => {
+    const { toMyt } = await import('./logic')
+    expect(toMyt('2026-12-08T04:00:00Z')).toBe('2026-12-08 12:00 MYT')
+    expect(toMyt('2026-12-08T20:30:00Z')).toBe('2026-12-09 04:30 MYT')
+    expect(toMyt('')).toBe('')
+  })
+})

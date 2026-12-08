@@ -1,5 +1,6 @@
 // Operator "Settings" tab: typed forms for the whole Round 1 configuration, a rubric editor with a live
 // weight preview, JSON export/import with inline validation errors, and reset to defaults.
+import { toMyt } from './logic'
 import { useMemo, useState } from 'react'
 import { download } from '../ui/download'
 import type { Round1Api } from './api'
@@ -70,6 +71,7 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
     <label className="set-field">
       <span>{label} (UTC)</span>
       <input type="datetime-local" value={toLocal(draft[key])} onChange={(e) => set([key], fromLocal(e.target.value))} />
+      {toMyt(draft[key]) && <small>{toMyt(draft[key])}</small>}
       {errAt([key]) && <small className="field-error" role="alert">{errAt([key])}</small>}
     </label>
   )
