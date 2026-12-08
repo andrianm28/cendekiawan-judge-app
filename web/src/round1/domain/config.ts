@@ -209,6 +209,45 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       }
     }
   }
+  // Added later: a stored configuration without these sections keeps the defaults.
+  const bool = (o: Obj, k: string, path: string): boolean | undefined => {
+    if (o[k] === undefined) return undefined
+    if (typeof o[k] !== 'boolean') { err(`${path}${k}`, 'Must be true or false'); return undefined }
+    return o[k] as boolean
+  }
+  const teamFeedback = { ...DEFAULT_CONFIG.teamFeedback }
+  const tf = optSection('teamFeedback')
+  if (tf) {
+    for (const k of Object.keys(tf)) if (!(k in DEFAULT_CONFIG.teamFeedback)) err(`teamFeedback.${k}`, 'Unknown field')
+    teamFeedback.enabled = bool(tf, 'enabled', 'teamFeedback.') ?? teamFeedback.enabled
+    teamFeedback.required = bool(tf, 'required', 'teamFeedback.') ?? teamFeedback.required
+    if (tf.label !== undefined) teamFeedback.label = text(tf, 'label', 'teamFeedback.', { max: 120 })
+    if (tf.placeholder !== undefined) teamFeedback.placeholder = text(tf, 'placeholder', 'teamFeedback.', { optional: true, max: 300 })
+    if (tf.maxLen !== undefined) teamFeedback.maxLen = int(tf, 'maxLen', 'teamFeedback.', 1, 5000)
+  }
+  const appFeedback = structuredClone(DEFAULT_CONFIG.appFeedback)
+  const af = optSection('appFeedback')
+  if (af) {
+    for (const k of Object.keys(af)) if (!(k in DEFAULT_CONFIG.appFeedback)) err(`appFeedback.${k}`, 'Unknown field')
+    appFeedback.enabled = bool(af, 'enabled', 'appFeedback.') ?? appFeedback.enabled
+    for (const k of ['buttonLabel', 'title', 'thanks'] as const) if (af[k] !== undefined) appFeedback[k] = text(af, k, 'appFeedback.', { max: k === 'thanks' ? 300 : 80 })
+    if (af.placeholder !== undefined) appFeedback.placeholder = text(af, 'placeholder', 'appFeedback.', { optional: true, max: 300 })
+    if (af.maxLen !== undefined) appFeedback.maxLen = int(af, 'maxLen', 'appFeedback.', 1, 10000)
+    if (af.categories !== undefined) {
+      const cats = af.categories
+      if (!Array.isArray(cats) || cats.length < 1 || cats.length > 12) err('appFeedback.categories', 'Must be a list of 1 to 12 categories')
+      else {
+        appFeedback.categories = cats.map((x: unknown, i: number) => {
+          const o = isObj(x) ? x : {}
+          const id = text(o, 'id', `appFeedback.categories[${i}].`, { max: 30 })
+          if (id && !ID.test(id)) err(`appFeedback.categories[${i}].id`, 'Lower-case letters, digits, - and _')
+          return { id, name: text(o, 'name', `appFeedback.categories[${i}].`, { max: 40 }) }
+        })
+        if (new Set(appFeedback.categories.map((x) => x.id)).size !== appFeedback.categories.length) err('appFeedback.categories', 'Category ids must be unique')
+      }
+    }
+  }
+
   const gd = optSection('guide')
   const guide = structuredClone(DEFAULT_CONFIG.guide)
   if (gd) {
@@ -271,7 +310,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
-      home, guide, viewer, tour, texts, limits, timing, csv: { filename, headers },
+      home, guide, viewer, tour, teamFeedback, appFeedback, texts, limits, timing, csv: { filename, headers },
     },
   }
 }
@@ -309,3 +348,18 @@ export function withDefaults(c: Round1Config): Round1Config {
 
 export const stageOf = (c: Round1Config, id: string): StageConfig | undefined => c.stages.find((s) => s.id === id)
 export { defaultConfig }
+
+/**
+ * A stored configuration saved before a section, text or CSV header existed lacks it: fill the defaults.
+ * Everything the operator saved wins; only missing pieces are added. Pure.
+ */
+export function withFeedbackDefaults(c: Round1Config): Round1Config {
+  const d = defaultConfig()
+  return {
+    ...c,
+    teamFeedback: { ...d.teamFeedback, ...c.teamFeedback },
+    appFeedback: { ...d.appFeedback, ...c.appFeedback },
+    texts: { ...d.texts, ...c.texts },
+    csv: { ...c.csv, headers: { ...d.csv.headers, ...c.csv?.headers } },
+  }
+}

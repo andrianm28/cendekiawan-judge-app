@@ -6,12 +6,12 @@ import { conflictsIn, planAssignments } from './domain/assignment'
 import { changedSections, publicConfig, scoringChanged, validateConfig } from './domain/config'
 import { defaultConfig, type Round1Config } from './domain/defaults'
 import { DEMO_ADMIN_PIN, DEMO_ENTRIES, DEMO_JUDGES, demoPin } from './demo'
-import { round1Csv } from './domain/exportCsv'
+import { feedbackCsv, round1Csv } from './domain/exportCsv'
 import { computeResults } from './domain/results'
 import { isCompleteSheet } from './domain/rubric'
 import { fmt } from './domain/text'
 import {
-  ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
+  ApiError, type AdminState, type AppFeedback, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
   type R1Judge, type SheetBody, type SheetRecord, type StageStatus, type StoredConfig,
 } from './types'
 
@@ -29,6 +29,7 @@ interface Db {
   absent: Set<string>
   epoch: string
   audit: AuditEntry[]
+  feedback: AppFeedback[]
   pins: Record<string, string>
 }
 
@@ -38,7 +39,7 @@ const fresh = (): Db => {
   const config = defaultConfig()
   const db: Db = {
     config: { version: 0, updatedAt: '', config }, entries: SEED_ENTRIES, judges: SEED_JUDGES, stages: {},
-    sheets: new Map(), absent: new Set(), epoch: String(Date.now()), audit: [],
+    sheets: new Map(), absent: new Set(), epoch: String(Date.now()), audit: [], feedback: [],
     pins: Object.fromEntries(SEED_JUDGES.map((j, i) => [demoPin(i), j.id])),
   }
   const s1 = config.stages[0]
@@ -142,8 +143,11 @@ class MockApi implements Round1Api {
     if (sd.locked) throw this.lockedError(stageId)
     if (this.db.absent.has(judge.id)) return fail(423, 'absent', this.cfg.texts.absentBanner)
     if (cur && body.version <= cur.version) return fail(409, 'stale', 'A newer version exists', cur)
+    const fb = this.cfg.teamFeedback
+    if (body.feedback !== undefined && body.feedback.length > fb.maxLen) return fail(400, 'bad_score', 'Invalid score sheet')
+    if (body.status === 'submitted' && fb.enabled && fb.required && !(body.feedback ?? cur?.feedback ?? '').trim()) return fail(400, 'feedback_required', `${fb.label} is required to submit`)
     if (body.status === 'submitted' && !isCompleteSheet(this.cfg.rubric, body.sheet)) return fail(400, 'incomplete', `Score all ${this.cfg.rubric.criteria.length} criteria before submitting`)
-    const rec: SheetRecord = { stageId, entryId, judgeId: judge.id, sheet: body.sheet, note: body.note, status: body.status, version: body.version, updatedAt: new Date().toISOString() }
+    const rec: SheetRecord = { stageId, entryId, judgeId: judge.id, sheet: body.sheet, note: body.note, feedback: this.cfg.teamFeedback.enabled ? (body.feedback ?? cur?.feedback ?? '') : (cur?.feedback ?? ''), status: body.status, version: body.version, updatedAt: new Date().toISOString() }
     this.db.sheets.set(key(stageId, judge.id, entryId), rec)
     return rec
   }
@@ -218,12 +222,12 @@ class MockApi implements Round1Api {
     this.log(absent ? 'absent' : 'present', { judgeId })
     return { absent: [...d.absent], problems: [] }
   }
-  async correctScore(stageId: string, judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'status'> & { reason: string }) {
+  async correctScore(stageId: string, judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'feedback' | 'status'> & { reason: string }) {
     this.admin()
     this.entriesOf(stageId)
     if (!body.reason.trim()) fail(400, 'reason', 'A reason is required')
     const cur = this.db.sheets.get(key(stageId, judgeId, entryId))
-    const rec: SheetRecord = { stageId, entryId, judgeId, sheet: body.sheet, note: body.note, status: body.status, version: (cur?.version ?? 0) + 1, updatedAt: new Date().toISOString() }
+    const rec: SheetRecord = { stageId, entryId, judgeId, sheet: body.sheet, note: body.note, feedback: body.feedback ?? cur?.feedback ?? '', status: body.status, version: (cur?.version ?? 0) + 1, updatedAt: new Date().toISOString() }
     this.db.sheets.set(key(stageId, judgeId, entryId), rec)
     this.log('correct_score', { stage: stageId, judgeId, entryId, reason: body.reason })
     return rec
@@ -264,8 +268,26 @@ class MockApi implements Round1Api {
   async exportCsv(stageId: string) {
     this.admin()
     const sd = stageDb(this.db, stageId)
-    return round1Csv(this.cfg.csv, this.cfg.rubric, this.entriesOf(stageId), this.db.judges, sd.assignments, this.sheetsOf(stageId), this.resultsOf(stageId))
+    return round1Csv(this.cfg.csv, this.cfg.rubric, this.entriesOf(stageId), this.db.judges, sd.assignments, this.sheetsOf(stageId), this.resultsOf(stageId), this.cfg.teamFeedback.enabled)
   }
+  async sendFeedback(body: { id: string; category: string; text: string; screen: string; device: string }): Promise<AppFeedback> {
+    const { judge } = this.who()
+    if (!judge) return fail(403, 'forbidden', 'Judges only')
+    const f = this.cfg.appFeedback
+    if (!f.enabled) return fail(403, 'feedback_off', 'Feedback is switched off')
+    const text = body.text.trim()
+    if (!f.categories.some((c) => c.id === body.category) || !text || text.length > f.maxLen) return fail(400, 'bad_feedback', 'Invalid feedback')
+    const same = this.db.feedback.find((x) => x.id === body.id)
+    if (same) return same
+    const row: AppFeedback = { id: body.id, judgeId: judge.id, judgeName: judge.name, at: new Date().toISOString(), category: body.category, screen: body.screen, text, device: body.device }
+    this.db.feedback.push(row)
+    return row
+  }
+  async listFeedback() {
+    const w = this.who()
+    return this.db.feedback.filter((x) => w.role === 'admin' || x.judgeId === w.judge?.id).sort((a, b) => b.at.localeCompare(a.at))
+  }
+  async feedbackCsv() { this.admin(); return feedbackCsv(await this.listFeedback(), this.cfg.appFeedback.categories) }
   async audit() { this.admin(); return this.db.audit }
   async reset(confirm: string) {
     this.admin()
@@ -273,7 +295,7 @@ class MockApi implements Round1Api {
     const phrase = anyLocked ? this.cfg.texts.resetLockedPhrase : this.cfg.texts.resetPhrase
     if (confirm !== phrase) fail(400, 'confirm_required', `Type ${phrase} to confirm`)
     const config = this.db.config
-    Object.assign(this.db, fresh(), { config })
+    Object.assign(this.db, fresh(), { config, feedback: this.db.feedback }) // app feedback survives a score reset
     this.db.stages = {}
     return { epoch: this.db.epoch }
   }

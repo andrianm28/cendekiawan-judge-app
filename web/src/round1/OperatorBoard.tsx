@@ -7,14 +7,15 @@ import { hasConflict } from './domain/assignment'
 import { fmt } from './domain/text'
 import { adminProgress, finalOf } from './logic'
 import { RubricForm } from './RubricForm'
+import type { AppFeedback } from './types'
 import { SettingsTab } from './SettingsTab'
 import {
   ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type Results, type SheetRecord,
   type StageStatus, type StoredConfig,
 } from './types'
 
-type Tab = 'overview' | 'results' | 'assign' | 'scores' | 'import' | 'audit' | 'settings'
-const TAB_IDS: Tab[] = ['overview', 'results', 'assign', 'scores', 'import', 'audit', 'settings']
+type Tab = 'overview' | 'results' | 'assign' | 'scores' | 'import' | 'feedback' | 'audit' | 'settings'
+const TAB_IDS: Tab[] = ['overview', 'results', 'assign', 'scores', 'import', 'feedback', 'audit', 'settings']
 
 /** A clear message for the refusals the operator can act on. */
 function describe(e: unknown, lockedText: string): string {
@@ -67,9 +68,9 @@ export function OperatorBoard({ api, onLogout, onConfig }: { api: Round1Api; onL
 
   const tabName = (id: Tab) => ({
     overview: t('tabProgress'), results: t('tabResults', { n: stage?.cutN ?? c.stages.find((s) => s.id === stageId)?.cutN ?? '' }),
-    assign: t('tabAssign'), scores: t('tabScores'), import: t('tabImport'), audit: t('tabAudit'), settings: t('tabSettings'),
+    assign: t('tabAssign'), scores: t('tabScores'), import: t('tabImport'), feedback: t('tabFeedback'), audit: t('tabAudit'), settings: t('tabSettings'),
   })[id]
-  const stageBound = tab !== 'settings' && tab !== 'import' && tab !== 'audit'
+  const stageBound = tab !== 'settings' && tab !== 'import' && tab !== 'audit' && tab !== 'feedback'
 
   return (
     <div className="screen wide r1">
@@ -99,6 +100,7 @@ export function OperatorBoard({ api, onLogout, onConfig }: { api: Round1Api; onL
       </nav>
       {tab === 'settings' && <SettingsTab api={api} act={act} onConfig={onConfig} />}
       {tab === 'import' && <ImportTab act={act} api={api} locked={stages.some((s) => s.locked)} />}
+      {tab === 'feedback' && <AppFeedbackTab api={api} act={act} />}
       {tab === 'audit' && <AuditTab api={api} stages={stages} />}
       {stageBound && stage && !stage.open && <NotOpen api={api} stages={stages} stage={stage} act={act} />}
       {stageBound && (stage?.open ?? true) && (!state || !results ? <p className="muted">Loading…</p> : (
@@ -209,6 +211,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
             ))}
           </tbody></table>
       </section>
+      <TeamFeedbackList state={state} results={results} />
       <section className="card">
         <h2>Incomplete</h2>
         {results.incomplete.length === 0 ? <p className="muted">None.</p> : (
@@ -278,14 +281,14 @@ function ScoresTab({ state, act, api, stageId }: TabProps & { stageId: string })
     return (
       <section className="card">
         <h2>Correct {judge(edit.judgeId)} on {entry(edit.entryId)}</h2>
-        <RubricForm sheet={draft.sheet} note={draft.note} disabled={false}
+        <RubricForm sheet={draft.sheet} note={draft.note} feedback={draft.feedback ?? ''} disabled={false} onFeedback={(feedback) => setDraft({ ...draft, feedback })}
           onPick={(k, l) => setDraft({ ...draft, sheet: { ...draft.sheet, [k]: l } })} onNote={(note) => setDraft({ ...draft, note })} />
         <label className="reason">Reason (required, goes in the audit log)
           <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <div className="row">
           <button className="secondary" onClick={() => setEdit(null)}>Cancel</button>
           <button className="primary compact" disabled={!reason.trim() || (draft.status === 'submitted' && finalOf(c.rubric, draft.sheet) === null)}
-            onClick={() => void act(() => api.correctScore(stageId, edit.judgeId, edit.entryId, { sheet: draft.sheet, note: draft.note, status: draft.status, reason: reason.trim() })).then(() => { setEdit(null); setReason('') })}>
+            onClick={() => void act(() => api.correctScore(stageId, edit.judgeId, edit.entryId, { sheet: draft.sheet, note: draft.note, feedback: draft.feedback ?? '', status: draft.status, reason: reason.trim() })).then(() => { setEdit(null); setReason('') })}>
             Save correction
           </button>
         </div>
@@ -366,6 +369,66 @@ function AuditTab({ api, stages }: { api: Round1Api; stages: StageStatus[] }) {
       )}
       {!log ? <p className="muted">Loading…</p> : shown.length === 0 ? <p className="muted">Nothing yet.</p> : (
         <ul className="audit">{[...shown].reverse().map((a, i) => <li key={i}><time>{a.at.slice(0, 19).replace('T', ' ')}</time> <strong>{a.actor}</strong> {a.action} <span className="muted small">{JSON.stringify(a.detail)}</span></li>)}</ul>
+      )}
+    </section>
+  )
+}
+
+/** Per-team feedback from every judge, in ranking order. Read-only; it never enters a score. */
+function TeamFeedbackList({ state, results }: { state: AdminState; results: Results }) {
+  const { c, t } = useCfg()
+  const judge = (id: string) => state.judges.find((j) => j.id === id)?.name ?? id
+  const order = [...results.ranked, ...results.incomplete].map((r) => r.entryId)
+  const rows = order.map((id) => ({
+    entry: state.entries.find((e) => e.id === id),
+    items: state.sheets.filter((s) => s.entryId === id && (s.feedback ?? '').trim()),
+  })).filter((r) => r.entry && r.items.length > 0)
+  if (!c.teamFeedback.enabled && rows.length === 0) return null
+  return (
+    <section className="card" aria-label={t('teamFeedbackResults')}>
+      <h2>{t('teamFeedbackResults')}</h2>
+      {rows.length === 0 ? <p className="muted">{t('teamFeedbackNone')}</p> : rows.map(({ entry, items }) => (
+        <div key={entry!.id} className="fb-team">
+          <strong>{entry!.appName}</strong> <span className="muted small">{entry!.teamName}</span>
+          <ul className="fb-list">
+            {items.map((s) => (
+              <li key={s.judgeId}><span className="muted small">{judge(s.judgeId)}{s.status === 'draft' ? ' (draft)' : ''}</span><p>{s.feedback}</p></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+/** App feedback from all judges: filter by category, download as CSV. */
+function AppFeedbackTab({ api, act }: { api: Round1Api; act: Act }) {
+  const { c, t } = useCfg()
+  const [rows, setRows] = useState<AppFeedback[] | null>(null)
+  const [cat, setCat] = useState('')
+  useEffect(() => { void api.listFeedback().then(setRows).catch(() => setRows([])) }, [api])
+  const catName = (id: string) => c.appFeedback.categories.find((x) => x.id === id)?.name ?? id
+  const shown = (rows ?? []).filter((r) => !cat || r.category === cat)
+  return (
+    <section className="card">
+      <h2>{t('appFeedbackOperatorTitle')}</h2>
+      <div className="row">
+        <label>{t('appFeedbackCategory')} <select value={cat} onChange={(e) => setCat(e.target.value)}>
+          <option value="">{t('appFeedbackAll')}</option>
+          {c.appFeedback.categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select></label>
+        <button className="secondary" onClick={() => void act(async () => download('round1-app-feedback.csv', await api.feedbackCsv()))}>{t('appFeedbackDownload')}</button>
+      </div>
+      {!rows ? <p className="muted">Loading…</p> : shown.length === 0 ? <p className="muted">{t('teamFeedbackNone')}</p> : (
+        <ul className="fb-list">
+          {shown.map((r) => (
+            <li key={r.id}>
+              <span className="muted small">{r.at.slice(0, 16).replace('T', ' ')} UTC · {r.judgeName} · {catName(r.category)} · {r.screen || '-'}</span>
+              <p>{r.text}</p>
+              <span className="muted small fb-device">{r.device}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

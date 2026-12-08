@@ -51,13 +51,13 @@ export function judgeStatus(rubric: Rubric, entries: Entry[], sheets: LocalSheet
 }
 
 /** A judge's edit: bumps the version, marks it unsynced; changing a submitted sheet makes it a draft again. */
-export function applyEdit(prev: LocalSheet | undefined, change: { sheet?: R1PartialSheet; note?: string; status?: 'draft' | 'submitted' }): LocalSheet {
-  const base: LocalSheet = prev ?? { sheet: {}, note: '', status: 'draft', version: 0, synced: true }
+export function applyEdit(prev: LocalSheet | undefined, change: { sheet?: R1PartialSheet; note?: string; feedback?: string; status?: 'draft' | 'submitted' }): LocalSheet {
+  const base: LocalSheet = prev ?? { sheet: {}, note: '', feedback: '', status: 'draft', version: 0, synced: true }
   const status = change.status ?? (base.status === 'submitted' ? 'draft' : base.status)
-  return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, status, version: base.version + 1, synced: false }
+  return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, feedback: change.feedback ?? base.feedback ?? '', status, version: base.version + 1, synced: false }
 }
 
-const fromServer = (r: SheetRecord): LocalSheet => ({ sheet: r.sheet, note: r.note, status: r.status, version: r.version, synced: true })
+const fromServer = (r: SheetRecord): LocalSheet => ({ sheet: r.sheet, note: r.note, feedback: r.feedback ?? '', status: r.status, version: r.version, synced: true })
 
 /**
  * Merge the server's sheets into the device's. Rules:

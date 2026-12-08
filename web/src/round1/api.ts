@@ -3,7 +3,7 @@ import { createMockApi } from './mockApi'
 import { DEFAULT_CONFIG } from './domain/defaults'
 import {
   ApiError, type AdminState, type AssignmentSaved, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
-  type PublicConfig, type R1Judge, type Results, type SheetBody, type SheetRecord, type StageStatus, type StoredConfig,
+  type AppFeedback, type PublicConfig, type R1Judge, type Results, type SheetBody, type SheetRecord, type StageStatus, type StoredConfig,
 } from './types'
 
 export const R1_API_URL: string | undefined = import.meta.env.VITE_API_URL || undefined
@@ -35,7 +35,7 @@ export interface Round1Api {
   /** 409 conflict | has_sheet. */
   setAssignment(stageId: string, entryId: string, judgeIds: string[]): Promise<AssignmentSaved>
   setAbsent(judgeId: string, absent: boolean): Promise<unknown>
-  correctScore(stageId: string, judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'status'> & { reason: string }): Promise<SheetRecord>
+  correctScore(stageId: string, judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'feedback' | 'status'> & { reason: string }): Promise<SheetRecord>
   setLocked(stageId: string, locked: boolean): Promise<unknown>
   /** Pick the entries that go on from a tie across the cut line (exactly cutLine.slots of the tied ones). */
   resolveTie(stageId: string, keep: string[]): Promise<Results>
@@ -43,6 +43,12 @@ export interface Round1Api {
   openStage(stageId: string, force?: boolean): Promise<{ stageId: string; shortlist: string[] }>
   exportCsv(stageId: string): Promise<string>
   audit(): Promise<AuditEntry[]>
+  /** Judge: send feedback about the app (idempotent by id). 403 feedback_off, 400 bad_feedback. */
+  sendFeedback(body: { id: string; category: string; text: string; screen: string; device: string }): Promise<AppFeedback>
+  /** Judge: own app feedback. Admin: all of it. Newest first. */
+  listFeedback(): Promise<AppFeedback[]>
+  /** Admin: app feedback as CSV. */
+  feedbackCsv(): Promise<string>
   /** The reset phrase from the configuration's texts (the locked one once any stage is locked). */
   reset(confirm: string): Promise<unknown>
   /** A copy of this client carrying the session token. */
@@ -107,7 +113,7 @@ export class HttpRound1Api implements Round1Api {
   setAssignment = (stageId: string, entryId: string, judgeIds: string[]) =>
     this.call<AssignmentSaved>('PUT', `${this.stage(stageId)}/assignments/${encodeURIComponent(entryId)}`, { judgeIds })
   setAbsent = (judgeId: string, absent: boolean) => this.call('POST', `/admin/judges/${encodeURIComponent(judgeId)}/absent`, { absent })
-  correctScore = (stageId: string, judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'status'> & { reason: string }) =>
+  correctScore = (stageId: string, judgeId: string, entryId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'feedback' | 'status'> & { reason: string }) =>
     this.call<SheetRecord>('PUT', `${this.stage(stageId)}/scores/${encodeURIComponent(judgeId)}/${encodeURIComponent(entryId)}`, body)
   setLocked = (stageId: string, locked: boolean) => this.call('POST', `${this.stage(stageId)}/lock`, { locked })
   resolveTie = (stageId: string, keep: string[]) => this.call<Results>('POST', `${this.stage(stageId)}/resolve`, { keep })
@@ -119,6 +125,13 @@ export class HttpRound1Api implements Round1Api {
   }
   audit = () => this.call<AuditEntry[]>('GET', '/admin/audit')
   reset = (confirm: string) => this.call('POST', '/admin/reset', { confirm })
+  sendFeedback = (body: { id: string; category: string; text: string; screen: string; device: string }) => this.call<AppFeedback>('POST', '/feedback', body)
+  listFeedback = () => this.call<AppFeedback[]>('GET', '/feedback')
+  feedbackCsv = async () => {
+    const res = await this.raw('GET', '/admin/feedback.csv')
+    if (!res.ok) throw new ApiError(res.status, 'error', res.statusText)
+    return res.text()
+  }
 }
 
 /** The real client when VITE_API_URL is set, else the in-memory mock (demo PINs: see ./demo.ts). */

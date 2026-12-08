@@ -2,9 +2,9 @@
 // is defined once in ./domain/types.ts, shared with the API; this file adds only what the client needs.
 import type { PublicConfig, StoredConfig } from './domain/config'
 import type { Round1Config } from './domain/defaults'
-import type { Entry, Judge, Results, ResultRow, Sheet, StoredSheet, AssignmentPlan, R1Category } from './domain/types'
+import type { AppFeedback, Entry, Judge, Results, ResultRow, Sheet, StoredSheet, AssignmentPlan, R1Category } from './domain/types'
 
-export type { Entry, Results, R1Category, PublicConfig, StoredConfig, Round1Config }
+export type { AppFeedback, Entry, Results, R1Category, PublicConfig, StoredConfig, Round1Config }
 
 /** One stage as the server reports it (GET /r1/stages). */
 export interface StageStatus { id: string; name: string; open: boolean; locked: boolean; cutN: number; kPerEntry: number }

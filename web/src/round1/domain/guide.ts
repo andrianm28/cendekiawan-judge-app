@@ -37,6 +37,13 @@ export const DEFAULT_GUIDE: Record<GuideLang, GuideSection[]> = {
       ].join('\n'),
     },
     {
+      title: 'Feedback',
+      body: [
+        '- Under the criteria: an optional box for feedback about the team. It does not change your score. Only the organisers read it.',
+        '- Bug, confusing screen or idea about this app? Tap the feedback button at the top of any screen. It also works offline.',
+      ].join('\n'),
+    },
+    {
       title: 'Change a score',
       body: [
         'Before the round is locked: open the team, tap a new level, then press Submit score again.',

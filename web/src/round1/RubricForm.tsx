@@ -4,12 +4,15 @@ import type { Level, R1PartialSheet } from './domain/types'
 const LEVELS: Level[] = [1, 2, 3, 4]
 
 /** The configured criteria x levels 1-4 with level descriptions, plus the optional one-sentence note. */
-export function RubricForm({ sheet, note, disabled, onPick, onNote, onInfo }: {
+export function RubricForm({ sheet, note, feedback = '', disabled, onPick, onNote, onFeedback, onInfo }: {
   sheet: R1PartialSheet
   note: string
+  /** The optional per-team feedback text; the box shows only when onFeedback is given and the setting is on. */
+  feedback?: string
   disabled: boolean
   onPick: (key: string, level: Level) => void
   onNote: (note: string) => void
+  onFeedback?: (text: string) => void
   /** Open the scoring guide popup of a criterion. */
   onInfo?: (key: string) => void
 }) {
@@ -53,6 +56,14 @@ export function RubricForm({ sheet, note, disabled, onPick, onNote, onInfo }: {
           <span>{t('noteLabel')}</span>
           <input type="text" value={note} disabled={disabled} maxLength={noteMaxLen} onChange={(e) => onNote(e.target.value)} />
         </label>
+      )}
+      {onFeedback && c.teamFeedback.enabled && (
+        <section className="card team-feedback" data-tour="feedback">
+          <label htmlFor="r1-team-feedback"><b>{c.teamFeedback.label}</b>{c.teamFeedback.required && <span aria-hidden="true"> *</span>}</label>
+          <textarea id="r1-team-feedback" rows={4} value={feedback} disabled={disabled} maxLength={c.teamFeedback.maxLen}
+            placeholder={c.teamFeedback.placeholder} required={c.teamFeedback.required} onChange={(e) => onFeedback(e.target.value)} />
+          <span className="muted small">{t('teamFeedbackCount', { n: feedback.length, max: c.teamFeedback.maxLen })}</span>
+        </section>
       )}
     </>
   )

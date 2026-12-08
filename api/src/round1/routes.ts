@@ -10,6 +10,9 @@
 //   PUT  /r1/admin/import                   { entries, judges, force? } replaces the roster; PINs returned once
 //        add keepJudges:true (and no judges) to replace teams only; judges and PINs stay
 //   POST /r1/admin/judges/{judgeId}/absent  { absent }
+//   POST /r1/feedback                       judge sends { id, category, text, screen, device } about the app
+//   GET  /r1/feedback                       judge: own app feedback; admin: all of it
+//   GET  /r1/admin/feedback.csv
 //   GET  /r1/admin/audit
 //   POST /r1/admin/reset                    { confirm }
 //   GET  /r1/admin/stages/{stage}/results   ranking, incomplete, cutLine, shortlist
@@ -82,6 +85,14 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
         return json(200, await service.importRoster(session, body))
       case 'POST /admin/judges/:/absent':
         return json(200, await service.setJudgeAbsent(session, parts[2], body.absent === true))
+      case 'POST /feedback':
+        return json(200, await service.sendFeedback(session, body))
+      case 'GET /feedback':
+        return json(200, await service.listFeedback(session))
+      case 'GET /admin/feedback.csv': {
+        const csv = await service.feedbackCsv(session)
+        return { statusCode: 200, headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${csv.filename}"` }, body: csv.body }
+      }
       case 'GET /admin/audit':
         return json(200, await service.listAudit(session))
       case 'POST /admin/reset':

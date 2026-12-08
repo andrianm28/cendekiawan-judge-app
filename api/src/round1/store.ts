@@ -3,7 +3,7 @@
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb'
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
 import { randomUUID } from 'node:crypto'
-import type { Assignments, Entry, Judge, StoredSheet } from '../../../web/src/round1/domain/types'
+import type { AppFeedback, Assignments, Entry, Judge, StoredSheet } from '../../../web/src/round1/domain/types'
 import type { StoredConfig } from '../../../web/src/round1/domain/config'
 import type { AuditEntry, LoginFailures } from '../store'
 
@@ -47,6 +47,10 @@ export interface R1Store {
   getLoginFailures(key: string): Promise<LoginFailures | undefined>
   putLoginFailures(key: string, f: LoginFailures): Promise<void>
 
+  /** App feedback from judges. Not touched by resetEventData: it is not event data. Idempotent by id. */
+  putFeedback(f: AppFeedback): Promise<void>
+  listFeedback(): Promise<AppFeedback[]>
+
   appendAudit(e: AuditEntry): Promise<void>
   listAudit(): Promise<AuditEntry[]>
 
@@ -66,6 +70,7 @@ export function memoryR1Store(): R1Store {
   const absent = new Set<string>()
   const failures = new Map<string, LoginFailures>()
   const audit: AuditEntry[] = []
+  const feedback = new Map<string, AppFeedback>()
   const archives = new Map<string, Record<string, unknown>>()
   let epoch: string | null = null
   const clone = <T>(x: T): T => structuredClone(x)
@@ -95,6 +100,8 @@ export function memoryR1Store(): R1Store {
     setLocked: async (st, l) => void stageRows.set(`locked#${st}`, l),
     getLoginFailures: async (k) => clone(failures.get(k)),
     putLoginFailures: async (k, f) => void failures.set(k, clone(f)),
+    putFeedback: async (f) => void feedback.set(f.id, clone(f)),
+    listFeedback: async () => [...feedback.values()].map(clone),
     appendAudit: async (e) => void audit.push(clone(e)),
     listAudit: async () => audit.map(clone),
     getEpoch: async () => epoch,
@@ -162,6 +169,8 @@ export function dynamoR1Store(table: string, client = DynamoDBDocumentClient.fro
     setLocked: (st, l) => put(STAGE, `locked#${st}`, l),
     getLoginFailures: (k) => get<LoginFailures>(META, k === 'global' ? 'wrong-pin-count' : `wrong-pin#${k}`),
     putLoginFailures: (k, f) => put(META, k === 'global' ? 'wrong-pin-count' : `wrong-pin#${k}`, f),
+    putFeedback: (f) => put('R1#FEEDBACK', f.id, f),
+    listFeedback: () => query<AppFeedback>('R1#FEEDBACK'),
     appendAudit: (e) => put('R1#AUDIT', `${e.at}#${randomUUID()}`, e),
     listAudit: () => query<AuditEntry>('R1#AUDIT'),
     getEpoch: async () => (await get<string>(META, 'epoch')) ?? null,

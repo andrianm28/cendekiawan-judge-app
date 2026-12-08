@@ -19,7 +19,7 @@ export class SheetStore {
     try { return (JSON.parse(this.kv.getItem(this.k) ?? 'null') as Saved | null) ?? { epoch: null, sheets: {} } } catch { return { epoch: null, sheets: {} } }
   }
   save(s: Saved) { try { this.kv.setItem(this.k, JSON.stringify(s)) } catch { /* storage full or private mode: the sheet stays in memory */ } }
-  edit(entryId: string, change: { sheet?: R1PartialSheet; note?: string; status?: 'draft' | 'submitted' }): LocalSheets {
+  edit(entryId: string, change: { sheet?: R1PartialSheet; note?: string; feedback?: string; status?: 'draft' | 'submitted' }): LocalSheets {
     const s = this.load()
     s.sheets = { ...s.sheets, [entryId]: applyEdit(s.sheets[entryId], change) }
     this.save(s)
@@ -68,7 +68,7 @@ export async function syncJudge(api: Round1Api, store: SheetStore, stageId: stri
     for (const id of waiting(merged.sheets)) {
       const mine = store.load().sheets[id] as LocalSheet
       try {
-        await api.saveScore(stageId, id, { sheet: mine.sheet, note: mine.note, status: mine.status, version: mine.version })
+        await api.saveScore(stageId, id, { sheet: mine.sheet, note: mine.note, feedback: mine.feedback ?? '', status: mine.status, version: mine.version })
         store.markSynced(id, mine.version)
       } catch (e) {
         if (!(e instanceof ApiError)) throw e

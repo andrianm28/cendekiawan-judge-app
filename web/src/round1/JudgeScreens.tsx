@@ -8,6 +8,7 @@ import { finalOf, judgeStatus, progress, queue, scoredCount, statusOf, type Loca
 import { Countdown, Guide, GuideVideo, StatusPanel } from './JudgeHome'
 import { CriterionGuideModal } from './CriterionGuide'
 import { HelpButton, Tour, useTour } from './Tour'
+import { FeedbackButton, FeedbackModal, useAppFeedback } from './AppFeedback'
 import { RubricForm } from './RubricForm'
 import { Viewer } from './Viewer'
 import { SheetStore, syncJudge, type SyncResult } from './sync'
@@ -81,6 +82,8 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
   const [guideKey, setGuideKey] = useState<string | null>(null)
   const [viewing, setViewing] = useState<'deck' | 'video' | null>(null)
   const [from, setFrom] = useState<string | null>(null)
+  const [fbOpen, setFbOpen] = useState(false)
+  const fb = useAppFeedback(api, judge.id, c.appFeedback.enabled, c.timing.syncMs)
   const locked = info?.locked === true || deadlineLocks(c, Date.now())
   const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
@@ -102,6 +105,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
     const s = sheets[entry.id]
     const sheet = s?.sheet ?? {}
     const submitted = s?.status === 'submitted'
+    const needFeedback = c.teamFeedback.enabled && c.teamFeedback.required && !(s?.feedback ?? '').trim()
     const complete = isCompleteSheet(rubric, sheet)
     const frozen = locked
     return (
@@ -113,15 +117,17 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
             <span className="sub">{entry.teamName} · {entry.university}</span>
           </div>
           <span data-tour="sync">{syncPill}</span>
+          <FeedbackButton onClick={() => setFbOpen(true)} />
           {c.tour.enabled && <HelpButton onClick={onHelp} />}
           <div className="final" aria-live="polite"><span className="final-num">{finalOf(rubric, sheet) ?? '–'}</span><span className="sub small">{t('scoreSuffix')}</span></div>
         </Header>
         <Countdown />
+        {fbOpen && <FeedbackModal state={fb} screen={`Team ${entry.id} (${entry.appName})`} onClose={() => setFbOpen(false)} />}
         {locked && <p className="banner">{lockedBanner}</p>}
         {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
         <Viewer entry={entry} open={viewing} onOpen={setViewing}
           returnTo={from ? { label: t('criterionGuideBack', { name: rubric.criteria.find((x) => x.key === from)?.name ?? '' }), onReturn: () => { const k = from; setFrom(null); setViewing(null); setGuideKey(k); document.getElementById(`crit-${k}`)?.scrollIntoView({ block: 'center' }) } } : null} />
-        <RubricForm sheet={sheet} note={s?.note ?? ''} disabled={frozen} onInfo={setGuideKey}
+        <RubricForm sheet={sheet} note={s?.note ?? ''} feedback={s?.feedback ?? ''} disabled={frozen} onInfo={setGuideKey} onFeedback={(feedback) => edit(entry.id, { feedback })}
           onPick={(k, l) => edit(entry.id, { sheet: { [k]: l } })} onNote={(note) => edit(entry.id, { note })} />
         {guideKey && rubric.criteria.find((x) => x.key === guideKey) && (
           <CriterionGuideModal criterion={rubric.criteria.find((x) => x.key === guideKey)!} entry={entry} onClose={() => setGuideKey(null)}
@@ -136,8 +142,8 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
           {submitted ? (
             <p className="muted submitted-note">{frozen ? t('submittedLockedNote') : t('submittedNote')}</p>
           ) : (
-            <button className="primary" disabled={!complete || frozen} onClick={() => edit(entry.id, { status: 'submitted' })}>
-              {complete ? t('submit') : t('scoreAll', { total, done: scoredCount(rubric, sheet) })}
+            <button className="primary" disabled={!complete || frozen || needFeedback} onClick={() => edit(entry.id, { status: 'submitted' })}>
+              {complete ? (needFeedback ? t('teamFeedbackRequired') : t('submit')) : t('scoreAll', { total, done: scoredCount(rubric, sheet) })}
             </button>
           )}
         </footer>
@@ -161,11 +167,13 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
       }>
         <div className="bar-title" />
         <span data-tour="sync">{syncPill}</span>
-        {c.tour.enabled && <HelpButton onClick={onHelp} />}
+        <FeedbackButton onClick={() => setFbOpen(true)} />
+          {c.tour.enabled && <HelpButton onClick={onHelp} />}
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>
       {switcher}
       <Countdown />
+      {fbOpen && <FeedbackModal state={fb} screen="Team list" onClose={() => setFbOpen(false)} />}
       {locked && <p className="banner">{lockedBanner}</p>}
       {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
       {c.home.showStatus && <StatusPanel status={judgeStatus(rubric, entries, sheets)} />}

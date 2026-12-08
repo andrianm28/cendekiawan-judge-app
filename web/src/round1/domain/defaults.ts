@@ -57,6 +57,10 @@ export interface Round1Config {
   viewer: { enabled: boolean }
   /** The guided tour: on/off and the steps. */
   tour: TourConfig
+  /** Optional free-text feedback about a team, below the criteria on each scoring sheet. Not part of the score. */
+  teamFeedback: { enabled: boolean; label: string; placeholder: string; maxLen: number; required: boolean }
+  /** The "Send feedback" button: feedback from judges about this app (bugs, confusing screens, ideas). */
+  appFeedback: { enabled: boolean; buttonLabel: string; title: string; placeholder: string; categories: { id: string; name: string }[]; maxLen: number; thanks: string }
   texts: Record<TextKey, string>
   limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginGlobalMaxFailures: number; loginWindowMinutes: number }
   timing: { syncMs: number; pollMs: number; requestTimeoutMs: number; tokenCheckMs: number }
@@ -141,6 +145,26 @@ export const DEFAULT_TEXTS = {
   statusNoDeadline: 'No scoring deadline is set.',
   statusTeams: 'My teams',
   rubricHint: "Score from the team's deck, demo video and app. Give the highest level whose whole description is met; if only part of a level is met, give the level below. Give 1 or 4 only when you can point to what earns it.",
+  tabFeedback: 'App feedback',
+  teamFeedbackRequired: 'Feedback for this team is required before you can submit.',
+  teamFeedbackCount: '{n} / {max}',
+  teamFeedbackResults: 'Judge feedback',
+  teamFeedbackNone: 'No feedback yet.',
+  appFeedbackCategory: 'Category',
+  appFeedbackScreen: 'Which screen (optional)',
+  appFeedbackText: 'Your feedback',
+  appFeedbackSend: 'Send',
+  appFeedbackCancel: 'Close',
+  appFeedbackSending: 'Sending…',
+  appFeedbackQueued: 'No connection. Your feedback is saved on this device and will be sent automatically.',
+  appFeedbackMine: 'Your earlier feedback',
+  appFeedbackNone: 'You have not sent any feedback yet.',
+  appFeedbackWaiting: 'Waiting to send',
+  appFeedbackDevice: 'Device details are attached automatically.',
+  appFeedbackAnother: 'Send more feedback',
+  appFeedbackOperatorTitle: 'App feedback from judges',
+  appFeedbackAll: 'All categories',
+  appFeedbackDownload: 'Download CSV',
   noteLabel: 'Note (optional): their main point in one sentence',
   submit: 'Submit score',
   scoreAll: 'Score all {total} criteria ({done}/{total})',
@@ -173,13 +197,13 @@ export const DEFAULT_TEXTS = {
 } as const
 export type TextKey = keyof typeof DEFAULT_TEXTS
 
-export const CSV_HEADER_KEYS = ['rank', 'entry', 'team', 'app', 'university', 'category', 'final', 'judgesDone', 'judgesTotal', 'judgeFinal', 'criterionAvg'] as const
+export const CSV_HEADER_KEYS = ['rank', 'entry', 'team', 'app', 'university', 'category', 'final', 'judgesDone', 'judgesTotal', 'judgeFinal', 'criterionAvg', 'teamFeedback'] as const
 export type CsvHeaderKey = (typeof CSV_HEADER_KEYS)[number]
 
 /** judgeFinal takes {name}; criterionAvg takes {key} and {name} of the criterion. */
 export const DEFAULT_CSV_HEADERS: Record<CsvHeaderKey, string> = {
   rank: 'Rank', entry: 'Entry', team: 'Team', app: 'App', university: 'University', category: 'Category', final: 'Final',
-  judgesDone: 'Judges done', judgesTotal: 'Judges total', judgeFinal: 'Final {name}', criterionAvg: 'Avg {key}',
+  judgesDone: 'Judges done', judgesTotal: 'Judges total', judgeFinal: 'Final {name}', criterionAvg: 'Avg {key}', teamFeedback: 'Judge feedback',
 }
 
 export const DEFAULT_CONFIG: Round1Config = {
@@ -302,6 +326,13 @@ export const DEFAULT_CONFIG: Round1Config = {
   guide: structuredClone(DEFAULT_GUIDE),
   viewer: { enabled: true },
   tour: structuredClone(DEFAULT_TOUR),
+  teamFeedback: { enabled: true, label: 'Feedback for this team', placeholder: 'Optional: what worked well and what could be better. Only the organisers read this. It does not change your score.', maxLen: 1000, required: false },
+  appFeedback: {
+    enabled: true, buttonLabel: 'Send feedback', title: 'Feedback about this app',
+    placeholder: 'Tell us what went wrong, what confused you, or what would help.',
+    categories: [{ id: 'bug', name: 'Bug' }, { id: 'confusing', name: 'Confusing' }, { id: 'suggestion', name: 'Suggestion' }, { id: 'other', name: 'Other' }],
+    maxLen: 2000, thanks: 'Thank you. Your feedback was sent to the organisers.',
+  },
   texts: { ...DEFAULT_TEXTS },
   limits: { maxEntries: 500, maxJudges: 100, maxText: 200, maxUrl: 500, pinLength: 6, sessionDays: 365, loginMaxFailures: 20, loginGlobalMaxFailures: 500, loginWindowMinutes: 15 },
   timing: { syncMs: 4000, pollMs: 8000, requestTimeoutMs: 8000, tokenCheckMs: 30000 },

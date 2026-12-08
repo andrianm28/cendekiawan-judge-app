@@ -38,6 +38,8 @@ export type SheetStatus = 'draft' | 'submitted'
 export interface Sheet {
   sheet: R1PartialSheet
   note: string
+  /** Optional free-text feedback about the team. Never part of the score. Absent on sheets saved before it existed. */
+  feedback?: string
   status: SheetStatus
   /** Must increase with every save (stale -> 409 with the current sheet). */
   version: number
@@ -97,3 +99,18 @@ export interface AssignmentPlan {
   problems: AssignmentProblem[]
 }
 
+
+/** Feedback from a judge about the judging app itself. Stored apart from the sheets. */
+export interface AppFeedback {
+  /** Made on the device (uuid), so a retry after a lost answer does not store it twice. */
+  id: string
+  judgeId: string
+  judgeName: string
+  at: string
+  category: string
+  /** Where the judge was, e.g. 'Team list' or 'Team E01'. */
+  screen: string
+  text: string
+  /** User agent and viewport, attached by the app. */
+  device: string
+}
