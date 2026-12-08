@@ -2,7 +2,7 @@
 // Everything event-specific (rubric, categories, stages, limits, texts) comes from the stored
 // configuration (web/src/round1/domain/config.ts), never from literals here. See ADR 0013.
 
-import { randomInt } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
 import { conflictsIn, planAssignments } from '../../../web/src/round1/domain/assignment'
 import {
   changedSections, publicConfig, scoringChanged, validateConfig, type PublicConfig, type StoredConfig,
@@ -26,6 +26,7 @@ const MAX_TITLE = 120
 const MAX_K = 20
 /** Any PIN (judge or operator) is 4 to 8 digits; the judge PIN length actually issued is limits.pinLength. */
 const PIN_RE = /^\d{4,8}$/
+const DEFAULT_GLOBAL_MAX_FAILURES = 500
 
 const publicJudge = ({ id, name, title, affiliation }: R1Judge): Judge => ({ id, name, title, affiliation })
 
@@ -99,25 +100,41 @@ export class Round1Service {
 
   // ---- auth ----
 
-  async login(pin: string) {
+  /**
+   * Wrong PINs are counted per source (the client IP) and, as a much higher backstop, for everyone.
+   * One device or one IP cannot pause the other judges. The operator PIN always works and clears both counters.
+   * shortcut: judges behind one shared NAT share a source counter; raise limits.loginMaxFailures if that bites.
+   */
+  async login(pin: string, source = 'unknown') {
     const cfg = await this.cfg()
     const windowMs = cfg.limits.loginWindowMinutes * 60_000
     const now = this.now().getTime()
-    const f = await this.store.getLoginFailures()
-    const open = f && now - f.since < windowMs ? f : { since: now, count: 0 }
-    if (open.count >= cfg.limits.loginMaxFailures) {
+    const srcKey = `src#${createHash('sha256').update(source).digest('hex').slice(0, 16)}`
+    const globalMax = cfg.limits.loginGlobalMaxFailures ?? DEFAULT_GLOBAL_MAX_FAILURES
+    const openOf = async (key: string) => {
+      const f = await this.store.getLoginFailures(key)
+      return f && now - f.since < windowMs ? f : { since: now, count: 0 }
+    }
+    const src = await openOf(srcKey)
+    const glob = await openOf('global')
+    const locked = src.count >= cfg.limits.loginMaxFailures ? src : glob.count >= globalMax ? glob : null
+    if (locked) {
       const admin = await this.store.getAdminPinHash()
       if (PIN_RE.test(pin) && admin && verifyPin(pin, admin)) {
-        await this.store.putLoginFailures({ since: now, count: 0 })
+        await this.store.putLoginFailures(srcKey, { since: now, count: 0 })
+        await this.store.putLoginFailures('global', { since: now, count: 0 })
         return this.checkPin(pin, cfg)
       }
-      const minutes = Math.ceil((open.since + windowMs - now) / 60000)
+      const minutes = Math.ceil((locked.since + windowMs - now) / 60000)
       throw new ApiError(429, 'too_many_tries', `Too many wrong PINs. Try again in ${minutes} min, or ask the operator.`)
     }
     try {
       return await this.checkPin(pin, cfg)
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'bad_pin') await this.store.putLoginFailures({ since: open.since, count: open.count + 1 })
+      if (e instanceof ApiError && e.code === 'bad_pin') {
+        await this.store.putLoginFailures(srcKey, { since: src.since, count: src.count + 1 })
+        await this.store.putLoginFailures('global', { since: glob.since, count: glob.count + 1 })
+      }
       throw e
     }
   }

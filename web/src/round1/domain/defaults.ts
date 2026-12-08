@@ -40,7 +40,7 @@ export interface Round1Config {
   stages: StageConfig[]
   rubric: { levelNames: [string, string, string, string]; criteria: CriterionConfig[]; noteMaxLen: number; showWeights: boolean }
   texts: Record<TextKey, string>
-  limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginWindowMinutes: number }
+  limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginGlobalMaxFailures: number; loginWindowMinutes: number }
   timing: { syncMs: number; pollMs: number; requestTimeoutMs: number; tokenCheckMs: number }
   csv: { filename: string; headers: Record<CsvHeaderKey, string> }
 }
@@ -225,7 +225,7 @@ export const DEFAULT_CONFIG: Round1Config = {
     showWeights: true,
   },
   texts: { ...DEFAULT_TEXTS },
-  limits: { maxEntries: 500, maxJudges: 100, maxText: 200, maxUrl: 500, pinLength: 6, sessionDays: 365, loginMaxFailures: 20, loginWindowMinutes: 15 },
+  limits: { maxEntries: 500, maxJudges: 100, maxText: 200, maxUrl: 500, pinLength: 6, sessionDays: 365, loginMaxFailures: 20, loginGlobalMaxFailures: 500, loginWindowMinutes: 15 },
   timing: { syncMs: 4000, pollMs: 8000, requestTimeoutMs: 8000, tokenCheckMs: 30000 },
   csv: { filename: 'round1-results.csv', headers: { ...DEFAULT_CSV_HEADERS } },
 }

@@ -66,7 +66,7 @@ Nothing about one event is hard-coded in the live app. The operator edits everyt
 | `awards.ranks[{id,name}]`, `announce`, `manual[{id,name}]` | Rank awards (rank 1 first; in overall mode the list length is N), MC order (`last-first` or `first-first`), awards decided by hand (People's Choice) |
 | `deliberation.windowText`, `startTime`, `endTime`, `tieBreaks` | Shown on the deliberation screen; `tieBreaks: false` never puts an exact tie to anyone |
 | `texts.*` | Every login, judge, stage and operator label in `web/src/event/texts.ts`, `{placeholders}` allowed, including the login hint and the reset phrases |
-| `limits.*` | `maxTeams`, `maxJudges`, `maxText`, `maxUrl`, `pinLength`, `sessionDays`, `loginMaxFailures`, `loginWindowMinutes`, `minPanel` (judges who must stay when one is marked absent) |
+| `limits.*` | `maxTeams`, `maxJudges`, `maxText`, `maxUrl`, `pinLength`, `sessionDays`, `loginMaxFailures`, `loginGlobalMaxFailures`, `loginWindowMinutes`, `minPanel` (judges who must stay when one is marked absent) |
 | `timing.*` | `syncMs` (tablet), `pollMs` (operator), `stageMs` (stage screen), `requestTimeoutMs`, `liveMs` (judge shown online) |
 | `csv.*` | `scoresFilename`, `resultsFilename`, `backupFilename` |
 
@@ -148,7 +148,7 @@ Nothing about the event is hard-coded in the Round 1 app. The operator edits eve
 | `texts.*` | Every judge, login and operator string, lock messages, link labels, tab names, reset phrases (`{placeholders}` allowed) | see `DEFAULT_TEXTS` |
 | `limits.maxEntries`, `maxJudges`, `maxText`, `maxUrl` | Import limits | 500, 100, 200, 500 |
 | `limits.pinLength`, `sessionDays` | Judge PIN digits (4-8); login validity | 6, 365 |
-| `limits.loginMaxFailures`, `loginWindowMinutes` | Wrong-PIN lockout | 20, 15 |
+| `limits.loginMaxFailures`, `loginGlobalMaxFailures`, `loginWindowMinutes` | Wrong-PIN lockout: per client IP, a much higher count for everyone together, and the window | 20, 500, 15 |
 | `timing.syncMs`, `pollMs`, `requestTimeoutMs`, `tokenCheckMs` | Judge sync, operator refresh, request timeout, session/config check (ms) | 4000, 8000, 8000, 30000 |
 | `csv.filename`, `csv.headers.*` | CSV file name and header labels (`{name}`, `{key}` placeholders) | round1-results.csv, Rank, Entry, ... |
 
