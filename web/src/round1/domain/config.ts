@@ -172,6 +172,13 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       if (typeof hm[k] !== 'boolean') err(`home.${k}`, 'Must be true or false')
       else home[k] = hm[k]
     }
+    // Optional: an https link (mp4, YouTube, Drive, Vimeo) or empty. Empty hides the card.
+    for (const [k, max] of [['guideVideoUrl', 500], ['guideVideoTitle', 80]] as const) {
+      if (hm[k] === undefined) continue
+      const v = text(hm, k, 'home.', { optional: true, max })
+      if (k === 'guideVideoUrl' && v && !/^https:\/\/[^\s/]+/i.test(v)) err('home.guideVideoUrl', 'Must be an https link, or empty')
+      home[k] = v
+    }
     // defaultLang is a legacy field (the guide is English only): accepted and dropped.
     for (const k of Object.keys(hm)) if (!(k in DEFAULT_CONFIG.home) && k !== 'defaultLang') err(`home.${k}`, 'Unknown field')
   }
@@ -285,6 +292,20 @@ export const changedSections = (a: Round1Config, b: Round1Config): string[] =>
 /** True when the judge deadline has passed and the operator chose to refuse scores after it. */
 export const deadlineLocks = (c: Pick<Round1Config, 'judgeDeadlineAt' | 'lockAtDeadline'>, now: number): boolean =>
   c.lockAtDeadline && c.judgeDeadlineAt !== '' && now >= Date.parse(c.judgeDeadlineAt)
+
+/**
+ * A stored configuration may predate newer keys. Fill every missing key from the defaults (texts, home,
+ * viewer, tour, guide, deadline fields) so an old configuration can never leave the app with undefined text.
+ */
+export function withDefaults(c: Round1Config): Round1Config {
+  const d = defaultConfig()
+  return {
+    ...c,
+    judgeDeadlineAt: c.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: c.lockAtDeadline ?? d.lockAtDeadline,
+    home: { ...d.home, ...c.home }, guide: c.guide ?? d.guide, viewer: { ...d.viewer, ...c.viewer }, tour: c.tour ?? d.tour,
+    texts: { ...d.texts, ...c.texts },
+  }
+}
 
 export const stageOf = (c: Round1Config, id: string): StageConfig | undefined => c.stages.find((s) => s.id === id)
 export { defaultConfig }

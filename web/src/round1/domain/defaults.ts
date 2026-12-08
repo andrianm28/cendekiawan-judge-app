@@ -50,7 +50,7 @@ export interface Round1Config {
   stages: StageConfig[]
   rubric: { levelNames: [string, string, string, string]; criteria: CriterionConfig[]; noteMaxLen: number; showWeights: boolean }
   /** What the judge's home screen and team page show. */
-  home: { showGuide: boolean; showStatus: boolean }
+  home: { showGuide: boolean; showStatus: boolean; guideVideoUrl: string; guideVideoTitle: string }
   /** The usage guide on the judge's home screen, one list of sections per language. */
   guide: Record<GuideLang, GuideSection[]>
   /** In-app viewer for each team's deck and video. Off: judges get only the open-in-new-tab links. */
@@ -130,6 +130,8 @@ export const DEFAULT_TEXTS = {
   guideTitle: 'How to use this app',
   guideShow: 'Show guide',
   guideHide: 'Hide guide',
+  guideVideoButton: 'Watch the 4-minute guide',
+  guideVideoHide: 'Hide the guide video',
   statusTitle: 'My scoring status',
   statusAssigned: 'Assigned',
   statusSubmittedCount: 'Submitted',
@@ -296,7 +298,7 @@ export const DEFAULT_CONFIG: Round1Config = {
     noteMaxLen: 200,
     showWeights: true,
   },
-  home: { showGuide: true, showStatus: true },
+  home: { showGuide: true, showStatus: true, guideVideoUrl: '', guideVideoTitle: '' },
   guide: structuredClone(DEFAULT_GUIDE),
   viewer: { enabled: true },
   tour: structuredClone(DEFAULT_TOUR),

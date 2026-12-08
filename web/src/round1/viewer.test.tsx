@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ConfigContext } from './config'
-import { validateConfig } from './domain/config'
+import { validateConfig, withDefaults } from './domain/config'
 import { defaultConfig } from './domain/defaults'
 import { deckEmbed, videoEmbed } from './domain/embed'
 import { DEFAULT_GUIDE } from './domain/guide'
 import { Viewer } from './Viewer'
-import { Guide, GuideBody, StatusPanel } from './JudgeHome'
+import { Guide, GuideBody, GuideVideo, StatusPanel } from './JudgeHome'
 import { judgeStatus, type LocalSheets } from './logic'
 import type { Entry } from './types'
 
@@ -133,5 +133,40 @@ describe('viewer buttons', () => {
   })
   it('hides the app button when there is no app link', () => {
     expect(html(entry('1'))).not.toContain('>App<')
+  })
+})
+
+describe('guide video and old stored configuration', () => {
+  const view = (home: Partial<ReturnType<typeof defaultConfig>['home']>, viewer = true) => {
+    const config = defaultConfig(); config.home = { ...config.home, ...home }; config.viewer.enabled = viewer
+    return renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><GuideVideo /></ConfigContext.Provider>)
+  }
+  it('is hidden while the link is empty (the default)', () => {
+    expect(defaultConfig().home.guideVideoUrl).toBe('')
+    expect(view({})).toBe('')
+  })
+  it('shows the default button text, or the admin title, when a link is set', () => {
+    expect(view({ guideVideoUrl: 'https://x.example/g.mp4' })).toContain('Watch the 4-minute guide')
+    expect(view({ guideVideoUrl: 'https://x.example/g.mp4', guideVideoTitle: 'Start here' })).toContain('Start here')
+  })
+  it('falls back to a new-tab link when the in-app viewer is off', () => {
+    expect(view({ guideVideoUrl: 'https://x.example/g.mp4' }, false)).toMatch(/<a [^>]*href="https:\/\/x\.example\/g\.mp4"[^>]*target="_blank"/)
+  })
+  it('validates the link: https only; an old home without the keys is fine', () => {
+    const c = defaultConfig() as unknown as Record<string, unknown>
+    expect(validateConfig({ ...c, home: { showGuide: true, showStatus: true } }).errors).toEqual([])
+    expect(validateConfig({ ...c, home: { showGuide: true, showStatus: true, guideVideoUrl: 'http://x.example/a.mp4' } }).errors.map((e) => e.path)).toEqual(['home.guideVideoUrl'])
+    expect(validateConfig({ ...c, home: { showGuide: true, showStatus: true, guideVideoUrl: 'https://x.example/a.mp4', guideVideoTitle: 'T' } }).config?.home.guideVideoUrl).toBe('https://x.example/a.mp4')
+  })
+  it('withDefaults fills missing texts, home keys and sections of an old config', () => {
+    const old = JSON.parse(JSON.stringify(defaultConfig())) as Record<string, Record<string, unknown>>
+    delete old.texts.countdownTitle; delete old.texts.tourTake; old.home = { showGuide: false, showStatus: true }
+    for (const k of ['viewer', 'tour', 'guide', 'judgeDeadlineAt', 'lockAtDeadline']) delete old[k]
+    const c = withDefaults(old as never)
+    expect(c.texts.countdownTitle).toBe(defaultConfig().texts.countdownTitle)
+    expect(c.texts.tourTake).toBe(defaultConfig().texts.tourTake)
+    expect(c.home).toEqual({ showGuide: false, showStatus: true, guideVideoUrl: '', guideVideoTitle: '' })
+    expect(c.viewer.enabled).toBe(true)
+    expect(c.tour.steps.length).toBeGreaterThan(5)
   })
 })

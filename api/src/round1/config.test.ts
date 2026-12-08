@@ -258,3 +258,20 @@ describe('stage 2: shortlist and Top N', () => {
     expect((await call('GET', '/r1/state/nope', undefined, token)).status).toBe(404)
   })
 })
+
+describe('old stored configuration', () => {
+  it('getConfig fills texts and home keys that the stored configuration lacks', async () => {
+    const { r1, service } = await setup()
+    const old = JSON.parse(JSON.stringify(defaultConfig())) as Record<string, any>
+    delete old.texts.countdownTitle; delete old.texts.tourTake
+    old.home = { showGuide: true, showStatus: true }
+    delete old.viewer; delete old.tour
+    await r1.putConfig({ version: 1, updatedAt: '2026-12-01T00:00:00Z', config: old as never })
+    const got = (await service.getConfig()).config
+    expect(got.texts.countdownTitle).toBe(defaultConfig().texts.countdownTitle)
+    expect(got.texts.tourTake).toBe(defaultConfig().texts.tourTake)
+    expect(got.home.guideVideoUrl).toBe('')
+    expect(got.viewer.enabled).toBe(true)
+    expect(got.tour.steps.length).toBeGreaterThan(0)
+  })
+})

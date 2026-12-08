@@ -5,7 +5,7 @@
 import { createHash, randomInt } from 'node:crypto'
 import { conflictsIn, planAssignments } from '../../../web/src/round1/domain/assignment'
 import {
-  deadlineLocks, changedSections, publicConfig, scoringChanged, validateConfig, type PublicConfig, type StoredConfig,
+  deadlineLocks, changedSections, publicConfig, scoringChanged, validateConfig, withDefaults, type PublicConfig, type StoredConfig,
 } from '../../../web/src/round1/domain/config'
 import { defaultConfig, type Round1Config, type StageConfig } from '../../../web/src/round1/domain/defaults'
 import { round1Csv } from '../../../web/src/round1/domain/exportCsv'
@@ -49,9 +49,8 @@ export class Round1Service {
   async storedConfig(): Promise<StoredConfig> {
     const s = await this.store.getConfig()
     if (!s) return { version: 0, updatedAt: '', config: defaultConfig() }
-    // A configuration stored before the judge deadline existed has neither field: fill the defaults.
-    const d = defaultConfig()
-    return { ...s, config: { ...s.config, judgeDeadlineAt: s.config.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: s.config.lockAtDeadline ?? d.lockAtDeadline, home: s.config.home ?? d.home, guide: s.config.guide ?? d.guide, viewer: s.config.viewer ?? d.viewer, tour: s.config.tour ?? d.tour } }
+    // A configuration stored before newer keys existed: fill every missing key (texts included) from the defaults.
+    return { ...s, config: withDefaults(s.config) }
   }
 
   private async cfg(): Promise<Round1Config> {

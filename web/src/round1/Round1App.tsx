@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Header } from '../ui/Header'
 import { createApi, setRequestTimeout, type Round1Api } from './api'
 import { ConfigContext } from './config'
+import { withDefaults } from './domain/config'
 import { defaultConfig, DEFAULT_TEXTS } from './domain/defaults'
 import { fmt } from './domain/text'
 import { JudgeApp } from './JudgeScreens'
@@ -38,7 +39,7 @@ export default function Round1App() {
   }, [api, session, refreshMs])
   useEffect(() => { if (stored) setRequestTimeout(stored.config.timing.requestTimeoutMs) }, [stored])
 
-  const value = useMemo(() => ({ config: stored?.config ?? defaultConfig(), version: stored?.version ?? 0 }), [stored])
+  const value = useMemo(() => ({ config: stored?.config ? withDefaults(stored.config) : defaultConfig(), version: stored?.version ?? 0 }), [stored])
   let screen
   if (!session) screen = <Login api={base} onLogin={login} />
   else if (!stored) screen = <div className="screen r1"><p className="muted">…</p></div>

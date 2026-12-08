@@ -261,6 +261,8 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           <label className="toggle wide"><input type="checkbox" checked={draft.viewer.enabled} onChange={(e) => set(['viewer', 'enabled'], e.target.checked)} /> Show the deck and video inside the app (off: judges get only the open-in-new-tab links)</label>
           <label className="toggle wide"><input type="checkbox" checked={draft.home.showStatus} onChange={(e) => set(['home', 'showStatus'], e.target.checked)} /> Show the scoring status on the judge home</label>
           <label className="toggle wide"><input type="checkbox" checked={draft.home.showGuide} onChange={(e) => set(['home', 'showGuide'], e.target.checked)} /> Show the usage guide on the judge home</label>
+          {input('Guide video link (https; mp4, YouTube, Drive or Vimeo; empty hides the card)', ['home', 'guideVideoUrl'], draft.home.guideVideoUrl, { wide: true })}
+          {input('Guide video button text (empty: default)', ['home', 'guideVideoTitle'], draft.home.guideVideoTitle, { wide: true })}
         </div>
         {GUIDE_LANGS.map((lang) => (
           <fieldset key={lang} className="set-guide">
