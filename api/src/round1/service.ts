@@ -51,7 +51,7 @@ export class Round1Service {
     if (!s) return { version: 0, updatedAt: '', config: defaultConfig() }
     // A configuration stored before the judge deadline existed has neither field: fill the defaults.
     const d = defaultConfig()
-    return { ...s, config: { ...s.config, judgeDeadlineAt: s.config.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: s.config.lockAtDeadline ?? d.lockAtDeadline } }
+    return { ...s, config: { ...s.config, judgeDeadlineAt: s.config.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: s.config.lockAtDeadline ?? d.lockAtDeadline, home: s.config.home ?? d.home, guide: s.config.guide ?? d.guide, viewer: s.config.viewer ?? d.viewer } }
   }
 
   private async cfg(): Promise<Round1Config> {

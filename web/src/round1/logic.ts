@@ -36,6 +36,20 @@ export function progress(items: QueueItem[]): { submitted: number; total: number
   return { submitted, total: items.length, percent: items.length ? Math.round((100 * submitted) / items.length) : 0 }
 }
 
+export interface JudgeStatus { assigned: number; submitted: number; draft: number; todo: number; rows: QueueItem[] }
+
+/**
+ * The judge's own scoring status. It reads only the entries and sheets this judge's device holds
+ * (the server returns nothing else to a judge), so it can never show other judges' scores or team totals.
+ * Rows are ordered to-do first, then draft, then submitted.
+ */
+export function judgeStatus(rubric: Rubric, entries: Entry[], sheets: LocalSheets): JudgeStatus {
+  const rows = queue(rubric, entries, sheets)
+  const n = (s: QueueStatus) => rows.filter((r) => r.status === s).length
+  const order: Record<QueueStatus, number> = { todo: 0, draft: 1, submitted: 2 }
+  return { assigned: rows.length, submitted: n('submitted'), draft: n('draft'), todo: n('todo'), rows: [...rows].sort((a, b) => order[a.status] - order[b.status]) }
+}
+
 /** A judge's edit: bumps the version, marks it unsynced; changing a submitted sheet makes it a draft again. */
 export function applyEdit(prev: LocalSheet | undefined, change: { sheet?: R1PartialSheet; note?: string; status?: 'draft' | 'submitted' }): LocalSheet {
   const base: LocalSheet = prev ?? { sheet: {}, note: '', status: 'draft', version: 0, synced: true }

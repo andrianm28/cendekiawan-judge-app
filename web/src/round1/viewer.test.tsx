@@ -1,0 +1,118 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { ConfigContext } from './config'
+import { validateConfig } from './domain/config'
+import { defaultConfig } from './domain/defaults'
+import { deckEmbed, videoEmbed } from './domain/embed'
+import { DEFAULT_GUIDE } from './domain/guide'
+import { Guide, GuideBody, StatusPanel } from './JudgeHome'
+import { judgeStatus, type LocalSheets } from './logic'
+import type { Entry } from './types'
+
+describe('video link to embed', () => {
+  it.each([
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'],
+    ['https://youtu.be/dQw4w9WgXcQ?t=42', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=42'],
+    ['https://m.youtube.com/shorts/dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'],
+    ['https://drive.google.com/file/d/1AbC_dEf-123/view?usp=sharing', 'https://drive.google.com/file/d/1AbC_dEf-123/preview'],
+    ['https://drive.google.com/open?id=1AbC_dEf-123', 'https://drive.google.com/file/d/1AbC_dEf-123/preview'],
+    ['https://vimeo.com/123456789', 'https://player.vimeo.com/video/123456789'],
+    ['https://vimeo.com/123456789/abcdef0123', 'https://player.vimeo.com/video/123456789?h=abcdef0123'],
+    ['https://player.vimeo.com/video/123456789?h=abc123', 'https://player.vimeo.com/video/123456789?h=abc123'],
+  ])('%s', (url, src) => expect(videoEmbed(url)).toMatchObject({ kind: 'frame', src }))
+
+  it('plays a direct video file in a video element, also with a query string', () => {
+    expect(videoEmbed('https://bucket.s3.ap-southeast-3.amazonaws.com/t1/demo.MP4?X-Amz-Signature=abc')).toMatchObject({ kind: 'video', host: 'file' })
+    expect(videoEmbed('https://cdn.example.com/a.webm')).toMatchObject({ kind: 'video' })
+  })
+
+  it('never embeds a non-https link, a link with credentials, or an unknown page', () => {
+    for (const bad of ['http://youtu.be/dQw4w9WgXcQ', 'javascript:alert(1)', 'https://user:pw@youtu.be/dQw4w9WgXcQ', 'https://example.com/watch', 'not a url', '', 'https://evil.example/https://youtu.be/dQw4w9WgXcQ', 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ']) {
+      expect(videoEmbed(bad).kind).toBe('none')
+    }
+  })
+
+  it('rejects ids that could break out of the embed path', () => {
+    expect(videoEmbed('https://www.youtube.com/watch?v=../../x"onload=1').kind).toBe('none')
+    expect(videoEmbed('https://vimeo.com/123456789/zz"x').src).toBe('https://player.vimeo.com/video/123456789')
+  })
+})
+
+describe('deck link to embed', () => {
+  it('uses the PDF viewer for a .pdf link', () => {
+    expect(deckEmbed('https://example.com/decks/team-1.pdf')).toMatchObject({ kind: 'pdf', src: 'https://example.com/decks/team-1.pdf' })
+  })
+  it('uses the Drive preview and the Slides embed', () => {
+    expect(deckEmbed('https://drive.google.com/file/d/1AbC_dEf-123/view')).toMatchObject({ kind: 'frame', src: 'https://drive.google.com/file/d/1AbC_dEf-123/preview' })
+    expect(deckEmbed('https://docs.google.com/presentation/d/1AbC_dEf-123/edit#slide=1')).toMatchObject({ kind: 'frame', src: 'https://docs.google.com/presentation/d/1AbC_dEf-123/embed' })
+  })
+  it('falls back to none for other pages and non-https links', () => {
+    expect(deckEmbed('https://example.com/deck').kind).toBe('none')
+    expect(deckEmbed('http://example.com/a.pdf').kind).toBe('none')
+  })
+})
+
+const entry = (id: string): Entry => ({ id, teamName: `T${id}`, appName: `App ${id}`, university: 'U', category: 'health', appUrl: '', deckUrl: 'https://x.example/d.pdf', videoUrl: 'https://x.example/v.mp4' })
+const rubric = defaultConfig().rubric
+const full = Object.fromEntries(rubric.criteria.map((c) => [c.key, 3 as const])) as Record<string, 3>
+
+describe('judge status', () => {
+  const entries = ['a', 'b', 'c', 'd'].map(entry)
+  const sheets: LocalSheets = {
+    a: { sheet: full, note: '', status: 'submitted', version: 2, synced: true },
+    b: { sheet: { d1: 2 }, note: '', status: 'draft', version: 1, synced: true },
+    c: { sheet: {}, note: '', status: 'draft', version: 1, synced: true },
+  }
+  it('counts submitted, draft and not started, and lists to-do first', () => {
+    const s = judgeStatus(rubric, entries, sheets)
+    expect(s).toMatchObject({ assigned: 4, submitted: 1, draft: 1, todo: 2 })
+    expect(s.rows.map((r) => r.entry.id)).toEqual(['c', 'd', 'b', 'a'])
+  })
+  it('only ever covers the entries and sheets it is given: a sheet for an unassigned team is ignored', () => {
+    const s = judgeStatus(rubric, entries.slice(0, 1), { ...sheets, zzz: { sheet: full, note: '', status: 'submitted', version: 1, synced: true } })
+    expect(s).toMatchObject({ assigned: 1, submitted: 1, draft: 0, todo: 0 })
+    expect(JSON.stringify(s)).not.toContain('zzz')
+  })
+  it('the panel shows the countdown from judgeDeadlineAt and no team totals', () => {
+    const config = defaultConfig()
+    config.judgeDeadlineAt = new Date(Date.now() + 90 * 60_000).toISOString()
+    const html = renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><StatusPanel status={judgeStatus(rubric, entries, sheets)} /></ConfigContext.Provider>)
+    expect(html).toMatch(/1h \d+m left/)
+    expect(html).toContain('Not started')
+    config.judgeDeadlineAt = ''
+    const none = renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><StatusPanel status={judgeStatus(rubric, entries, sheets)} /></ConfigContext.Provider>)
+    expect(none).toContain('No scoring deadline is set.')
+  })
+})
+
+describe('guide', () => {
+  it('shows the language asked for, from the configuration', () => {
+    const config = defaultConfig()
+    config.guide.id[0].title = 'Judul khusus'
+    const html = (lang: 'en' | 'id') => renderToStaticMarkup(<ConfigContext.Provider value={{ config, version: 1 }}><Guide sections={config.guide} lang={lang} onLang={() => undefined} /></ConfigContext.Provider>)
+    expect(html('id')).toContain('Judul khusus')
+    expect(html('id')).not.toContain(DEFAULT_GUIDE.en[0].title)
+    expect(html('en')).toContain(DEFAULT_GUIDE.en[0].title)
+  })
+  it('renders bullets and paragraphs as text, never as HTML', () => {
+    const html = renderToStaticMarkup(<GuideBody body={'Hello <b>x</b>\n- one\n- two'} />)
+    expect(html).toContain('Hello &lt;b&gt;x&lt;/b&gt;')
+    expect(html).toContain('<ul><li>one</li><li>two</li></ul>')
+  })
+})
+
+describe('configuration of home, guide and viewer', () => {
+  it('an older stored configuration without them gets the defaults', () => {
+    const old = { ...(defaultConfig() as unknown as Record<string, unknown>) }
+    for (const k of ['home', 'guide', 'viewer']) delete old[k]
+    const r = validateConfig(old)
+    expect(r.errors).toEqual([])
+    expect(r.config?.viewer.enabled).toBe(true)
+    expect(r.config?.guide.en.length).toBeGreaterThan(3)
+  })
+  it('rejects a bad language, an empty section and unknown fields', () => {
+    const c = defaultConfig() as unknown as Record<string, unknown>
+    const paths = validateConfig({ ...c, home: { defaultLang: 'fr', extra: 1 }, viewer: { enabled: 'yes' }, guide: { en: [{ title: '', body: 'x' }], fr: [] } }).errors.map((e) => e.path)
+    expect(paths).toEqual(expect.arrayContaining(['home.defaultLang', 'home.extra', 'viewer.enabled', 'guide.en[0].title', 'guide.fr']))
+  })
+})

@@ -1,6 +1,7 @@
 // Round 1 configuration: validation, change classification and the few helpers the UI and API share.
 // The shape and the seed values are in ./defaults. Pure: no I/O.
 
+import { GUIDE_LANGS, type GuideLang } from './guide'
 import {
   CSV_HEADER_KEYS, DEFAULT_CONFIG, DEFAULT_TEXTS, defaultConfig,
   type CriterionConfig, type Round1Config, type StageConfig, type TextKey,
@@ -141,6 +142,50 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   const noteMaxLen = int(ru, 'noteMaxLen', 'rubric.', 0, 2000)
   if (typeof ru.showWeights !== 'boolean') err('rubric.showWeights', 'Must be true or false')
 
+  // Added later: a stored configuration without home, guide or viewer keeps the defaults.
+  const optSection = (k: string): Obj | undefined => {
+    if (raw[k] === undefined) return undefined
+    return section(k)
+  }
+  const hm = optSection('home')
+  const home = { ...DEFAULT_CONFIG.home }
+  if (hm) {
+    for (const k of ['showGuide', 'showStatus'] as const) {
+      if (hm[k] === undefined) continue
+      if (typeof hm[k] !== 'boolean') err(`home.${k}`, 'Must be true or false')
+      else home[k] = hm[k]
+    }
+    if (hm.defaultLang !== undefined) {
+      if (hm.defaultLang === 'en' || hm.defaultLang === 'id') home.defaultLang = hm.defaultLang
+      else err('home.defaultLang', "Must be 'en' or 'id'")
+    }
+    for (const k of Object.keys(hm)) if (!(k in DEFAULT_CONFIG.home)) err(`home.${k}`, 'Unknown field')
+  }
+  const vw = optSection('viewer')
+  const viewer = { ...DEFAULT_CONFIG.viewer }
+  if (vw) {
+    if (vw.enabled !== undefined) {
+      if (typeof vw.enabled !== 'boolean') err('viewer.enabled', 'Must be true or false')
+      else viewer.enabled = vw.enabled
+    }
+    for (const k of Object.keys(vw)) if (!(k in DEFAULT_CONFIG.viewer)) err(`viewer.${k}`, 'Unknown field')
+  }
+  const gd = optSection('guide')
+  const guide = structuredClone(DEFAULT_CONFIG.guide)
+  if (gd) {
+    for (const k of Object.keys(gd)) if (!GUIDE_LANGS.includes(k as GuideLang)) err(`guide.${k}`, 'Unknown language')
+    for (const lang of GUIDE_LANGS) {
+      if (gd[lang] === undefined) continue
+      const arr = gd[lang]
+      if (!Array.isArray(arr) || arr.length > 30) { err(`guide.${lang}`, 'Must be a list of at most 30 sections'); continue }
+      guide[lang] = arr.map((x: unknown, i: number) => {
+        const o = isObj(x) ? x : {}
+        const p = `guide.${lang}[${i}].`
+        return { title: text(o, 'title', p, { max: 80 }), body: text(o, 'body', p, { max: 1500 }) }
+      })
+    }
+  }
+
   const tx = section('texts')
   for (const k of Object.keys(tx)) if (!(k in DEFAULT_TEXTS)) err(`texts.${k}`, 'Unknown text')
   const texts = { ...DEFAULT_TEXTS } as Record<TextKey, string>
@@ -185,7 +230,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
-      texts, limits, timing, csv: { filename, headers },
+      home, guide, viewer, texts, limits, timing, csv: { filename, headers },
     },
   }
 }
