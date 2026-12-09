@@ -19,13 +19,15 @@ export interface PublicConfig {
   roundTitle: string
   subtitle: string
   pinLength: number
-  texts: Pick<Round1Config['texts'], 'loginTitle' | 'loginHint' | 'loginButton' | 'loginChecking' | 'wrongPin' | 'unreachable' | 'pinDelete'>
+  /** Google OAuth client id (public by design); '' hides the Google button. */
+  googleClientId: string
+  texts: Pick<Round1Config['texts'], 'loginTitle' | 'loginHint' | 'loginButton' | 'loginChecking' | 'loginGoogleOr' | 'loginGoogleFailed' | 'wrongPin' | 'unreachable' | 'pinDelete'>
 }
 
-export const publicConfig = (c: Round1Config): PublicConfig => ({
-  eventName: c.eventName, roundTitle: c.roundTitle, subtitle: c.subtitle, pinLength: c.limits.pinLength,
+export const publicConfig = (c: Round1Config, envClientId = ''): PublicConfig => ({
+  eventName: c.eventName, roundTitle: c.roundTitle, subtitle: c.subtitle, pinLength: c.limits.pinLength, googleClientId: c.sso.clientId || envClientId,
   texts: {
-    loginTitle: c.texts.loginTitle, loginHint: c.texts.loginHint, loginButton: c.texts.loginButton, loginChecking: c.texts.loginChecking,
+    loginTitle: c.texts.loginTitle, loginHint: c.texts.loginHint, loginButton: c.texts.loginButton, loginChecking: c.texts.loginChecking, loginGoogleOr: c.texts.loginGoogleOr, loginGoogleFailed: c.texts.loginGoogleFailed,
     wrongPin: c.texts.wrongPin, unreachable: c.texts.unreachable, pinDelete: c.texts.pinDelete,
   },
 })
@@ -256,6 +258,21 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
     if (qf.maxItems !== undefined) quickFacts.maxItems = int(qf, 'maxItems', 'quickFacts.', 1, 20)
     if (qf.maxLen !== undefined) quickFacts.maxLen = int(qf, 'maxLen', 'quickFacts.', 5, 300)
   }
+  const sso = { ...DEFAULT_CONFIG.sso }
+  const so = optSection('sso')
+  if (so) {
+    for (const k of Object.keys(so)) if (!(k in DEFAULT_CONFIG.sso)) err(`sso.${k}`, 'Unknown field')
+    if (so.clientId !== undefined) {
+      sso.clientId = text(so, 'clientId', 'sso.', { optional: true, max: 200 })
+      if (sso.clientId && !/^[\w-]+(\.[\w-]+)*\.apps\.googleusercontent\.com$/.test(sso.clientId)) err('sso.clientId', 'Must look like 123-abc.apps.googleusercontent.com, or be empty')
+    }
+    if (so.allowedDomain !== undefined) {
+      sso.allowedDomain = text(so, 'allowedDomain', 'sso.', { max: 100 }).toLowerCase()
+      if (sso.allowedDomain && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(sso.allowedDomain)) err('sso.allowedDomain', 'A domain such as eliteacademy.id')
+    }
+    sso.operatorPinEnabled = bool(so, 'operatorPinEnabled', 'sso.') ?? sso.operatorPinEnabled
+    if (!sso.operatorPinEnabled && !sso.clientId) err('sso.operatorPinEnabled', 'Set a Google client id before switching the operator PIN off, or nobody could sign in as operator')
+  }
   const appFeedback = structuredClone(DEFAULT_CONFIG.appFeedback)
   const af = optSection('appFeedback')
   if (af) {
@@ -341,7 +358,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, eventTimezone, judgeSettings, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
-      home, guide, viewer, tour, teamFeedback, quickFacts, appFeedback, texts, limits, timing, csv: { filename, headers },
+      home, guide, viewer, tour, teamFeedback, quickFacts, sso, appFeedback, texts, limits, timing, csv: { filename, headers },
     },
   }
 }
@@ -383,6 +400,7 @@ export function withDefaults(c: Round1Config): Round1Config {
     ...c,
     judgeDeadlineAt: c.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: c.lockAtDeadline ?? d.lockAtDeadline,
     eventTimezone: c.eventTimezone ?? d.eventTimezone, judgeSettings: c.judgeSettings ?? d.judgeSettings,
+    sso: { ...d.sso, ...c.sso },
     home: { ...d.home, ...c.home }, guide: c.guide ?? d.guide, viewer: { ...d.viewer, ...c.viewer }, tour: c.tour ?? d.tour,
     texts: { ...d.texts, ...c.texts },
   }
@@ -401,6 +419,7 @@ export function withFeedbackDefaults(c: Round1Config): Round1Config {
     ...c,
     teamFeedback: { ...d.teamFeedback, ...c.teamFeedback },
     quickFacts: { ...d.quickFacts, ...c.quickFacts },
+    sso: { ...d.sso, ...c.sso },
     appFeedback: { ...d.appFeedback, ...c.appFeedback },
     texts: { ...d.texts, ...c.texts },
     csv: { ...c.csv, headers: { ...d.csv.headers, ...c.csv?.headers } },

@@ -1,6 +1,7 @@
 // HTTP routes of Round 1, mounted under /r1 by handler.ts. {stage} is a stage id from the configuration.
 //
 //   POST /r1/login                          { pin } -> { token, role, judge? }
+//   POST /r1/login/google                   { credential } Google ID token of an allowed-domain account -> operator session; 403 sso_off, 401 sso_failed
 //   GET  /r1/public-config                  no PIN: event name, round title, login texts (login screen)
 //   GET  /r1/config                         any role: the whole configuration { version, updatedAt, config }
 //   GET  /r1/stages                         any role: [{ id, name, open, locked, cutN, kPerEntry }]
@@ -16,6 +17,7 @@
 //   GET  /r1/feedback                       judge: own app feedback; admin: all of it
 //   GET  /r1/admin/feedback.csv
 //   GET  /r1/admin/audit
+//   GET  /r1/admin/status/{stage}           operator Status tab: progress, deadlines, feedback counts, health (no PINs, no notes)
 //   POST /r1/admin/reset                    { confirm }
 //   GET  /r1/admin/stages/{stage}/results   ranking, incomplete, cutLine, shortlist
 //   POST /r1/admin/stages/{stage}/assign    { k?, dryRun? }
@@ -54,6 +56,7 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
     const body = req.body ? JSON.parse(req.body) : {}
     if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
     if (method === 'POST' && parts.join('/') === 'login') return json(200, await service.login(String(body.pin ?? ''), req.sourceIp || undefined))
+    if (method === 'POST' && parts.join('/') === 'login/google') return json(200, await service.loginGoogle(body.credential))
     if (method === 'GET' && parts.join('/') === 'public-config') return json(200, await service.publicConfig())
 
     const header = req.headers.authorization ?? req.headers.Authorization ?? ''
@@ -65,7 +68,7 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
     const idSlots = new Set<number>()
     if (parts[0] === 'state') idSlots.add(1)
     else if (parts[0] === 'scores') { idSlots.add(1); idSlots.add(2) }
-    else if (parts[0] === 'admin' && parts[1] === 'judges') idSlots.add(2)
+    else if (parts[0] === 'admin' && (parts[1] === 'judges' || parts[1] === 'status')) idSlots.add(2)
     else if (parts[0] === 'admin' && parts[1] === 'stages') {
       idSlots.add(2)
       if (parts[3] === 'assignments') idSlots.add(4)
@@ -101,6 +104,8 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
       }
       case 'GET /admin/audit':
         return json(200, await service.listAudit(session))
+      case 'GET /admin/status/:':
+        return json(200, await service.status(session, parts[2]))
       case 'POST /admin/reset':
         return json(200, await service.reset(session, String(body.confirm ?? '')))
       case 'GET /admin/stages/:/results':

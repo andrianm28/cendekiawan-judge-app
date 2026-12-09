@@ -12,8 +12,10 @@ import { orderForJudge } from '../../../web/src/round1/domain/judgeOrder'
 import { feedbackCsv, round1Csv } from '../../../web/src/round1/domain/exportCsv'
 import { computeResults } from '../../../web/src/round1/domain/results'
 import { isCompleteSheet, isLevel } from '../../../web/src/round1/domain/rubric'
+import { computeStatus, type Status } from '../../../web/src/round1/domain/status'
 import { fmt } from '../../../web/src/round1/domain/text'
 import type { AppFeedback, AssignmentPlan, Assignments, Entry, Fact, Judge, Sheet, StoredSheet } from '../../../web/src/round1/domain/types'
+import { verifyGoogleIdToken, googleKeys, type GoogleKeys } from './google'
 import { hashPin, pinKey, signToken, verifyPin, type Session } from '../auth'
 import { ApiError, CORRECTION_STEP } from '../service'
 import type { R1Judge, R1Store } from './store'
@@ -40,10 +42,27 @@ export class Round1Service {
   private secret: string
   private now: () => Date
 
-  constructor(store: R1Store, secret: string, now: () => Date = () => new Date()) {
+  private google: { clientId: string; domain: string; keys: GoogleKeys }
+
+  /** google: defaults from the environment (GOOGLE_CLIENT_ID, GOOGLE_ALLOWED_DOMAIN); the stored configuration's sso section wins when set. */
+  constructor(store: R1Store, secret: string, now: () => Date = () => new Date(), google: { clientId?: string; domain?: string; keys?: GoogleKeys } = {}) {
     this.store = store
     this.secret = secret
     this.now = now
+    this.google = { clientId: google.clientId ?? '', domain: google.domain ?? '', keys: google.keys ?? googleKeys }
+  }
+
+  /** POST /r1/login/google { credential }: a verified Google account of the allowed domain gets the operator session. */
+  async loginGoogle(credential: unknown) {
+    const cfg = await this.cfg()
+    const clientId = cfg.sso.clientId || this.google.clientId
+    if (!clientId) throw new ApiError(403, 'sso_off', 'Google sign-in is not set up')
+    const { email } = await verifyGoogleIdToken(credential, { clientId, domain: cfg.sso.allowedDomain || this.google.domain, now: this.now().getTime(), keys: this.google.keys })
+    const admin = await this.store.getAdminPinHash()
+    if (!admin) throw new ApiError(401, 'sso_failed', 'Google sign-in failed')
+    const exp = Math.floor(this.now().getTime() / 1000) + cfg.limits.sessionDays * 86400
+    await this.audit('sso_login', { email })
+    return { token: signToken({ role: 'admin', sub: 'admin', exp, key: pinKey(admin) }, this.secret), role: 'admin' as const }
   }
 
   // ---- configuration ----
@@ -62,7 +81,7 @@ export class Round1Service {
 
   /** GET /r1/public-config: what the login screen shows. No PIN needed. */
   async publicConfig(): Promise<PublicConfig> {
-    return publicConfig(await this.cfg())
+    return publicConfig(await this.cfg(), this.google.clientId)
   }
 
   /** GET /r1/config: the whole configuration, for any logged-in role. */
@@ -126,7 +145,7 @@ export class Round1Service {
     const locked = src.count >= cfg.limits.loginMaxFailures ? src : glob.count >= globalMax ? glob : null
     if (locked) {
       const admin = await this.store.getAdminPinHash()
-      if (PIN_RE.test(pin) && admin && verifyPin(pin, admin)) {
+      if (PIN_RE.test(pin) && admin && cfg.sso.operatorPinEnabled && verifyPin(pin, admin)) {
         await this.store.putLoginFailures(srcKey, { since: now, count: 0 })
         await this.store.putLoginFailures('global', { since: now, count: 0 })
         return this.checkPin(pin, cfg)
@@ -149,7 +168,7 @@ export class Round1Service {
     if (!PIN_RE.test(pin)) throw new ApiError(401, 'bad_pin', 'Wrong PIN')
     const exp = Math.floor(this.now().getTime() / 1000) + cfg.limits.sessionDays * 86400
     const admin = await this.store.getAdminPinHash()
-    if (admin && verifyPin(pin, admin)) {
+    if (admin && cfg.sso.operatorPinEnabled && verifyPin(pin, admin)) {
       return { token: signToken({ role: 'admin', sub: 'admin', exp, key: pinKey(admin) }, this.secret), role: 'admin' as const }
     }
     for (const j of await this.store.getJudges()) {
@@ -315,6 +334,24 @@ export class Round1Service {
     await this.store.putRoster(next, await this.store.getJudges())
     await this.audit('facts', { entries: Object.keys(raw).length })
     return { entries: Object.keys(raw).length }
+  }
+
+  /**
+   * GET /r1/admin/status/{stage}: the numbers for the operator's Status tab. Operator only.
+   * No PINs or PIN hashes, no screening notes, no screening rank. Wrong-PIN sources are shown by their hashed id.
+   */
+  async status(s: Session, stageId: string): Promise<Status> {
+    requireAdmin(s)
+    const cfg = await this.cfg()
+    const { stage, entries } = await this.open(cfg, stageId)
+    const [judges, { assignments }, sheets, absent, locked, resolution, appFeedback, failures] = await Promise.all([
+      this.store.getJudges(), this.assignments(stage), this.sheets(stageId), this.store.getAbsent(), this.store.getLocked(stageId),
+      this.store.getResolution(stageId), this.store.listFeedback(), this.store.listLoginFailures(),
+    ])
+    return computeStatus({
+      config: cfg, stage: { id: stage.id, name: stage.name, locked, cutN: stage.cutN }, now: this.now(), entries, judges: judges.map(publicJudge), assignments, sheets, absent,
+      results: computeResults(cfg.rubric, entries, assignments, sheets, stage.cutN, resolution ?? []), appFeedback, failures,
+    })
   }
 
   async listAudit(s: Session) {

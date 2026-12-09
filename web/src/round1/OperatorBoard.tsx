@@ -9,13 +9,14 @@ import { adminProgress, finalOf } from './logic'
 import { RubricForm } from './RubricForm'
 import type { AppFeedback } from './types'
 import { SettingsTab } from './SettingsTab'
+import { StatusTab } from './StatusTab'
 import {
   ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type Results, type SheetRecord,
   type StageStatus, type StoredConfig,
 } from './types'
 
-type Tab = 'overview' | 'results' | 'assign' | 'scores' | 'import' | 'feedback' | 'audit' | 'settings'
-const TAB_IDS: Tab[] = ['overview', 'results', 'assign', 'scores', 'import', 'feedback', 'audit', 'settings']
+type Tab = 'overview' | 'status' | 'results' | 'assign' | 'scores' | 'import' | 'feedback' | 'audit' | 'settings'
+const TAB_IDS: Tab[] = ['overview', 'status', 'results', 'assign', 'scores', 'import', 'feedback', 'audit', 'settings']
 
 /** A clear message for the refusals the operator can act on. */
 function describe(e: unknown, lockedText: string): string {
@@ -67,10 +68,10 @@ export function OperatorBoard({ api, onLogout, onConfig }: { api: Round1Api; onL
   }, [refresh, lockedText])
 
   const tabName = (id: Tab) => ({
-    overview: t('tabProgress'), results: t('tabResults', { n: stage?.cutN ?? c.stages.find((s) => s.id === stageId)?.cutN ?? '' }),
+    overview: t('tabProgress'), status: t('tabStatus'), results: t('tabResults', { n: stage?.cutN ?? c.stages.find((s) => s.id === stageId)?.cutN ?? '' }),
     assign: t('tabAssign'), scores: t('tabScores'), import: t('tabImport'), feedback: t('tabFeedback'), audit: t('tabAudit'), settings: t('tabSettings'),
   })[id]
-  const stageBound = tab !== 'settings' && tab !== 'import' && tab !== 'audit' && tab !== 'feedback'
+  const stageBound = tab !== 'status' && tab !== 'settings' && tab !== 'import' && tab !== 'audit' && tab !== 'feedback'
 
   return (
     <div className="screen wide r1">
@@ -99,6 +100,7 @@ export function OperatorBoard({ api, onLogout, onConfig }: { api: Round1Api; onL
         {TAB_IDS.map((id) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>{tabName(id)}</button>)}
       </nav>
       {tab === 'settings' && <SettingsTab api={api} act={act} onConfig={onConfig} judges={state?.judges ?? []} />}
+      {tab === 'status' && stage?.open && <StatusTab api={api} stageId={stageId} />}
       {tab === 'import' && <ImportTab act={act} api={api} locked={stages.some((s) => s.locked)} />}
       {tab === 'feedback' && <AppFeedbackTab api={api} act={act} />}
       {tab === 'audit' && <AuditTab api={api} stages={stages} />}

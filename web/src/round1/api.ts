@@ -3,7 +3,7 @@ import { createMockApi } from './mockApi'
 import { DEFAULT_CONFIG } from './domain/defaults'
 import {
   ApiError, type AdminState, type AssignmentSaved, type AssignResult, type AuditEntry, type Entry, type ImportResult, type JudgeState, type LoginResult,
-  type AppFeedback, type PublicConfig, type R1Judge, type Results, type SheetBody, type SheetRecord, type StageStatus, type StoredConfig,
+  type Status, type AppFeedback, type PublicConfig, type R1Judge, type Results, type SheetBody, type SheetRecord, type StageStatus, type StoredConfig,
 } from './types'
 
 export const R1_API_URL: string | undefined = import.meta.env.VITE_API_URL || undefined
@@ -14,6 +14,8 @@ export const setRequestTimeout = (ms: number) => { timeoutMs = ms }
 
 export interface Round1Api {
   login(pin: string): Promise<LoginResult>
+  /** POST /r1/login/google with a Google ID token: operator session for an allowed-domain account. 401 sso_failed, 403 sso_off. */
+  loginGoogle(credential: string): Promise<LoginResult>
   /** GET /r1/public-config: no PIN needed (login screen). */
   publicConfig(): Promise<PublicConfig>
   /** GET /r1/config. */
@@ -43,6 +45,8 @@ export interface Round1Api {
   openStage(stageId: string, force?: boolean): Promise<{ stageId: string; shortlist: string[] }>
   exportCsv(stageId: string): Promise<string>
   audit(): Promise<AuditEntry[]>
+  /** Admin: GET /r1/admin/status/{stage}, the numbers of the Status tab. 403 for a judge. */
+  status(stageId: string): Promise<Status>
   /** Judge: send feedback about the app (idempotent by id). 403 feedback_off, 400 bad_feedback. */
   sendFeedback(body: { id: string; category: string; text: string; screen: string; device: string }): Promise<AppFeedback>
   /** Judge: own app feedback. Admin: all of it. Newest first. */
@@ -92,6 +96,7 @@ export class HttpRound1Api implements Round1Api {
   }
 
   login = (pin: string) => this.call<LoginResult>('POST', '/login', { pin })
+  loginGoogle = (credential: string) => this.call<LoginResult>('POST', '/login/google', { credential })
   publicConfig = () => this.call<PublicConfig>('GET', '/public-config')
   config = () => this.call<StoredConfig>('GET', '/config')
   saveConfig = (config: unknown, force?: boolean) => this.call<StoredConfig>('PUT', '/admin/config', { config, force })
@@ -124,6 +129,7 @@ export class HttpRound1Api implements Round1Api {
     return res.text()
   }
   audit = () => this.call<AuditEntry[]>('GET', '/admin/audit')
+  status = (stageId: string) => this.call<Status>('GET', `/admin/status/${encodeURIComponent(stageId)}`)
   reset = (confirm: string) => this.call('POST', '/admin/reset', { confirm })
   sendFeedback = (body: { id: string; category: string; text: string; screen: string; device: string }) => this.call<AppFeedback>('POST', '/feedback', body)
   listFeedback = () => this.call<AppFeedback[]>('GET', '/feedback')

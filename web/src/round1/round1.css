@@ -98,3 +98,24 @@
 .r1 .fb-device { display: block; word-break: break-all; }
 .r1 .fb-team { margin-top: 10px; }
 .r1 button.link { min-height: 40px; min-width: 40px; padding-left: 10px; padding-right: 10px; }
+
+/* Operator Status tab */
+.r1 .r1-st-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.r1 .r1-st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.r1 .r1-st-stat { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.r1 .r1-st-stat strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.r1 .r1-st-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.r1 .r1-st-list .pill { margin-left: 8px; }
+.r1 .r1-st-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.r1 .r1-st-row { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-left-width: 5px; border-radius: 12px; }
+.r1 .r1-st-row.st-done { border-left-color: var(--green); }
+.r1 .r1-st-row.st-behind { border-left-color: var(--orange); background: var(--warn-bg); }
+.r1 .r1-st-row.st-overdue { border-left-color: #d64545; background: var(--warn-bg); }
+.r1 .r1-st-row.st-absent { opacity: 0.7; }
+.r1 .r1-st-who { display: flex; flex-direction: column; }
+.r1 .r1-st-prog { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.r1 .r1-st-meta { display: flex; flex-direction: column; gap: 2px; }
+.r1 .r1-st-pill { align-self: flex-start; margin-left: 0; }
+.r1 .r1-st-pill.done { color: #fff; background: var(--green); border-color: var(--green); }
+.r1 .r1-st-pill.behind, .r1 .r1-st-pill.overdue { background: var(--warn-bg); border-color: var(--orange); }
+.r1 .r1-st-scroll { max-height: 520px; overflow: auto; }
