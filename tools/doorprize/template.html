@@ -1,0 +1,434 @@
+<title>Doorprize CendekiAwan 2.0</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: stage screen for the LED. Wheel fills the left, a narrow run sheet of the 5 draws sits on the right. Single dark look on purpose (event KV navy). */
+:root{
+  --navy:#0c1328; --navy-2:#15172c; --ink:#252f3e; --line:#2a3350;
+  --fg:#eef1f8; --muted:#9aa6c4;
+  --orange:#ff9900; --green:#3aae51; --blue:#4d8dff; --sky:#c9d6f2;
+  --f-display:"Sora","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --f-body:"Inter Tight","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--navy);color:var(--fg);font-family:var(--f-body);margin:0;overflow-x:hidden;
+  background-image:radial-gradient(1200px 700px at 30% 55%,#1a2448 0%,transparent 70%);}
+.app{min-height:100%;display:grid;grid-template-rows:auto 1fr;box-sizing:border-box;
+  padding-block:20px 24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header .logos{display:flex;align-items:center;gap:28px}
+header img{height:clamp(28px,4.2vh,52px);width:auto;display:block}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px);gap:clamp(16px,3vw,48px);align-items:center;min-height:0}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}
+.eyebrow{font-family:var(--f-display);text-transform:uppercase;letter-spacing:.18em;font-size:clamp(13px,1.3vw,20px);color:var(--orange);font-weight:600}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,3.4vw,58px);margin:0;line-height:1.05;text-wrap:balance;text-align:center}
+.wheel-wrap{position:relative;width:min(100%,calc(100vh - 310px));max-width:100%;aspect-ratio:1;min-width:260px}
+canvas#wheel{width:100%;height:100%;display:block}
+.pointer{position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:0;height:0;
+  border-top:22px solid transparent;border-bottom:22px solid transparent;border-right:46px solid var(--orange);filter:drop-shadow(0 2px 6px #0008)}
+.hub{position:absolute;inset:0;margin:auto;width:20%;height:20%;border-radius:50%;background:var(--navy);border:4px solid var(--orange);
+  display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:clamp(14px,1.6vw,26px);color:var(--fg);cursor:pointer;box-shadow:0 0 0 8px #0c132888}
+.hub:focus-visible{outline:3px solid var(--green);outline-offset:4px}
+.readout{font-family:var(--f-display);font-size:clamp(22px,2.6vw,44px);font-weight:600;min-height:1.3em;text-align:center;color:var(--sky)}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:#0f1834cc;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.panel h2{font-family:var(--f-display);font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;font-weight:600}
+ol.rounds{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.rounds li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:#ffffff08;border:1px solid transparent}
+ol.rounds li .n{font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+ol.rounds li .who{font-size:clamp(14px,1.05vw,18px);font-weight:600;overflow-wrap:anywhere}
+ol.rounds li .meta{font-size:13px;color:var(--muted);font-weight:400}
+ol.rounds li.cur{border-color:var(--orange);background:#ff99001a}
+ol.rounds li.cur .n{color:var(--orange)}
+ol.rounds li.done .n{color:var(--green)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.stats{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:14px;border-radius:9px;border:1px solid var(--line);background:var(--ink);color:var(--fg);padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+button.primary{background:var(--orange);color:#1b1300;border-color:var(--orange);font-weight:700}
+button.good{background:var(--green);border-color:var(--green);color:#04150a;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hub:disabled{opacity:1}
+.practice-badge{display:none;background:var(--blue);color:#06122e;font-weight:700;border-radius:999px;padding:4px 12px;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+body.practice .practice-badge{display:inline-block}
+/* winner overlay */
+.overlay{position:fixed;inset:0;background:#070b18e6;display:grid;place-items:center;z-index:20;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.card{text-align:center;max-width:1100px;display:grid;gap:18px;justify-items:center}
+.card .eyebrow{font-size:clamp(16px,1.6vw,26px)}
+.card .name{font-family:var(--f-display);font-weight:800;font-size:clamp(40px,6.4vw,120px);line-height:1.02;text-wrap:balance;overflow-wrap:anywhere}
+.card .team{font-size:clamp(18px,2vw,34px);color:var(--sky)}
+.card .chip{display:inline-block;padding:4px 14px;border-radius:999px;font-weight:700;font-size:clamp(14px,1.3vw,22px);color:#071022}
+.card .acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.card .acts button{font-size:clamp(15px,1.2vw,20px);padding:12px 22px}
+.hint{font-size:13px;color:var(--muted)}
+canvas#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+/* settings drawer */
+dialog{background:var(--navy-2);color:var(--fg);border:1px solid var(--line);border-radius:14px;width:min(760px,calc(100% - 32px));max-height:calc(100% - 48px);padding:22px;box-sizing:border-box}
+dialog::backdrop{background:#000a}
+dialog h3{font-family:var(--f-display);margin:0 0 6px;font-size:20px}
+dialog p{color:var(--muted);margin:0 0 12px;line-height:1.5;max-width:65ch}
+textarea{width:100%;box-sizing:border-box;min-height:260px;background:var(--navy);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.5 ui-monospace,Consolas,monospace}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+label{font-size:14px;color:var(--muted)}
+input[type=number]{width:70px;background:var(--navy);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+.confirm{display:none;border:1px solid #ff6b6b;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+.confirm.show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{font-size:13px;color:var(--green);min-height:1.2em}
+.side .confirm{border-color:#ff6b6b;background:#ff6b6b14}
+button.danger{border-color:#ff6b6b;color:#ffb3b3}
+.names-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.names-tools input{flex:1 1 140px;min-width:0;background:var(--navy);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:14px}
+ul.names{list-style:none;margin:0;padding:0;max-height:min(40vh,420px);overflow:auto;display:grid;gap:2px}
+ul.names li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 6px;border-radius:7px;font-size:14px}
+ul.names li:hover{background:#ffffff0d}
+ul.names li i{width:10px;height:10px;border-radius:3px}
+ul.names li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul.names li span small{color:var(--muted);margin-left:6px}
+ul.names li button{padding:2px 9px;font-size:13px}
+canvas#wheel{cursor:pointer}
+@media (max-width:900px){main{grid-template-columns:1fr}.wheel-wrap{width:100%;min-width:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&family=Sora:wght@600;700;800&display=swap">
+
+<div class="app">
+  <header>
+    <div class="logos"><img src="__LOGO_CK__" alt="AWS CendekiAwan"></div>
+    <span class="practice-badge">Practice mode, not recorded</span>
+    <div class="logos"><img src="__LOGO_EL__" alt="Elitery"><img src="__LOGO_AWS__" alt="AWS"></div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="eyebrow">Grand Finale · AWS CendekiAwan 2.0</div>
+      <h1 id="title">Door Prize 1 of 5</h1>
+      <div class="wheel-wrap">
+        <canvas id="wheel" width="1200" height="1200" aria-label="Participant spinning wheel"></canvas>
+        <div class="pointer" aria-hidden="true"></div>
+        <button class="hub" id="hub" title="Spin (Space)">SPIN</button>
+      </div>
+      <div class="readout" id="readout" aria-live="polite">&nbsp;</div>
+    </section>
+    <aside class="side">
+      <div class="panel">
+        <h2>Door prize winners</h2>
+        <ol class="rounds" id="rounds"></ol>
+      </div>
+      <div class="panel">
+        <h2>On the wheel</h2>
+        <div class="legend" id="legend"></div>
+        <div class="stats" id="stats" style="margin-top:10px"></div>
+      </div>
+      <div class="panel" id="namesPanel" hidden>
+        <h2>Names</h2>
+        <div class="names-tools">
+          <input id="nameSearch" type="search" placeholder="Search a name" aria-label="Search a name">
+          <button id="sortBtn">Sort A–Z</button>
+        </div>
+        <div class="names-tools">
+          <input id="addName" type="text" placeholder="Add a name, campus, team" aria-label="Add a name">
+          <button id="addBtn">Add</button>
+        </div>
+        <ul class="names" id="names"></ul>
+      </div>
+      <div class="ctrls">
+        <button class="primary" id="spinBtn">Spin (Space)</button>
+        <button id="shuffleBtn">Shuffle</button>
+        <button id="namesBtn">Show names</button>
+        <button id="undoBtn">Undo last</button>
+        <button class="danger" id="resetMain">Reset</button>
+      </div>
+      <div class="confirm" id="resetMainConfirm">Clear all winners and start again from draw 1? <button class="danger" id="resetMainYes">Yes, reset</button><button id="resetMainNo">Cancel</button></div>
+      <div class="ctrls">
+        <button id="fsBtn">Full screen</button>
+        <button id="soundBtn">Sound: on</button>
+        <button id="setBtn">Settings</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="card">
+    <div class="eyebrow" id="wTitle">Door prize winner 1</div>
+    <div class="name" id="wName"></div>
+    <div><span class="chip" id="wChip"></span></div>
+    <div class="team" id="wTeam"></div>
+    <div class="acts">
+      <button class="good" id="okBtn">Prize claimed (Enter)</button>
+      <button id="noBtn">Not present, spin again</button>
+    </div>
+    <div class="hint" id="wHint">Call the name 3 times. If nobody comes forward, press "Not present": the name is removed and the draw is repeated.</div>
+  </div>
+</div>
+<canvas id="confetti" hidden></canvas>
+
+<dialog id="settings">
+  <h3>Door prize settings</h3>
+  <p>One participant per line: Name, Campus, Team, separated by tabs (you can paste straight from a spreadsheet). Delete the lines of anyone who is absent before the event. People who have already won never go back on the wheel.</p>
+  <textarea id="list" spellcheck="false"></textarea>
+  <div class="row">
+    <button class="primary" id="saveList">Save list</button>
+    <label for="roundsN">Number of draws</label><input type="number" id="roundsN" min="1" max="50" value="5">
+    <label><input type="checkbox" id="practice"> Practice mode</label>
+  </div>
+  <div class="row">
+    <label for="durN">Spin duration (seconds)</label><input type="number" id="durN" min="2" max="30" value="8">
+    <label><input type="checkbox" id="removeWin" checked> Remove winners from the wheel</label>
+    <button id="restoreBtn">Restore the original list</button>
+  </div>
+  <div class="row">
+    <button id="copyCsv">Copy winners CSV</button>
+    <button id="dlCsv">Download winners CSV</button>
+    <button id="resetBtn">Reset all draws</button>
+    <button id="closeSet">Close</button>
+  </div>
+  <div class="confirm" id="resetConfirm">Clear all winners and start again from draw 1? <button id="resetYes">Yes, reset</button><button id="resetNo">Cancel</button></div>
+  <div class="msg" id="setMsg"></div>
+</dialog>
+
+<script>
+const DEFAULT_LIST = __DATA__;
+const DATA_VERSION = "__DATA_VERSION__";
+const CAMPUS = {APU:{c:"#ff9900",t:"#1b1300"},MMU:{c:"#3aae51",t:"#04150a"},Nilai:{c:"#4d8dff",t:"#06122e"},UM:{c:"#c9d6f2",t:"#0c1328"},Public:{c:"#c39bff",t:"#1a0a33"}};
+const KEY = "cendekiawan-doorprize-v1";
+const $ = id => document.getElementById(id);
+
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || null }catch(e){ return null } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)) }catch(e){} }
+function rand(n){ const a = new Uint32Array(1); const lim = Math.floor(0x100000000 / n) * n; let x; do { crypto.getRandomValues(a); x = a[0] } while (x >= lim); return x % n }
+function shuffle(arr){ const a = arr.slice(); for(let i=a.length-1;i>0;i--){ const j=rand(i+1); [a[i],a[j]]=[a[j],a[i]] } return a }
+function keyOf(p){ return p.name + "|" + p.campus + "|" + p.team }
+function parseList(txt){
+  return txt.split(/\r?\n/).map(l => l.split(/\t|\s*,\s*(?=[^,]*,[^,]*$)|;/)).map(c => c.map(s => (s||"").trim()))
+    .filter(c => c[0]).map(c => ({name:c[0], campus:c[1]||"", team:c[2]||""}));
+}
+
+let S = Object.assign({ people: shuffle(DEFAULT_LIST), winners: [], noshow: [], removed: [], rounds: 5, practice: false, sound: true, duration: 8, removeWinners: true, dataVersion: DATA_VERSION }, load() || {});
+S.removed = S.removed || [];
+if(S.dataVersion !== DATA_VERSION){ // a redeploy added names: merge them in, keep winners and manual removals
+  const have = new Set([...S.people.map(keyOf), ...S.removed]);
+  shuffle(DEFAULT_LIST.filter(p => !have.has(keyOf(p)))).forEach(p => S.people.splice(rand(S.people.length + 1), 0, p));
+  S.dataVersion = DATA_VERSION; save();
+}
+let rot = 0, spinning = false, pending = null;
+
+function pool(){ const out = new Set([...(S.removeWinners ? S.winners : []), ...S.noshow].map(w => w.key)); return S.people.filter(p => !out.has(keyOf(p))) }
+function roundNo(){ return S.winners.length + 1 }
+function finished(){ return !S.practice && S.winners.length >= S.rounds }
+
+// ---------- wheel drawing ----------
+const cv = $("wheel"), ctx = cv.getContext("2d");
+function drawWheel(){
+  const P = pool(), n = Math.max(P.length,1), W = cv.width, R = W/2 - 14, cx = W/2, cy = W/2;
+  ctx.clearRect(0,0,W,W);
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot);
+  const step = 2*Math.PI/n;
+  const fs = Math.max(11, Math.min(34, step*R*0.62));
+  for(let i=0;i<n;i++){
+    const p = P[i], col = p ? (CAMPUS[p.campus]||{c:"#8892b0",t:"#0c1328"}) : {c:"#333",t:"#fff"};
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,R,i*step,(i+1)*step); ctx.closePath();
+    ctx.fillStyle = col.c; ctx.globalAlpha = (i%2) ? 0.82 : 1; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#0c1328"; ctx.lineWidth = n > 60 ? 1.5 : 3; ctx.stroke();
+    if(!p) continue;
+    ctx.save(); ctx.rotate((i+0.5)*step);
+    ctx.fillStyle = col.t; ctx.font = `600 ${fs}px Inter Tight, Segoe UI, Arial, sans-serif`;
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    let label = p.name; const maxW = R*0.68;
+    while(ctx.measureText(label).width > maxW && label.length > 4) label = label.slice(0,-2);
+    if(label !== p.name) label = label.trim() + "…";
+    ctx.fillText(label, R-18, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(cx,cy,R+6,0,2*Math.PI); ctx.strokeStyle="#ff9900"; ctx.lineWidth=8; ctx.stroke();
+}
+function atPointer(){ // pointer sits at angle 0 (3 o'clock)
+  const P = pool(), n = P.length; if(!n) return null;
+  const step = 2*Math.PI/n; let a = (-rot) % (2*Math.PI); if(a<0) a += 2*Math.PI;
+  return P[Math.floor(a/step) % n];
+}
+
+// ---------- sound ----------
+let ac = null;
+function tick(){
+  if(!S.sound) return;
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(); o.type="square"; o.frequency.value = 1400;
+    g.gain.setValueAtTime(0.06, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+0.04);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+0.05);
+  }catch(e){}
+}
+function fanfare(){
+  if(!S.sound) return;
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    [523,659,784,1047].forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*0.12;
+      o.type="triangle"; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.18,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t+0.55); });
+  }catch(e){}
+}
+
+// ---------- spin ----------
+function spin(){
+  if(spinning || !$("overlay").hidden) return;
+  const P = pool();
+  if(finished()){ $("readout").textContent = "All door prizes have been drawn"; return }
+  if(!P.length){ $("readout").textContent = "The wheel is empty. Add names in Settings"; return }
+  spinning = true; setButtons();
+  const n = P.length, step = 2*Math.PI/n, idx = rand(n);
+  const offset = (0.2 + 0.6*(rand(1000)/1000)) * step;      // land inside the slice, away from its edges
+  const target = -(idx*step + offset);                        // angle so slice idx sits under the pointer
+  const base = rot - ((rot - target) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const turns = reduce ? 1 : Math.max(2, Math.round(Math.min(30, Math.max(2, +S.duration || 8)) * 0.8)) + rand(3);
+  const end = base - turns*2*Math.PI, start = rot;
+  const sec = Math.min(30, Math.max(2, +S.duration || 8));
+  const dur = reduce ? 1800 : sec*1000 - 500 + rand(1000), t0 = performance.now();
+  let last = null;
+  (function frame(now){
+    const t = Math.min(1,(now-t0)/dur), e = 1 - Math.pow(1-t, 4);
+    rot = start + (end-start)*e; drawWheel();
+    const cur = atPointer(); if(cur && cur !== last){ last = cur; $("readout").textContent = cur.name; tick() }
+    if(t < 1) requestAnimationFrame(frame);
+    else { spinning = false; rot = end % (2*Math.PI); setButtons(); drawWheel(); showWinner(P[idx]) }
+  })(t0);
+}
+
+function showWinner(p){
+  pending = p;
+  $("wTitle").textContent = S.practice ? "Practice, not recorded" : `Door prize winner ${roundNo()} of ${S.rounds}`;
+  $("wName").textContent = p.name;
+  const col = CAMPUS[p.campus]||{c:"#8892b0"}; $("wChip").textContent = p.campus || "Participant"; $("wChip").style.background = col.c;
+  $("wTeam").textContent = p.team ? "Team " + p.team : "";
+  $("readout").textContent = p.name;
+  $("overlay").hidden = false; $("okBtn").focus();
+  fanfare(); confetti();
+}
+function closeWinner(ok){
+  if(!pending) return;
+  const rec = {key:keyOf(pending), name:pending.name, campus:pending.campus, team:pending.team, round:roundNo(), at:new Date().toISOString()};
+  if(!S.practice){ (ok ? S.winners : S.noshow).push(rec); save() }
+  pending = null; $("overlay").hidden = true; stopConfetti(); render();
+  if(!ok) $("readout").textContent = rec.name + " is not present. Spin again.";
+}
+
+// ---------- confetti ----------
+const cf = $("confetti"), cfx = cf.getContext("2d"); let bits = [], cfRaf = 0;
+function confetti(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  cf.hidden = false; cf.width = innerWidth; cf.height = innerHeight;
+  const cols = ["#ff9900","#3aae51","#4d8dff","#ffffff","#c9d6f2"];
+  bits = Array.from({length:220},()=>({x:Math.random()*cf.width, y:-20-Math.random()*cf.height*0.5, vx:(Math.random()-.5)*3, vy:2+Math.random()*4, r:Math.random()*6.3, vr:(Math.random()-.5)*.3, w:6+Math.random()*8, h:4+Math.random()*6, c:cols[Math.floor(Math.random()*cols.length)]}));
+  cancelAnimationFrame(cfRaf);
+  (function f(){ cfx.clearRect(0,0,cf.width,cf.height); let alive=0;
+    for(const b of bits){ b.x+=b.vx; b.y+=b.vy; b.vy+=0.04; b.r+=b.vr; if(b.y<cf.height+20) alive++;
+      cfx.save(); cfx.translate(b.x,b.y); cfx.rotate(b.r); cfx.fillStyle=b.c; cfx.fillRect(-b.w/2,-b.h/2,b.w,b.h); cfx.restore(); }
+    if(alive) cfRaf = requestAnimationFrame(f); else stopConfetti(); })();
+}
+function stopConfetti(){ cancelAnimationFrame(cfRaf); cfx.clearRect(0,0,cf.width,cf.height); cf.hidden = true }
+
+// ---------- side panel ----------
+function render(){
+  document.body.classList.toggle("practice", !!S.practice);
+  $("title").textContent = S.practice ? "Practice spin" : finished() ? "Door prizes complete" : `Door Prize ${roundNo()} of ${S.rounds}`;
+  const ol = $("rounds"); ol.innerHTML = "";
+  for(let i=0;i<S.rounds;i++){
+    const w = S.winners[i], li = document.createElement("li");
+    li.className = w ? "done" : (i === S.winners.length && !S.practice ? "cur" : "");
+    li.innerHTML = `<span class="n">${i+1}</span><span class="who"></span>`;
+    const who = li.querySelector(".who");
+    if(w){ who.textContent = w.name; const m = document.createElement("div"); m.className="meta"; m.textContent = [w.campus, w.team].filter(Boolean).join(" · "); who.appendChild(m) }
+    else { who.textContent = i === S.winners.length ? "Up next" : "After the next category"; who.style.color = "var(--muted)"; who.style.fontWeight = 400 }
+    ol.appendChild(li);
+  }
+  const P = pool(), cnt = {}; P.forEach(p => cnt[p.campus] = (cnt[p.campus]||0)+1);
+  $("legend").innerHTML = "";
+  Object.keys(cnt).sort().forEach(k => { const s = document.createElement("span"); s.innerHTML = `<i style="background:${(CAMPUS[k]||{c:"#8892b0"}).c}"></i>`; s.append(`${k||"Other"} ${cnt[k]}`); $("legend").appendChild(s) });
+  $("stats").textContent = `${P.length} names on the wheel` + (S.noshow.length ? ` · ${S.noshow.length} not present` : "");
+  $("soundBtn").textContent = "Sound: " + (S.sound ? "on" : "off");
+  $("undoBtn").disabled = !(S.winners.length || S.noshow.length);
+  renderNames(); setButtons(); drawWheel();
+}
+function renderNames(){
+  if($("namesPanel").hidden) return;
+  const q = $("nameSearch").value.trim().toLowerCase(), ul = $("names"), P = pool(); ul.innerHTML = "";
+  P.filter(p => !q || (p.name+" "+p.campus+" "+p.team).toLowerCase().includes(q)).forEach(p => {
+    const li = document.createElement("li"), i = document.createElement("i"), s = document.createElement("span"), sm = document.createElement("small"), b = document.createElement("button");
+    i.style.background = (CAMPUS[p.campus]||{c:"#8892b0"}).c; s.textContent = p.name; sm.textContent = [p.campus,p.team].filter(Boolean).join(" · "); s.appendChild(sm);
+    b.textContent = "Remove"; b.title = "Take this name off the wheel"; b.disabled = spinning;
+    b.onclick = () => { const k = keyOf(p); S.people = S.people.filter(x => keyOf(x) !== k); if(!S.removed.includes(k)) S.removed.push(k); save(); render() };
+    li.append(i, s, b); ul.appendChild(li);
+  });
+}
+function setButtons(){ const dis = spinning || finished() || !pool().length; $("spinBtn").disabled = dis; $("hub").disabled = dis;
+  ["shuffleBtn","undoBtn","resetMain","setBtn","sortBtn","addBtn"].forEach(id => { if(spinning) $(id).disabled = true });
+  if(!spinning){ ["shuffleBtn","resetMain","setBtn","sortBtn","addBtn"].forEach(id => $(id).disabled = false); $("undoBtn").disabled = !(S.winners.length || S.noshow.length) } }
+function resetDraws(){ S.winners = []; S.noshow = []; S.people = shuffle(S.people); save(); render(); $("readout").textContent = "All draws reset." }
+
+// ---------- csv ----------
+function csv(){
+  const rows = [["Draw","Status","Name","Campus","Team","Time"]];
+  S.winners.forEach((w,i)=>rows.push([i+1,"Claimed",w.name,w.campus,w.team,w.at]));
+  S.noshow.forEach(w=>rows.push([w.round,"Not present",w.name,w.campus,w.team,w.at]));
+  return rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+}
+
+// ---------- events ----------
+$("spinBtn").onclick = spin; $("hub").onclick = spin; cv.onclick = spin;
+$("shuffleBtn").onclick = () => { if(spinning) return; S.people = shuffle(S.people); save(); render() };
+$("sortBtn").onclick = () => { if(spinning) return; S.people = S.people.slice().sort((a,b) => a.name.localeCompare(b.name)); save(); render() };
+$("namesBtn").onclick = () => { $("namesPanel").hidden = !$("namesPanel").hidden; $("namesBtn").textContent = $("namesPanel").hidden ? "Show names" : "Hide names"; renderNames() };
+$("nameSearch").oninput = renderNames;
+function addName(){ const c = $("addName").value.split(/\t|,/).map(s => s.trim()); if(!c[0]) return;
+  const p = {name:c[0], campus:c[1]||"", team:c[2]||""}; if(S.people.some(x => keyOf(x) === keyOf(p))){ $("readout").textContent = p.name + " is already on the wheel"; return }
+  S.people.push(p); $("addName").value = ""; save(); render() }
+$("addBtn").onclick = addName; $("addName").onkeydown = e => { if(e.key === "Enter") addName() };
+$("undoBtn").onclick = () => {
+  const all = [...S.winners.map(w => ["winners", w]), ...S.noshow.map(w => ["noshow", w])].sort((a,b) => a[1].at < b[1].at ? -1 : 1);
+  const last = all.pop(); if(!last) return;
+  S[last[0]] = S[last[0]].filter(w => w !== last[1]); save(); render();
+  $("readout").textContent = "Undone: " + last[1].name + " is back on the wheel";
+};
+$("resetMain").onclick = () => $("resetMainConfirm").classList.add("show");
+$("resetMainNo").onclick = () => $("resetMainConfirm").classList.remove("show");
+$("resetMainYes").onclick = () => { resetDraws(); $("resetMainConfirm").classList.remove("show") };
+$("okBtn").onclick = () => closeWinner(true); $("noBtn").onclick = () => closeWinner(false);
+$("soundBtn").onclick = () => { S.sound = !S.sound; save(); render() };
+$("fsBtn").onclick = () => { try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}) }catch(e){} };
+$("setBtn").onclick = () => {
+  $("list").value = S.people.map(p => [p.name,p.campus,p.team].join("\t")).join("\n");
+  $("roundsN").value = S.rounds; $("practice").checked = !!S.practice; $("setMsg").textContent = "";
+  $("durN").value = S.duration; $("removeWin").checked = S.removeWinners !== false;
+  $("resetConfirm").classList.remove("show"); $("settings").showModal();
+};
+$("closeSet").onclick = () => $("settings").close();
+$("saveList").onclick = () => {
+  const ppl = parseList($("list").value);
+  if(!ppl.length){ $("setMsg").textContent = "The list is empty. Paste at least one name."; return }
+  S.people = shuffle(ppl); S.rounds = Math.max(1, parseInt($("roundsN").value)||5); save(); render();
+  $("setMsg").textContent = `Saved: ${ppl.length} participants.`;
+};
+$("roundsN").onchange = () => { S.rounds = Math.max(1, parseInt($("roundsN").value)||5); save(); render() };
+$("practice").onchange = () => { S.practice = $("practice").checked; save(); render() };
+$("copyCsv").onclick = () => { const t = csv(); navigator.clipboard.writeText(t).then(()=>$("setMsg").textContent="CSV copied.",()=>{ $("list").value = t; $("list").select(); $("setMsg").textContent="Copy it by hand from the box above, then reopen Settings." }) };
+$("dlCsv").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv()],{type:"text/csv"})); a.download = "cendekiawan-door-prize-winners.csv"; a.click(); $("setMsg").textContent = "If the download does not start here, use Copy winners CSV." };
+$("resetBtn").onclick = () => $("resetConfirm").classList.add("show");
+$("resetNo").onclick = () => $("resetConfirm").classList.remove("show");
+$("resetYes").onclick = () => { resetDraws(); $("resetConfirm").classList.remove("show"); $("setMsg").textContent = "All draws reset." };
+$("durN").onchange = () => { S.duration = Math.min(30, Math.max(2, parseInt($("durN").value) || 8)); $("durN").value = S.duration; save() };
+$("removeWin").onchange = () => { S.removeWinners = $("removeWin").checked; save(); render() };
+$("restoreBtn").onclick = () => { S.people = shuffle(DEFAULT_LIST); S.removed = []; save(); render(); $("list").value = S.people.map(p => [p.name,p.campus,p.team].join("\t")).join("\n"); $("setMsg").textContent = `Restored ${DEFAULT_LIST.length} names. Winners so far stay recorded.` };
+document.addEventListener("keydown", e => {
+  if($("settings").open || e.target.matches("input,textarea")) return;
+  if(!$("overlay").hidden){ if(e.key === "Enter"){ e.preventDefault(); closeWinner(true) } return }
+  if(e.code === "Space"){ e.preventDefault(); spin() }
+});
+addEventListener("resize", () => { if(!cf.hidden){ cf.width = innerWidth; cf.height = innerHeight } });
+document.fonts && document.fonts.ready.then(drawWheel);
+render();
+</script>

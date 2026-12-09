@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Judge Brief</title>
+<style>
+@page { size: A4; margin: 0 }
+* { box-sizing: border-box }
+body { margin: 0; font-family: Inter, sans-serif; color: #14213a; font-size: 10.5pt; line-height: 1.35 }
+.page { width: 210mm; height: 296mm; overflow: hidden; display: flex; flex-direction: column }
+header { background: #0f1b2d; color: #fff; padding: 7mm 14mm 6mm }
+.top { display: flex; justify-content: space-between; align-items: center }
+.top small { color: #ff9900; font-weight: 700; letter-spacing: .1em; font-size: 8.5pt }
+.logos { display: flex; gap: 5mm; align-items: center } .logos img { height: 6mm } .logos img.ck { height: 9mm }
+h1 { margin: 1.5mm 0 4mm; font-size: 19pt; line-height: 1.15 }
+.facts { display: grid; grid-template-columns: 1fr 1.25fr 1.6fr; gap: 4mm }
+.facts div { border-left: 3px solid #ff9900; padding-left: 3mm }
+.facts b { display: block; color: #9fb0c8; font-size: 7.5pt; letter-spacing: .08em; font-weight: 700 }
+.facts span { font-weight: 600; font-size: 10.5pt }
+main { padding: 5mm 14mm 0; display: flex; flex-direction: column; gap: 4.5mm }
+h2 { font-size: 12pt; margin: 0 0 2.5mm; display: flex; align-items: center; gap: 2.5mm }
+h2 i { font-style: normal; background: #ff9900; color: #0f1b2d; width: 6.5mm; height: 6.5mm; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 9.5pt }
+.timeline { display: flex; height: 13mm; border-radius: 2mm; overflow: hidden; font-size: 8.5pt; font-weight: 700; color: #fff }
+.timeline div { display: flex; flex-direction: column; justify-content: center; padding: 0 2mm; border-right: 2px solid #fff }
+.timeline span { font-weight: 500; font-size: 7.5pt; opacity: .85 }
+.ticks { display: flex; justify-content: space-between; font-size: 7.5pt; color: #6b7a90; margin-top: 1mm }
+.notes { display: flex; gap: 3mm; margin-top: 3mm }
+.notes div { flex: 1; background: #f4f6fa; border-radius: 2mm; padding: 2mm 3mm; font-size: 9.5pt }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm }
+.step { background: #f4f6fa; border-radius: 3mm; padding: 3mm 4mm; border-top: 4px solid #ff9900 }
+.step b { display: block; font-size: 10.5pt; margin-bottom: 1mm }
+.step p { margin: 0; font-size: 9.5pt; color: #3a4a63 }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt }
+th, td { text-align: left; padding: 1.1mm 2mm; border-bottom: 1px solid #e1e6ee }
+th { font-size: 8pt; color: #6b7a90; letter-spacing: .05em; font-weight: 700 }
+td.n { font-weight: 800; color: #ff9900; width: 6mm }
+td.c { font-weight: 700; width: 38mm }
+td.w { text-align: right; font-weight: 700; width: 16mm }
+td.w.big { color: #c06a00 }
+tr.tot td { border-bottom: 0; font-weight: 700; color: #6b7a90 }
+.scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: 2.5mm }
+.scale div { border: 1px solid #e1e6ee; border-radius: 2mm; padding: 1.5mm 2.5mm; font-size: 9pt }
+.scale b { color: #ff9900; font-size: 11pt; margin-right: 1mm }
+.owners { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm }
+.owners div { background: #f4f6fa; border-radius: 2mm; padding: 2.5mm; font-size: 8.5pt }
+.owners b { display: block; font-size: 9.5pt; margin-bottom: .5mm }
+.lead { margin: -1mm 0 2.5mm; font-size: 9.5pt; color: #3a4a63 }
+footer { margin-top: auto; padding: 0 14mm 8mm; font-size: 8pt; color: #6b7a90; display: flex; justify-content: space-between }
+</style></head>
+<body><div class="page">
+<header>
+  <div class="top"><small>JUDGE BRIEF</small>
+    <div class="logos"><img class="ck" src="cendekiawan-white.png"><img src="aws-white.png"><img src="elitery-white.png"></div></div>
+  <h1>Grand Finale of AWS CendekiAwan<br>Bedrock AI Solution</h1>
+  <div class="facts">
+    <div><b>LOCATION</b><span>Universiti Malaya</span></div>
+    <div><b>DATE</b><span>Tuesday, 20 October 2026</span></div>
+    <div><b>SCOPE</b><span>20 teams across 5 categories<br>Every judge scores all 20 teams</span></div>
+  </div>
+</header>
+<main>
+  <section>
+    <h2><i>1</i>Pitch format: what you will see</h2>
+    <div class="timeline">
+      <div style="flex:45;background:#2b4a7a">Problem<span>0:00</span></div>
+      <div style="flex:45;background:#35609c">Solution<span>0:45</span></div>
+      <div style="flex:120;background:#c06a00">Demo video (pre-recorded, max 2 min)<span>1:30</span></div>
+      <div style="flex:45;background:#35609c">Impact<span>3:30</span></div>
+      <div style="flex:45;background:#2b4a7a;border:0">Closing<span>4:15</span></div>
+    </div>
+    <div class="ticks"><span>0:00</span><span>Each team: 5 minutes, hard stop at 5:00</span><span>5:00</span></div>
+    <div class="notes">
+      <div><b>Short deck</b> (2–3 slides suggested) plus a <b>pre-recorded demo video</b>.</div>
+      <div><b>No live demo, no Q&amp;A.</b> Teams may present in any order.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><i>2</i>How to score</h2>
+    <div class="steps">
+      <div class="step"><b>1 · Take your tablet</b><p>It is already logged in for you. Just check that your name is on screen.</p></div>
+      <div class="step"><b>2 · Follow the screen</b><p>The team on stage opens by itself, in the right order. No need to search.</p></div>
+      <div class="step"><b>3 · Tap 1–4, then Submit</b><p>Pick one score per criterion. Each option is described on screen.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><i>3</i>Scoring criteria &amp; weighting</h2>
+    <table>
+      <tr><th></th><th>CRITERION</th><th>WHAT TO ASK YOURSELF</th><th style="text-align:right">WEIGHT</th></tr>
+      <tr><td class="n">1</td><td class="c">Real problem</td><td>Is it a real problem for real people?</td><td class="w">10.8%</td></tr>
+      <tr><td class="n">2</td><td class="c">Fresh idea</td><td>Does it really need AI, and is it different from what people use today?</td><td class="w">10.8%</td></tr>
+      <tr><td class="n">3</td><td class="c">Built on AWS</td><td>How well does the app use AWS, with Amazon Bedrock at its core?</td><td class="w big">13.5%</td></tr>
+      <tr><td class="n">4</td><td class="c">Easy to use</td><td>Could its intended user use it without help? (from the demo video)</td><td class="w big">13.5%</td></tr>
+      <tr><td class="n">5</td><td class="c">Clear impact</td><td>Did they explain how it helps real people?</td><td class="w big">18.9%</td></tr>
+      <tr><td class="n">6</td><td class="c">Usable in real life</td><td>Could a real organisation or community start using it?</td><td class="w">10.8%</td></tr>
+      <tr><td class="n">7</td><td class="c">Can grow</td><td>Could it serve many more people?</td><td class="w">10.8%</td></tr>
+      <tr><td class="n">8</td><td class="c">Clear pitch</td><td>Was the pitch clear and easy to follow?</td><td class="w">10.8%</td></tr>
+      <tr class="tot"><td></td><td colspan="2">The app adds it up: a score from 25 to 100 per team, averaged across all judges.</td><td class="w">100%</td></tr>
+    </table>
+    <div class="scale">
+      <div><b>1</b>Poor</div><div><b>2</b>Fair</div><div><b>3</b>Good</div><div><b>4</b>Excellent</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><i>4</i>Tie-breaker: category owners</h2>
+    <p class="lead">Only if the top teams in a category end with exactly the same score, that category's owner picks the winner on their tablet.</p>
+    <div class="owners">
+      <div><b>Mr. Mohamad Afiif Mohd Kameel</b>Smart Education</div>
+      <div><b>Mr. Kresna Adiprawira</b>Digital Health</div>
+      <div><b>Mr. Haikal Rashidi</b>Sustainable Environment &amp; Climate</div>
+      <div><b>Mr. Aizek Zulkifli</b>Financial Inclusion &amp; SME</div>
+      <div><b>Mr. Mohd Ruslan Wagiman</b>GovTech &amp; Social Impact</div>
+    </div>
+  </section>
+</main>
+<footer><span>Need help on the day? Raise your hand for the operator.</span><span>Full tutorial and video available from the committee.</span></footer>
+</div></body></html>
