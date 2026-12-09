@@ -7,7 +7,7 @@ import { finalOf, isCompleteSheet, type Rubric } from './rubric'
 import { fmt } from './text'
 import type { AppFeedback, Assignments, Entry, Judge, Results, StoredSheet } from './types'
 
-const cell = (v: string | number | null): string => {
+export const cell = (v: string | number | null): string => {
   // A text cell starting with = + - @ (or a tab/CR) would run as a formula in Excel or Sheets.
   const s = v === null ? '' : typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v)
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s

@@ -76,7 +76,7 @@ describe('configuration over the service', () => {
     expect((await service.getConfig()).config.eventName).toBe('Demo Cup')
     const pub = await service.publicConfig()
     expect(pub.eventName).toBe('Demo Cup')
-    expect(Object.keys(pub).sort()).toEqual(['eventName', 'pinLength', 'roundTitle', 'subtitle', 'texts'])
+    expect(Object.keys(pub).sort()).toEqual(['eventName', 'googleClientId', 'pinLength', 'roundTitle', 'subtitle', 'texts'])
     await expect(service.putConfig(judge('j1'), { config: c })).rejects.toMatchObject({ code: 'forbidden' })
     await expect(service.putConfig(admin, { config: { ...c, eventName: '' } })).rejects.toMatchObject({ code: 'bad_config', extra: [{ path: 'eventName' }] })
     const audit = (await service.listAudit(admin)).find((a) => a.action === 'config_update')

@@ -116,5 +116,5 @@ function reply(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
 const secret = process.env.TOKEN_SECRET ?? ''
 if (process.env.TABLE_NAME && secret.length < 32) throw new Error('TOKEN_SECRET must be at least 32 characters')
 export const handler = process.env.TABLE_NAME
-  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret, new Round1Service(dynamoR1Store(process.env.TABLE_NAME), secret))
+  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret, new Round1Service(dynamoR1Store(process.env.TABLE_NAME), secret, undefined, { clientId: process.env.GOOGLE_CLIENT_ID, domain: process.env.GOOGLE_ALLOWED_DOMAIN }))
   : undefined

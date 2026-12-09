@@ -8,6 +8,7 @@ import { fmt } from './domain/text'
 import { JudgeApp } from './JudgeScreens'
 import { HelpButton, Tour } from './Tour'
 import { OperatorBoard } from './OperatorBoard'
+import { GoogleButton } from './GoogleButton'
 import { ApiError, type LoginResult, type PublicConfig, type StoredConfig } from './types'
 import './round1.css'
 
@@ -93,6 +94,12 @@ function Login({ api, onLogin }: { api: Round1Api; onLogin: (s: LoginResult) => 
         </div>
         <button className="primary" type="submit" disabled={pin.length < MIN_PIN || busy}>{busy ? tx.loginChecking : tx.loginButton}</button>
       </form>
+      {pub?.googleClientId && (
+        <div className="login r1-google">
+          <p className="muted small">{tx.loginGoogleOr}</p>
+          <GoogleButton clientId={pub.googleClientId} onCredential={(cred) => { setError(''); api.loginGoogle(cred).then(onLogin).catch(() => setError(tx.loginGoogleFailed)) }} />
+        </div>
+      )}
     </div>
   )
 }

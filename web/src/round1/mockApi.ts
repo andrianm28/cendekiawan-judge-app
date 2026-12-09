@@ -8,6 +8,7 @@ import { defaultConfig, type Round1Config } from './domain/defaults'
 import { DEMO_ADMIN_PIN, DEMO_ENTRIES, DEMO_JUDGES, demoPin } from './demo'
 import { feedbackCsv, round1Csv } from './domain/exportCsv'
 import { computeResults } from './domain/results'
+import { computeStatus } from './domain/status'
 import { isCompleteSheet } from './domain/rubric'
 import { fmt } from './domain/text'
 import {
@@ -96,6 +97,7 @@ class MockApi implements Round1Api {
     const judge = this.db.judges.find((j) => j.id === this.db.pins[pin])
     return judge ? { token: `mock:${judge.id}`, role: 'judge', judge } : fail(401, 'bad_pin', 'Wrong PIN')
   }
+  async loginGoogle(): Promise<LoginResult> { return fail(403, 'sso_off', 'Google sign-in is not set up in the demo') }
   async publicConfig() { return publicConfig(this.cfg) }
   async config() { this.who(); return structuredClone(this.db.config) }
   async saveConfig(raw: unknown, force?: boolean): Promise<StoredConfig> {
@@ -289,6 +291,15 @@ class MockApi implements Round1Api {
   }
   async feedbackCsv() { this.admin(); return feedbackCsv(await this.listFeedback(), this.cfg.appFeedback.categories) }
   async audit() { this.admin(); return this.db.audit }
+  async status(stageId: string) {
+    this.admin()
+    const sd = stageDb(this.db, stageId)
+    const st = this.cfg.stages[this.stageIndex(stageId)]
+    return computeStatus({
+      config: this.cfg, stage: { id: st.id, name: st.name, locked: sd.locked, cutN: st.cutN }, now: new Date(), entries: this.entriesOf(stageId), judges: this.db.judges,
+      assignments: sd.assignments, sheets: this.sheetsOf(stageId), absent: [...this.db.absent], results: this.resultsOf(stageId), appFeedback: this.db.feedback, failures: [],
+    })
+  }
   async reset(confirm: string) {
     this.admin()
     const anyLocked = Object.values(this.db.stages).some((s) => s.locked)

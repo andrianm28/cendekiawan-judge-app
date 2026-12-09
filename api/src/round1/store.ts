@@ -49,6 +49,8 @@ export interface R1Store {
   /** Wrong-PIN counter for one key: 'global' (all sources) or 'src#<hash of the client IP>'. */
   getLoginFailures(key: string): Promise<LoginFailures | undefined>
   putLoginFailures(key: string, f: LoginFailures): Promise<void>
+  /** Every stored counter (global and per source), for the operator status board. */
+  listLoginFailures(): Promise<{ key: string; count: number; since: number }[]>
 
   /** App feedback from judges. Not touched by resetEventData: it is not event data. Idempotent by id. */
   putFeedback(f: AppFeedback): Promise<void>
@@ -106,6 +108,7 @@ export function memoryR1Store(): R1Store {
     setLocked: async (st, l) => void stageRows.set(`locked#${st}`, l),
     getLoginFailures: async (k) => clone(failures.get(k)),
     putLoginFailures: async (k, f) => void failures.set(k, clone(f)),
+    listLoginFailures: async () => [...failures].map(([key, f]) => ({ key, count: f.count, since: f.since })),
     putFeedback: async (f) => void feedback.set(f.id, clone(f)),
     listFeedback: async () => [...feedback.values()].map(clone),
     appendAudit: async (e) => void audit.push(clone(e)),
@@ -177,6 +180,9 @@ export function dynamoR1Store(table: string, client = DynamoDBDocumentClient.fro
     setLocked: (st, l) => put(STAGE, `locked#${st}`, l),
     getLoginFailures: (k) => get<LoginFailures>(META, k === 'global' ? 'wrong-pin-count' : `wrong-pin#${k}`),
     putLoginFailures: (k, f) => put(META, k === 'global' ? 'wrong-pin-count' : `wrong-pin#${k}`, f),
+    listLoginFailures: async () => (await rows(META))
+      .filter((r) => r.sk === 'wrong-pin-count' || r.sk.startsWith('wrong-pin#'))
+      .map((r) => ({ key: r.sk === 'wrong-pin-count' ? 'global' : r.sk.slice('wrong-pin#'.length), ...(r.value as LoginFailures) })),
     putFeedback: (f) => put('R1#FEEDBACK', f.id, f),
     listFeedback: () => query<AppFeedback>('R1#FEEDBACK'),
     appendAudit: (e) => put('R1#AUDIT', `${e.at}#${randomUUID()}`, e),
