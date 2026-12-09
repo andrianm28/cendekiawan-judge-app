@@ -9,6 +9,8 @@
 //   PUT  /r1/admin/config                   { config, force? } validated; 400 bad_config lists errors; 409 has_scores
 //   PUT  /r1/admin/import                   { entries, judges, force? } replaces the roster; PINs returned once
 //        add keepJudges:true (and no judges) to replace teams only; judges and PINs stay
+//   PUT  /r1/admin/facts                    { facts: { entryId: [{label, value}] } } Quick facts of existing entries; changes nothing else
+//   PUT  /r1/admin/notes                    { notes: { entryId: text } } operator-only screening notes; changes nothing else
 //   POST /r1/admin/judges/{judgeId}/absent  { absent }
 //   POST /r1/feedback                       judge sends { id, category, text, screen, device } about the app
 //   GET  /r1/feedback                       judge: own app feedback; admin: all of it
@@ -83,6 +85,10 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
         return json(200, await service.putConfig(session, body))
       case 'PUT /admin/import':
         return json(200, await service.importRoster(session, body))
+      case 'PUT /admin/facts':
+        return json(200, await service.putFacts(session, body))
+      case 'PUT /admin/notes':
+        return json(200, await service.putNotes(session, body))
       case 'POST /admin/judges/:/absent':
         return json(200, await service.setJudgeAbsent(session, parts[2], body.absent === true))
       case 'POST /feedback':

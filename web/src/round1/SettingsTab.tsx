@@ -255,6 +255,10 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           {input('Team feedback label', ['teamFeedback', 'label'], draft.teamFeedback.label)}
           {input('Team feedback max length', ['teamFeedback', 'maxLen'], draft.teamFeedback.maxLen, { type: 'number' })}
           {area('Team feedback placeholder', ['teamFeedback', 'placeholder'], draft.teamFeedback.placeholder)}
+          <label className="toggle wide"><input type="checkbox" checked={draft.quickFacts.enabled} onChange={(e) => set(['quickFacts', 'enabled'], e.target.checked)} /> "Quick facts" card on the team page (neutral facts from the import)</label>
+          {input('Quick facts title', ['quickFacts', 'title'], draft.quickFacts.title)}
+          {input('Quick facts: most facts per team', ['quickFacts', 'maxItems'], draft.quickFacts.maxItems, { type: 'number' })}
+          {input('Quick facts: max length of a label or value', ['quickFacts', 'maxLen'], draft.quickFacts.maxLen, { type: 'number' })}
           <label className="toggle wide"><input type="checkbox" checked={draft.appFeedback.enabled} onChange={(e) => set(['appFeedback', 'enabled'], e.target.checked)} /> "Send feedback" button for judges</label>
           {input('Button label', ['appFeedback', 'buttonLabel'], draft.appFeedback.buttonLabel)}
           {input('Form title', ['appFeedback', 'title'], draft.appFeedback.title)}

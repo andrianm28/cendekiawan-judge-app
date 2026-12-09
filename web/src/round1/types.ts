@@ -45,6 +45,8 @@ export interface AdminState {
   assignments: Record<string, string[]>
   sheets: SheetRecord[]
   absent: string[]
+  /** Operator-only screening notes by entry id. */
+  notes?: Record<string, string>
   locked: boolean
   epoch: string | null
   serverTime: string

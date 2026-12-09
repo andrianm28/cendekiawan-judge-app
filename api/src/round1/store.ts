@@ -16,6 +16,9 @@ export interface R1Store {
   getJudges(): Promise<R1Judge[]>
   /** Replace the roster. */
   putRoster(entries: Entry[], judges: R1Judge[]): Promise<void>
+  /** Operator-only screening notes by entry id. Kept apart from the entries so no judge-facing read can carry them. */
+  getNotes(): Promise<Record<string, string>>
+  putNotes(n: Record<string, string>): Promise<void>
   getAdminPinHash(): Promise<string | undefined>
   putAdminPinHash(hash: string): Promise<void>
 
@@ -64,6 +67,7 @@ export function memoryR1Store(): R1Store {
   let entries: Entry[] = []
   let judges: R1Judge[] = []
   let adminPin: string | undefined
+  let notes: Record<string, string> = {}
   let config: StoredConfig | undefined
   const stageRows = new Map<string, unknown>()
   const sheets = new Map<string, StoredSheet>()
@@ -81,6 +85,8 @@ export function memoryR1Store(): R1Store {
       entries = clone(e)
       judges = clone(j)
     },
+    getNotes: async () => clone(notes),
+    putNotes: async (n) => void (notes = clone(n)),
     getAdminPinHash: async () => adminPin,
     putAdminPinHash: async (h) => void (adminPin = h),
     getConfig: async () => clone(config),
@@ -145,6 +151,8 @@ export function dynamoR1Store(table: string, client = DynamoDBDocumentClient.fro
       await put(META, 'entries', e)
       await put(META, 'judges', j)
     },
+    getNotes: async () => (await get<Record<string, string>>(META, 'notes')) ?? {},
+    putNotes: (n) => put(META, 'notes', n),
     getAdminPinHash: () => get<string>(META, 'admin'),
     putAdminPinHash: (h) => put(META, 'admin', h),
     getConfig: () => get<StoredConfig>(META, 'config'),

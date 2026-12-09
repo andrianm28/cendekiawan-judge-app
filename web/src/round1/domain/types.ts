@@ -19,7 +19,11 @@ export interface Entry {
   appUrl: string
   deckUrl: string
   videoUrl: string
+  /** Optional neutral, checkable facts shown to judges as a small card (deck pages, video length, ...). Never scores or opinions. */
+  facts?: Fact[]
 }
+
+export interface Fact { label: string; value: string }
 
 export interface Judge {
   id: string

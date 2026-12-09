@@ -12,7 +12,7 @@ import { feedbackCsv, round1Csv } from '../../../web/src/round1/domain/exportCsv
 import { computeResults } from '../../../web/src/round1/domain/results'
 import { isCompleteSheet, isLevel } from '../../../web/src/round1/domain/rubric'
 import { fmt } from '../../../web/src/round1/domain/text'
-import type { AppFeedback, AssignmentPlan, Assignments, Entry, Judge, Sheet, StoredSheet } from '../../../web/src/round1/domain/types'
+import type { AppFeedback, AssignmentPlan, Assignments, Entry, Fact, Judge, Sheet, StoredSheet } from '../../../web/src/round1/domain/types'
 import { hashPin, pinKey, signToken, verifyPin, type Session } from '../auth'
 import { ApiError, CORRECTION_STEP } from '../service'
 import type { R1Judge, R1Store } from './store'
@@ -231,12 +231,12 @@ export class Round1Service {
       return {
         ...common,
         judge: publicJudge(me),
-        entries: entries.filter((e) => (assignments[e.id] ?? []).includes(me.id)),
+        entries: entries.filter((e) => (assignments[e.id] ?? []).includes(me.id)).map((e) => forJudge(cfg, e)),
         sheets: sheets.filter((x) => x.judgeId === me.id),
         absent: absent.includes(me.id),
       }
     }
-    return { ...common, judges: judges.map(publicJudge), entries, assignments, sheets, absent }
+    return { ...common, judges: judges.map(publicJudge), entries, assignments, sheets, absent, notes: await this.noteMap(entries) }
   }
 
   /** Results of a stage: ranking, cut line, the shortlist (null while a tie across the cut line is unresolved). */
@@ -254,7 +254,63 @@ export class Round1Service {
     const { stage, entries } = await this.open(cfg, stageId)
     const [judges, { assignments }, sheets, resolution] = await Promise.all([this.store.getJudges(), this.assignments(stage), this.sheets(stageId), this.store.getResolution(stageId)])
     const results = computeResults(cfg.rubric, entries, assignments, sheets, stage.cutN, resolution ?? [])
-    return { filename: cfg.csv.filename, body: round1Csv(cfg.csv, cfg.rubric, entries, judges.map(publicJudge), assignments, sheets, results, cfg.teamFeedback.enabled) }
+    return { filename: cfg.csv.filename, body: round1Csv(cfg.csv, cfg.rubric, entries, judges.map(publicJudge), assignments, sheets, results, cfg.teamFeedback.enabled, await this.noteMapIfAny(entries)) }
+  }
+
+  /** Operator-only screening notes of these entries (only entries that have one). Never put this in a judge reply. */
+  private async noteMap(entries: Entry[]): Promise<Record<string, string>> {
+    const all = await this.store.getNotes()
+    return Object.fromEntries(entries.filter((e) => all[e.id]).map((e) => [e.id, all[e.id]]))
+  }
+
+  /** For the CSV: the notes, or undefined when none exist (then no column, so the file stays as before). */
+  private async noteMapIfAny(entries: Entry[]) {
+    const n = await this.noteMap(entries)
+    return Object.keys(n).length ? n : undefined
+  }
+
+  /**
+   * PUT /r1/admin/notes { notes: { entryId: text } }: set (or with '' clear) screening notes. Touches nothing else:
+   * no PINs, assignments, sheets or entries change. Unknown entry ids are refused.
+   */
+  async putNotes(s: Session, body: { notes?: unknown }) {
+    requireAdmin(s)
+    const raw = body.notes
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ApiError(400, 'bad_notes', 'notes must be an object of entryId: text')
+    const ids = new Set((await this.store.getEntries()).map((e) => e.id))
+    const next = { ...(await this.store.getNotes()) }
+    for (const [id, v] of Object.entries(raw)) {
+      if (!ids.has(id)) throw new ApiError(400, 'bad_notes', `Unknown entry ${id}`)
+      const t = noteOf(v, `notes.${id}`)
+      if (t) next[id] = t
+      else delete next[id]
+    }
+    await this.store.putNotes(next)
+    await this.audit('notes', { entries: Object.keys(raw).length })
+    return { notes: Object.keys(next).length }
+  }
+
+  /**
+   * PUT /r1/admin/facts { facts: { entryId: [{label, value}] } }: set (or with [] clear) the Quick facts of existing entries.
+   * Touches only entry.facts: no PINs, assignments or sheets change.
+   */
+  async putFacts(s: Session, body: { facts?: unknown }) {
+    requireAdmin(s)
+    const raw = body.facts
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ApiError(400, 'bad_facts', 'facts must be an object of entryId: [{label, value}]')
+    const cfg = await this.cfg()
+    const entries = await this.store.getEntries()
+    const next = entries.map((e) => ({ ...e }))
+    for (const [id, v] of Object.entries(raw)) {
+      const e = next.find((x) => x.id === id)
+      if (!e) throw new ApiError(400, 'bad_facts', `Unknown entry ${id}`)
+      const f = validateFacts(cfg, v, `facts.${id}`)
+      if (f) e.facts = f
+      else delete e.facts
+    }
+    await this.store.putRoster(next, await this.store.getJudges())
+    await this.audit('facts', { entries: Object.keys(raw).length })
+    return { entries: Object.keys(raw).length }
   }
 
   async listAudit(s: Session) {
@@ -307,7 +363,7 @@ export class Round1Service {
     const cfg = await this.cfg()
     const keep = body.keepJudges === true
     if (keep && body.judges !== undefined) throw new ApiError(400, 'bad_import', 'keepJudges cannot be combined with judges')
-    const entries = validateEntries(cfg, body.entries)
+    const { entries, notes: importedNotes } = validateEntries(cfg, body.entries)
     const judges = keep ? [] : validateJudges(cfg, body.judges)
     if (await this.store.getLocked(cfg.stages[0].id)) throw this.lockedError(cfg.stages[0], cfg)
     for (const st of cfg.stages.slice(1)) {
@@ -322,6 +378,7 @@ export class Round1Service {
       const kept = await this.store.getJudges()
       if (!kept.length) throw new ApiError(409, 'no_judges', 'No judges to keep; import with judges first')
       await this.store.putRoster(entries, kept)
+      await this.keepNotes(entries, importedNotes)
       for (const st of cfg.stages) await this.store.putAssignments(st.id, { assignments: {}, k: st.kPerEntry })
       // Scores for teams that are still in the list stay; only scores of removed teams are orphaned.
       const ids = new Set(entries.map((e) => e.id))
@@ -343,6 +400,7 @@ export class Round1Service {
       issued.push({ id: j.id, name: j.name, pin })
     }
     await this.store.putRoster(entries, accounts)
+    await this.keepNotes(entries, importedNotes)
     for (const st of cfg.stages) await this.store.putAssignments(st.id, { assignments: {}, k: st.kPerEntry })
     for (const x of await this.store.listSheets()) await this.store.putSheet({ ...x, epoch: '__orphaned__' })
     for (const id of await this.store.getAbsent()) await this.store.setAbsent(id, false)
@@ -557,6 +615,14 @@ export class Round1Service {
     return { filename: 'round1-app-feedback.csv', body: feedbackCsv(await this.listFeedback(s), cfg.appFeedback.categories) }
   }
 
+  /** After an import: notes of entries that stay, plus the notes the import carried. Notes of removed entries are dropped. */
+  private async keepNotes(entries: Entry[], imported: Record<string, string>) {
+    const ids = new Set(entries.map((e) => e.id))
+    const cur = await this.store.getNotes()
+    const next = Object.fromEntries(Object.entries({ ...cur, ...imported }).filter(([id]) => ids.has(id)))
+    if (JSON.stringify(next) !== JSON.stringify(cur)) await this.store.putNotes(next)
+  }
+
   async reset(s: Session, confirm: string) {
     requireAdmin(s)
     const cfg = await this.cfg()
@@ -630,24 +696,56 @@ const idOf = (v: unknown, what: string): string => {
   return s
 }
 
-function validateEntries(cfg: Round1Config, raw: unknown): Entry[] {
+const MAX_NOTE = 2000
+const noteOf = (v: unknown, what: string): string => {
+  if (typeof v !== 'string' || v.length > MAX_NOTE) throw new ApiError(400, 'bad_notes', `${what} must be text of at most ${MAX_NOTE} characters`)
+  return v.trim()
+}
+
+/** The entry as a judge may see it: facts only while the card is on. (Screening notes are not on the entry at all.) */
+function forJudge(cfg: Round1Config, e: Entry): Entry {
+  if (cfg.quickFacts.enabled || !e.facts) return e
+  const { facts: _facts, ...rest } = e
+  return rest
+}
+
+function validateFacts(cfg: Round1Config, raw: unknown, what: string): Fact[] | undefined {
+  if (raw === undefined || raw === null) return undefined
+  const { maxItems, maxLen } = cfg.quickFacts
+  if (!Array.isArray(raw) || raw.length > maxItems) throw new ApiError(400, 'bad_import', `${what} must be a list of at most ${maxItems} facts`)
+  const facts = raw.map((f, j) => {
+    const o = (f ?? {}) as Record<string, unknown>
+    return { label: str(o.label, `${what}[${j}].label`, maxLen), value: str(o.value, `${what}[${j}].value`, maxLen) }
+  })
+  return facts.length ? facts : undefined
+}
+
+function validateEntries(cfg: Round1Config, raw: unknown): { entries: Entry[]; notes: Record<string, string> } {
   const max = cfg.limits.maxEntries
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > max) throw new ApiError(400, 'bad_import', `entries must be a list of 1 to ${max} entries`)
   const ids = cfg.categories.map((c) => c.id)
   const seen = new Set<string>()
   const t = cfg.limits.maxText
-  return raw.map((r, i) => {
+  const notes: Record<string, string> = {}
+  const entries = raw.map((r, i) => {
     const o = (r ?? {}) as Record<string, unknown>
     const id = idOf(o.id, `entries[${i}].id`)
     if (seen.has(id)) throw new ApiError(400, 'bad_import', `Duplicate entry id ${id}`)
     seen.add(id)
     if (typeof o.category !== 'string' || !ids.includes(o.category)) throw new ApiError(400, 'bad_import', `entries[${i}].category must be one of ${ids.join(', ')}`)
+    const facts = validateFacts(cfg, o.facts, `entries[${i}].facts`)
+    if (o.screeningNote !== undefined) {
+      const n = noteOf(o.screeningNote, `entries[${i}].screeningNote`)
+      if (n) notes[id] = n
+    }
     return {
       id, teamName: str(o.teamName, `entries[${i}].teamName`, t), appName: str(o.appName, `entries[${i}].appName`, t),
       university: str(o.university, `entries[${i}].university`, t), category: o.category,
       appUrl: https(cfg, o.appUrl, `entries[${i}].appUrl`, true), deckUrl: https(cfg, o.deckUrl, `entries[${i}].deckUrl`), videoUrl: https(cfg, o.videoUrl, `entries[${i}].videoUrl`),
+      ...(facts ? { facts } : {}),
     }
   })
+  return { entries, notes }
 }
 
 function validateJudges(cfg: Round1Config, raw: unknown): Judge[] {
