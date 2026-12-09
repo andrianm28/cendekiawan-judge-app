@@ -60,7 +60,7 @@
 .r1 .r1-cd-unit { display: inline-flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
 .r1 .r1-cd-unit b { font-size: 1.25rem; }
 .r1 .r1-cd-unit i { font-style: normal; font-size: 0.8rem; opacity: 0.75; }
-.r1 .info-btn, .r1 .help-btn { min-width: 32px; min-height: 32px; width: 32px; height: 32px; margin-left: 8px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; vertical-align: middle; }
+.r1 .info-btn, .r1 .help-btn { min-width: 40px; min-height: 40px; width: 40px; height: 40px; margin-left: 8px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; vertical-align: middle; }
 .r1 .info-btn { font-family: Georgia, serif; font-style: italic; }
 .r1 .header .help-btn { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.55); }
 .r1 .help-btn:focus-visible, .r1 .info-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
@@ -84,9 +84,9 @@
 .r1 .r1-tour-card p { margin: 0; }
 
 /* Judge feedback: header button, team feedback box, app feedback form and lists. */
-.r1 .fb-btn { min-height: 32px; margin-left: 8px; padding: 0 10px; border-radius: 16px; border: 1px solid rgb(255 255 255 / 0.55); background: transparent; color: #fff; font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+.r1 .fb-btn { min-height: 40px; margin-left: 8px; padding: 0 10px; border-radius: 16px; border: 1px solid rgb(255 255 255 / 0.55); background: transparent; color: #fff; font-weight: 600; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
 .r1 .fb-btn .fb-ico { display: none; }
-@media (max-width: 480px) { .r1 .fb-btn { min-width: 32px; width: 32px; padding: 0; margin-left: 4px; flex: none; } .r1 .fb-btn .fb-label { display: none; } .r1 .fb-btn .fb-ico { display: inline; } }
+@media (max-width: 480px) { .r1 .fb-btn { min-width: 40px; width: 40px; padding: 0; margin-left: 4px; flex: none; } .r1 .fb-btn .fb-label { display: none; } .r1 .fb-btn .fb-ico { display: inline; } }
 .r1 .fb-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .r1 .header-row { flex-wrap: wrap; }
 @media (max-width: 480px) { .r1 .header-row .bar-title { flex: 1 1 100%; order: 10; } .r1 .header-row .bar-title strong { white-space: normal; } }
@@ -97,3 +97,4 @@
 .r1 .fb-list p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .r1 .fb-device { display: block; word-break: break-all; }
 .r1 .fb-team { margin-top: 10px; }
+.r1 button.link { min-height: 40px; min-width: 40px; padding-left: 10px; padding-right: 10px; }

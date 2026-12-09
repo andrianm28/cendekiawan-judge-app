@@ -189,6 +189,11 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       if (typeof hm[k] !== 'boolean') err(`home.${k}`, 'Must be true or false')
       else home[k] = hm[k]
     }
+    // Team order on a judge's list: a stable per-judge shuffle, or A-Z by team name. Never the screening order.
+    if (hm.judgeOrder !== undefined) {
+      if (hm.judgeOrder !== 'shuffle' && hm.judgeOrder !== 'alpha') err('home.judgeOrder', 'Must be shuffle or alpha')
+      else home.judgeOrder = hm.judgeOrder
+    }
     // Optional: an https link (mp4, YouTube, Drive, Vimeo) or empty. Empty hides the card.
     for (const [k, max] of [['guideVideoUrl', 500], ['guideVideoTitle', 80]] as const) {
       if (hm[k] === undefined) continue
