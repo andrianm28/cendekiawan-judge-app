@@ -25,6 +25,12 @@ export class SheetStore {
     this.save(s)
     return s.sheets
   }
+  /** The server refused this version (round locked). Keep it unsynced and visible; never show it as submitted. */
+  markRefused(entryId: string, version: number) {
+    const s = this.load()
+    const cur = s.sheets[entryId]
+    if (cur && cur.version === version) { s.sheets = { ...s.sheets, [entryId]: { ...cur, refused: true } }; this.save(s) }
+  }
   /** Mark synced only if the sheet was not edited again while the upload was in flight. */
   markSynced(entryId: string, version: number) {
     const s = this.load()
@@ -67,6 +73,7 @@ export async function syncJudge(api: Round1Api, store: SheetStore, stageId: stri
     const replaced = [...merged.replaced]
     for (const id of waiting(merged.sheets)) {
       const mine = store.load().sheets[id] as LocalSheet
+      if (mine.refused) continue
       try {
         await api.saveScore(stageId, id, { sheet: mine.sheet, note: mine.note, feedback: mine.feedback ?? '', status: mine.status, version: mine.version })
         store.markSynced(id, mine.version)
@@ -76,7 +83,7 @@ export async function syncJudge(api: Round1Api, store: SheetStore, stageId: stri
           rejected++ // an absent judge's writes are refused until the operator marks them present
         } else if (e.status === 409 || e.status === 423) {
           // The server copy wins; a locked round freezes everything.
-          if (e.status === 423) locked = true
+          if (e.status === 423) { locked = true; if (!e.current) store.markRefused(id, mine.version) }
           if (e.current) {
             const s = store.load()
             const r = mergeServer(s.sheets, [e.current as SheetRecord], true)

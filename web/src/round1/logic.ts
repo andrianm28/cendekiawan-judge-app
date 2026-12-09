@@ -8,11 +8,15 @@ export type QueueStatus = 'todo' | 'draft' | 'submitted'
 export interface QueueItem { entry: Entry; status: QueueStatus; scored: number; final: number | null }
 
 /** A sheet as held on the device: the server fields plus whether the server has this version. */
-export interface LocalSheet extends SheetBody { synced: boolean }
+export interface LocalSheet extends SheetBody {
+  synced: boolean
+  /** The server refused this sheet because the round is locked: it was NOT submitted. Cleared by the next edit or when the round reopens. */
+  refused?: boolean
+}
 export type LocalSheets = Record<string, LocalSheet>
 
 export const statusOf = (rubric: Rubric, s: LocalSheet | undefined): QueueStatus =>
-  !s ? 'todo' : s.status === 'submitted' ? 'submitted' : scoredOf(rubric, s.sheet) > 0 || s.note ? 'draft' : 'todo'
+  !s ? 'todo' : s.status === 'submitted' && !s.refused ? 'submitted' : s.refused || scoredOf(rubric, s.sheet) > 0 || s.note ? 'draft' : 'todo'
 
 export const scoredCount = (rubric: Rubric, sheet: R1PartialSheet) => scoredOf(rubric, sheet)
 /** The final the sheet would get, or null while a criterion is blank. */
@@ -81,7 +85,10 @@ export function mergeServer(local: LocalSheets, server: SheetRecord[], locked: b
   return { sheets, replaced }
 }
 
-export const waiting = (sheets: LocalSheets): string[] => Object.keys(sheets).filter((id) => !sheets[id].synced)
+/** Sheets still to upload. A sheet the server refused is not retried (it would be refused again). */
+export const waiting = (sheets: LocalSheets): string[] => Object.keys(sheets).filter((id) => !sheets[id].synced && !sheets[id].refused)
+/** Sheets the server refused after the deadline: kept on the device, never counted as submitted. */
+export const refusedIds = (sheets: LocalSheets): string[] => Object.keys(sheets).filter((id) => sheets[id].refused === true)
 
 // ---- operator ----
 
