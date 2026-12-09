@@ -1,6 +1,7 @@
 // Operator "Settings" tab: typed forms for the whole Round 1 configuration, a rubric editor with a live
 // weight preview, JSON export/import with inline validation errors, and reset to defaults.
-import { toMyt } from './logic'
+import { fmtDeadlineZones, toMyt } from './logic'
+import { effectiveDeadline, judgeZone } from './domain/config'
 import { useMemo, useState } from 'react'
 import { download } from '../ui/download'
 import type { Round1Api } from './api'
@@ -39,7 +40,7 @@ function move<T>(list: T[], i: number, d: -1 | 1): T[] {
   return out
 }
 
-export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; onConfig: (c: StoredConfig) => void }) {
+export function SettingsTab({ api, act, onConfig, judges = [] }: { api: Round1Api; act: Act; onConfig: (c: StoredConfig) => void; judges?: { id: string; name: string }[] }) {
   const { c: saved } = useCfg()
   const [draft, setDraft] = useState<Round1Config>(() => structuredClone(saved))
   const [serverErrors, setServerErrors] = useState<ConfigError[]>([])
@@ -123,6 +124,30 @@ export function SettingsTab({ api, act, onConfig }: { api: Round1Api; act: Act; 
           <ul className="field-errors" role="alert">{all.map((e, i) => <li key={i}><code>{e.path || 'config'}</code> {e.message}</li>)}</ul>
         )}
         <p className="muted small">Rubric points, k and stages cannot change after sheets are submitted unless forced. Wording, labels, dates and limits can always change.</p>
+      </section>
+
+      <section className="card">
+        <h2>Judge time zone and deadline</h2>
+        <p className="muted small">Optional, per judge. Zone: an IANA name such as America/Los_Angeles (empty = the event zone). Deadline (UTC): empty = the judge scoring deadline above. Scoring results and the cut do not change.</p>
+        <div className="set-grid">
+          {input('Event time zone (IANA)', ['eventTimezone'], draft.eventTimezone)}
+          {judges.map((j) => {
+            const cur = draft.judgeSettings[j.id] ?? { timezone: '', deadlineAt: '' }
+            const put = (patch: Partial<typeof cur>) => set(['judgeSettings', j.id], { ...cur, ...patch })
+            const eff = effectiveDeadline(draft, j.id)
+            const z = eff && !Number.isNaN(Date.parse(eff)) && !errAt(['judgeSettings', j.id, 'timezone']) && !errAt(['eventTimezone']) ? fmtDeadlineZones(eff, draft.eventTimezone, judgeZone(draft, j.id)) : null
+            return (
+              <div key={j.id} className="set-field wide" data-judge-time={j.id}>
+                <span>{j.name} ({j.id})</span>
+                <input aria-label={`Time zone of ${j.name}`} placeholder={draft.eventTimezone} value={cur.timezone} aria-invalid={!!errAt(['judgeSettings', j.id, 'timezone'])} onChange={(e) => put({ timezone: e.target.value })} />
+                {errAt(['judgeSettings', j.id, 'timezone']) && <small className="field-error" role="alert">{errAt(['judgeSettings', j.id, 'timezone'])}</small>}
+                <input aria-label={`Own deadline of ${j.name} (UTC)`} type="datetime-local" value={toLocal(cur.deadlineAt)} onChange={(e) => put({ deadlineAt: fromLocal(e.target.value) })} />
+                {z && <small>Effective: {z.event} · {z.local}</small>}
+              </div>
+            )
+          })}
+          {judges.length === 0 && <small>The judge list loads with the Overview.</small>}
+        </div>
       </section>
 
       <section className="card">

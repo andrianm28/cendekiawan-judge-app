@@ -119,7 +119,7 @@ class MockApi implements Round1Api {
     const sd = stageDb(this.db, stageId)
     return {
       stageId, stages: await this.stages(), configVersion: this.db.config.version,
-      judge, entries: this.entriesOf(stageId).filter((e) => (sd.assignments[e.id] ?? []).includes(judge.id)), locked: sd.locked,
+      judge, entries: this.entriesOf(stageId).filter((e) => this.db.absent.has(judge.id) || (sd.assignments[e.id] ?? []).includes(judge.id)), locked: sd.locked,
       absent: this.db.absent.has(judge.id), epoch: this.db.epoch, serverTime: new Date().toISOString(),
       sheets: this.sheetsOf(stageId).filter((s) => s.judgeId === judge.id),
     }
