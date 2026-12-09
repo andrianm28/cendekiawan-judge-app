@@ -32,7 +32,7 @@ describe('absent judge sees all entries read-only', () => {
     const { service } = await setup()
     const st = (await service.state(asJudge('tester'), 'stage1')) as { entries: { id: string; facts?: unknown }[]; absent: boolean }
     expect(st.absent).toBe(true)
-    expect(st.entries.map((e) => e.id)).toEqual(['e1', 'e2', 'e3'])
+    expect(st.entries.map((e) => e.id).sort()).toEqual(['e1', 'e2', 'e3'])
     expect(st.entries[0].facts).toBeTruthy()
     expect(JSON.stringify(st)).not.toContain(NOTE)
     expect(JSON.stringify(st)).not.toContain('screeningNote')

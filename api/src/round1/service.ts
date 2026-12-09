@@ -8,6 +8,7 @@ import {
   deadlineLocks, changedSections, withFeedbackDefaults, publicConfig, scoringChanged, validateConfig, withDefaults, type PublicConfig, type StoredConfig,
 } from '../../../web/src/round1/domain/config'
 import { defaultConfig, type Round1Config, type StageConfig } from '../../../web/src/round1/domain/defaults'
+import { orderForJudge } from '../../../web/src/round1/domain/judgeOrder'
 import { feedbackCsv, round1Csv } from '../../../web/src/round1/domain/exportCsv'
 import { computeResults } from '../../../web/src/round1/domain/results'
 import { isCompleteSheet, isLevel } from '../../../web/src/round1/domain/rubric'
@@ -234,7 +235,7 @@ export class Round1Service {
       return {
         ...common,
         judge: publicJudge(me),
-        entries: entries.filter((e) => isAbsent || (assignments[e.id] ?? []).includes(me.id)).map((e) => forJudge(cfg, e)),
+        entries: orderForJudge(entries.filter((e) => isAbsent || (assignments[e.id] ?? []).includes(me.id)), me.id, cfg.home.judgeOrder).map((e) => forJudge(cfg, e)),
         sheets: sheets.filter((x) => x.judgeId === me.id),
         absent: isAbsent,
       }

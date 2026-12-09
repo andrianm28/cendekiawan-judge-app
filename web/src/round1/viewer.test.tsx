@@ -165,8 +165,16 @@ describe('guide video and old stored configuration', () => {
     const c = withDefaults(old as never)
     expect(c.texts.countdownTitle).toBe(defaultConfig().texts.countdownTitle)
     expect(c.texts.tourTake).toBe(defaultConfig().texts.tourTake)
-    expect(c.home).toEqual({ showGuide: false, showStatus: true, guideVideoUrl: '', guideVideoTitle: '' })
+    expect(c.home).toEqual({ showGuide: false, showStatus: true, guideVideoUrl: '', guideVideoTitle: '', judgeOrder: 'shuffle' })
     expect(c.viewer.enabled).toBe(true)
     expect(c.tour.steps.length).toBeGreaterThan(5)
+  })
+})
+
+describe('home.judgeOrder', () => {
+  it('accepts shuffle and alpha, refuses anything else', () => {
+    const c = defaultConfig()
+    expect(validateConfig({ ...c, home: { ...c.home, judgeOrder: 'alpha' } }).config?.home.judgeOrder).toBe('alpha')
+    expect(validateConfig({ ...c, home: { ...c.home, judgeOrder: 'rank' } }).errors.map((e) => e.path)).toEqual(['home.judgeOrder'])
   })
 })

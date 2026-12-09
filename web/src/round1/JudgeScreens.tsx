@@ -4,6 +4,7 @@ import type { Round1Api } from './api'
 import { useCfg } from './config'
 import { isCompleteSheet } from './domain/rubric'
 import { deadlineLocks } from './domain/config'
+import { orderForJudge } from './domain/judgeOrder'
 import { finalOf, judgeStatus, progress, queue, scoredCount, statusOf, type LocalSheets } from './logic'
 import { Countdown, Guide, GuideVideo, StatusPanel } from './JudgeHome'
 import { CriterionGuideModal } from './CriterionGuide'
@@ -77,7 +78,9 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
   api: Round1Api; judge: R1Judge; stage: StageStatus; stages: StageStatus[]; onPick: (id: string) => void; onLogout: () => void; onHelp: () => void; tourDone: boolean
 }) {
   const { c, t } = useCfg()
-  const { sheets, entries, info, edit } = useJudgeSheets(api, judge, stage.id, c.timing.syncMs)
+  const { sheets, entries: stored, info, edit } = useJudgeSheets(api, judge, stage.id, c.timing.syncMs)
+  // Also reorders an old cached list: the stored order may be the screening rank.
+  const entries = useMemo(() => orderForJudge(stored, judge.id, c.home.judgeOrder), [stored, judge.id, c.home.judgeOrder])
   const [open, setOpen] = useState<string | null>(null)
   const [cat, setCat] = useState<R1Category | 'all'>('all')
   const [guideKey, setGuideKey] = useState<string | null>(null)
@@ -143,7 +146,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
         <footer className="actions" data-tour="submit">
           {submitted ? (
             <p className="muted submitted-note">{frozen ? t('submittedLockedNote') : t('submittedNote')}</p>
-          ) : (
+          ) : absent ? null : (
             <button className="primary" disabled={!complete || frozen || needFeedback} onClick={() => edit(entry.id, { status: 'submitted' })}>
               {complete ? (needFeedback ? t('teamFeedbackRequired') : t('submit')) : t('scoreAll', { total, done: scoredCount(rubric, sheet) })}
             </button>

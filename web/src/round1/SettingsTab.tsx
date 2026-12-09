@@ -315,6 +315,11 @@ export function SettingsTab({ api, act, onConfig, judges = [] }: { api: Round1Ap
         <h2>Judge home and viewer</h2>
         <div className="set-grid">
           <label className="toggle wide"><input type="checkbox" checked={draft.viewer.enabled} onChange={(e) => set(['viewer', 'enabled'], e.target.checked)} /> Show the deck and video inside the app (off: judges get only the open-in-new-tab links)</label>
+          <label>Team order on the judge list
+            <select value={draft.home.judgeOrder} onChange={(e) => set(['home', 'judgeOrder'], e.target.value)}>
+              <option value="shuffle">Different stable order for each judge</option>
+              <option value="alpha">A to Z by team name</option>
+            </select></label>
           <label className="toggle wide"><input type="checkbox" checked={draft.home.showStatus} onChange={(e) => set(['home', 'showStatus'], e.target.checked)} /> Show the scoring status on the judge home</label>
           <label className="toggle wide"><input type="checkbox" checked={draft.home.showGuide} onChange={(e) => set(['home', 'showGuide'], e.target.checked)} /> Show the usage guide on the judge home</label>
           {input('Guide video link (https; mp4, YouTube, Drive or Vimeo; empty hides the card)', ['home', 'guideVideoUrl'], draft.home.guideVideoUrl, { wide: true })}
