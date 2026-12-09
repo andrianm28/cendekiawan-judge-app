@@ -14,8 +14,6 @@ export const setRequestTimeout = (ms: number) => { timeoutMs = ms }
 
 export interface Round1Api {
   login(pin: string): Promise<LoginResult>
-  /** POST /r1/login/google with a Google ID token: operator session for an allowed-domain account. 401 sso_failed, 403 sso_off. */
-  loginGoogle(credential: string): Promise<LoginResult>
   /** GET /r1/public-config: no PIN needed (login screen). */
   publicConfig(): Promise<PublicConfig>
   /** GET /r1/config. */
@@ -96,7 +94,6 @@ export class HttpRound1Api implements Round1Api {
   }
 
   login = (pin: string) => this.call<LoginResult>('POST', '/login', { pin })
-  loginGoogle = (credential: string) => this.call<LoginResult>('POST', '/login/google', { credential })
   publicConfig = () => this.call<PublicConfig>('GET', '/public-config')
   config = () => this.call<StoredConfig>('GET', '/config')
   saveConfig = (config: unknown, force?: boolean) => this.call<StoredConfig>('PUT', '/admin/config', { config, force })

@@ -1,14 +1,13 @@
-import { generateKeyPairSync, sign, type JsonWebKey } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { hashPin } from '../auth'
 import { makeHandler } from '../handler'
 import { JudgingService } from '../service'
 import { memoryStore } from '../store'
+import { defaultConfig } from '../../../web/src/round1/domain/defaults'
 import { Round1Service } from './service'
 import { memoryR1Store } from './store'
 
 const SECRET = 'test-secret-test-secret-test-secret'
-const CLIENT = '123-abc.apps.googleusercontent.com'
 const NOW = Date.parse('2026-12-09T10:00:00Z')
 const lv = (n: 1 | 2 | 3 | 4) => ({ d1: n, d2: n, d3: n, d4: n, d5: n, v1: n, v2: n, v4: n })
 const entries = Array.from({ length: 4 }, (_, i) => ({
@@ -17,22 +16,10 @@ const entries = Array.from({ length: 4 }, (_, i) => ({
 }))
 const judges = Array.from({ length: 3 }, (_, i) => ({ id: `j${i + 1}`, name: `Judge ${i + 1}`, title: '', affiliation: `Org ${i + 1}` }))
 
-// A throwaway key pair stands in for Google's signing key.
-const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
-const jwk = { ...(publicKey.export({ format: 'jwk' }) as JsonWebKey), kid: 'k1' }
-const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
-const idToken = (claims: Record<string, unknown> = {}, kid = 'k1') => {
-  const payload = {
-    iss: 'https://accounts.google.com', aud: CLIENT, exp: NOW / 1000 + 600, email: 'op@eliteacademy.id', email_verified: true, hd: 'eliteacademy.id', ...claims,
-  }
-  const data = `${b64({ alg: 'RS256', kid })}.${b64(payload)}`
-  return `${data}.${sign('RSA-SHA256', Buffer.from(data), privateKey).toString('base64url')}`
-}
-
-async function setup(google: { clientId?: string } = { clientId: CLIENT }) {
+async function setup() {
   const r1 = memoryR1Store()
   await r1.putAdminPinHash(hashPin('99999999'))
-  const service = new Round1Service(r1, SECRET, () => new Date(NOW), { ...google, domain: 'eliteacademy.id', keys: async () => [jwk] })
+  const service = new Round1Service(r1, SECRET, () => new Date(NOW))
   const admin = { role: 'admin' as const, sub: 'admin', exp: 9e9 }
   const imp = await service.importRoster(admin, { entries, judges })
   await service.autoAssign(admin, 'stage1', { k: 2 })
@@ -81,49 +68,29 @@ describe('status board', () => {
   })
 })
 
-describe('Google sign-in', () => {
-  const login = async (token: unknown, opts?: { clientId?: string }) => {
-    const { call } = await setup(opts)
-    return call('POST', '/r1/login/google', { credential: token })
-  }
-
-  it('gives the operator session to a verified eliteacademy.id account, usable on operator routes', async () => {
+describe('PIN-only login', () => {
+  it('has no Google login route', async () => {
     const { call } = await setup()
-    const r = await call('POST', '/r1/login/google', { credential: idToken() })
-    expect(r.status).toBe(200)
-    expect(r.body.role).toBe('admin')
-    expect((await call('GET', '/r1/admin/status/stage1', undefined, r.body.token)).status).toBe(200)
+    expect((await call('POST', '/r1/login/google', { credential: 'x' })).status).not.toBe(200)
   })
-  it('rejects a wrong domain, wrong audience, expired token, unverified email, wrong issuer and a bad signature', async () => {
-    for (const claims of [
-      { email: 'x@gmail.com', hd: undefined }, { email: 'x@evil.eliteacademy.id.example.com', hd: 'eliteacademy.id' }, { hd: 'other.id' },
-      { aud: 'someone-else.apps.googleusercontent.com' }, { exp: NOW / 1000 - 1 }, { email_verified: false }, { iss: 'https://evil.example' },
-    ]) {
-      const r = await login(idToken(claims))
-      expect([r.status, JSON.stringify(claims)]).toEqual([401, JSON.stringify(claims)])
-    }
-    expect((await login(idToken({}, 'unknown-kid'))).status).toBe(401)
-    expect((await login(idToken().slice(0, -4) + 'AAAA')).status).toBe(401)
-    expect((await login('not-a-token')).status).toBe(401)
-    expect((await login(undefined)).status).toBe(401)
-  })
-  it('is off (403) while no client id is set', async () => {
-    expect((await login(idToken(), { clientId: '' })).status).toBe(403)
-  })
-  it('a judge token cannot reach operator routes, and a judge cannot sign in through Google', async () => {
+  it('a judge token cannot reach operator routes; the operator PIN reaches them', async () => {
     const { call, imp } = await setup()
     const judgeToken = (await call('POST', '/r1/login', { pin: imp.judges[0].pin })).body.token
     expect((await call('GET', '/r1/admin/status/stage1', undefined, judgeToken)).status).toBe(403)
-    const r = await call('POST', '/r1/login/google', { credential: idToken({ email: 'j1@gmail.com', hd: undefined }) })
-    expect(r.status).toBe(401)
+    const op = await call('POST', '/r1/login', { pin: '99999999' })
+    expect(op.body.role).toBe('admin')
+    expect((await call('GET', '/r1/admin/status/stage1', undefined, op.body.token)).status).toBe(200)
   })
-  it('the operator PIN can be switched off without touching judge PINs, but only once a client id is set', async () => {
-    const { service, admin, imp } = await setup()
-    const cfg = (await service.getConfig()).config
-    await expect(service.putConfig(admin, { config: { ...cfg, sso: { ...cfg.sso, operatorPinEnabled: false } } })).rejects.toMatchObject({ code: 'bad_config' })
-    await service.putConfig(admin, { config: { ...cfg, sso: { ...cfg.sso, clientId: CLIENT, operatorPinEnabled: false } } })
-    await expect(service.login('99999999')).rejects.toMatchObject({ code: 'bad_pin' })
-    await expect(service.login(imp.judges[0].pin)).resolves.toMatchObject({ role: 'judge' })
-    expect((await service.publicConfig()).googleClientId).toBe(CLIENT)
+  it('a saved configuration that still has the old sso section and Google texts loads, drops them and saves', async () => {
+    const r1 = memoryR1Store()
+    const service = new Round1Service(r1, SECRET, () => new Date(NOW))
+    const old = { ...defaultConfig(), sso: { clientId: 'x.apps.googleusercontent.com', allowedDomain: 'eliteacademy.id', operatorPinEnabled: false } } as never as Record<string, unknown>
+    ;(old.texts as Record<string, string>).loginGoogleOr = 'old'
+    await r1.putConfig({ version: 1, updatedAt: '', config: old as never })
+    const { config } = await service.getConfig()
+    expect(config).not.toHaveProperty('sso')
+    expect(config.texts).not.toHaveProperty('loginGoogleOr')
+    await expect(service.putConfig({ role: 'admin', sub: 'admin', exp: 9e9 }, { config: config })).resolves.toBeTruthy()
+    await expect(service.putConfig({ role: 'admin', sub: 'admin', exp: 9e9 }, { config: old })).resolves.toBeTruthy()
   })
 })

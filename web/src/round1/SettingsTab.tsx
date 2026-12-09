@@ -253,16 +253,6 @@ export function SettingsTab({ api, act, onConfig, judges = [] }: { api: Round1Ap
       </section>
 
       <section className="card">
-        <h2>Operator sign-in</h2>
-        <p className="muted small">Google sign-in for the operator area. The button shows only when a client id is set (here, or in the server setting GOOGLE_CLIENT_ID). Only verified accounts of the allowed domain get in. Judges always use their PIN.</p>
-        <div className="set-grid">
-          {input('Google client id', ['sso', 'clientId'], draft.sso.clientId)}
-          {input('Allowed email domain', ['sso', 'allowedDomain'], draft.sso.allowedDomain)}
-          <label className="toggle wide"><input type="checkbox" checked={draft.sso.operatorPinEnabled} onChange={(e) => set(['sso', 'operatorPinEnabled'], e.target.checked)} /> Operator PIN login (fallback; judge PINs are not affected)</label>
-        </div>
-      </section>
-
-      <section className="card">
         <h2>Limits and timing</h2>
         <div className="set-grid">
           {input('Max entries', ['limits', 'maxEntries'], draft.limits.maxEntries, { type: 'number' })}
