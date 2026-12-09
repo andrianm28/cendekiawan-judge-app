@@ -19,15 +19,13 @@ export interface PublicConfig {
   roundTitle: string
   subtitle: string
   pinLength: number
-  /** Google OAuth client id (public by design); '' hides the Google button. */
-  googleClientId: string
-  texts: Pick<Round1Config['texts'], 'loginTitle' | 'loginHint' | 'loginButton' | 'loginChecking' | 'loginGoogleOr' | 'loginGoogleFailed' | 'wrongPin' | 'unreachable' | 'pinDelete'>
+  texts: Pick<Round1Config['texts'], 'loginTitle' | 'loginHint' | 'loginButton' | 'loginChecking' | 'wrongPin' | 'unreachable' | 'pinDelete'>
 }
 
-export const publicConfig = (c: Round1Config, envClientId = ''): PublicConfig => ({
-  eventName: c.eventName, roundTitle: c.roundTitle, subtitle: c.subtitle, pinLength: c.limits.pinLength, googleClientId: c.sso.clientId || envClientId,
+export const publicConfig = (c: Round1Config): PublicConfig => ({
+  eventName: c.eventName, roundTitle: c.roundTitle, subtitle: c.subtitle, pinLength: c.limits.pinLength,
   texts: {
-    loginTitle: c.texts.loginTitle, loginHint: c.texts.loginHint, loginButton: c.texts.loginButton, loginChecking: c.texts.loginChecking, loginGoogleOr: c.texts.loginGoogleOr, loginGoogleFailed: c.texts.loginGoogleFailed,
+    loginTitle: c.texts.loginTitle, loginHint: c.texts.loginHint, loginButton: c.texts.loginButton, loginChecking: c.texts.loginChecking,
     wrongPin: c.texts.wrongPin, unreachable: c.texts.unreachable, pinDelete: c.texts.pinDelete,
   },
 })
@@ -49,7 +47,8 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   const err = (path: string, message: string) => void errors.push({ path, message })
   if (!isObj(raw)) return { errors: [{ path: '', message: 'The configuration must be a JSON object' }] }
   const known = Object.keys(DEFAULT_CONFIG)
-  for (const k of Object.keys(raw)) if (!known.includes(k)) err(k, 'Unknown field')
+  // Legacy Google sign-in section (removed): accepted and dropped, so an old saved configuration still loads and saves.
+  for (const k of Object.keys(raw)) if (!known.includes(k) && k !== 'sso') err(k, 'Unknown field')
 
   const text = (o: Obj, k: string, path: string, opts: { optional?: boolean; max?: number } = {}): string => {
     const v = o[k]
@@ -258,21 +257,6 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
     if (qf.maxItems !== undefined) quickFacts.maxItems = int(qf, 'maxItems', 'quickFacts.', 1, 20)
     if (qf.maxLen !== undefined) quickFacts.maxLen = int(qf, 'maxLen', 'quickFacts.', 5, 300)
   }
-  const sso = { ...DEFAULT_CONFIG.sso }
-  const so = optSection('sso')
-  if (so) {
-    for (const k of Object.keys(so)) if (!(k in DEFAULT_CONFIG.sso)) err(`sso.${k}`, 'Unknown field')
-    if (so.clientId !== undefined) {
-      sso.clientId = text(so, 'clientId', 'sso.', { optional: true, max: 200 })
-      if (sso.clientId && !/^[\w-]+(\.[\w-]+)*\.apps\.googleusercontent\.com$/.test(sso.clientId)) err('sso.clientId', 'Must look like 123-abc.apps.googleusercontent.com, or be empty')
-    }
-    if (so.allowedDomain !== undefined) {
-      sso.allowedDomain = text(so, 'allowedDomain', 'sso.', { max: 100 }).toLowerCase()
-      if (sso.allowedDomain && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(sso.allowedDomain)) err('sso.allowedDomain', 'A domain such as eliteacademy.id')
-    }
-    sso.operatorPinEnabled = bool(so, 'operatorPinEnabled', 'sso.') ?? sso.operatorPinEnabled
-    if (!sso.operatorPinEnabled && !sso.clientId) err('sso.operatorPinEnabled', 'Set a Google client id before switching the operator PIN off, or nobody could sign in as operator')
-  }
   const appFeedback = structuredClone(DEFAULT_CONFIG.appFeedback)
   const af = optSection('appFeedback')
   if (af) {
@@ -315,7 +299,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
 
   const tx = section('texts')
   // Legacy language-toggle texts are accepted and dropped.
-  for (const k of Object.keys(tx)) if (!(k in DEFAULT_TEXTS) && !['langEn', 'langId', 'langLabel'].includes(k)) err(`texts.${k}`, 'Unknown text')
+  for (const k of Object.keys(tx)) if (!(k in DEFAULT_TEXTS) && !['langEn', 'langId', 'langLabel', 'loginGoogleOr', 'loginGoogleFailed'].includes(k)) err(`texts.${k}`, 'Unknown text')
   const texts = { ...DEFAULT_TEXTS } as Record<TextKey, string>
   for (const k of Object.keys(DEFAULT_TEXTS) as TextKey[]) {
     if (k in tx) {
@@ -358,7 +342,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, eventTimezone, judgeSettings, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
-      home, guide, viewer, tour, teamFeedback, quickFacts, sso, appFeedback, texts, limits, timing, csv: { filename, headers },
+      home, guide, viewer, tour, teamFeedback, quickFacts, appFeedback, texts, limits, timing, csv: { filename, headers },
     },
   }
 }
@@ -396,13 +380,18 @@ export const judgeZone = (c: Pick<Round1Config, 'eventTimezone'> & Partial<Pick<
  */
 export function withDefaults(c: Round1Config): Round1Config {
   const d = defaultConfig()
+  // A configuration saved while Google sign-in existed still carries `sso` and two login texts: drop them.
+  const rest: Record<string, unknown> = { ...c }
+  delete rest.sso
+  const oldTexts: Record<string, string> = { ...c.texts }
+  delete oldTexts.loginGoogleOr
+  delete oldTexts.loginGoogleFailed
   return {
-    ...c,
+    ...(rest as unknown as Round1Config),
     judgeDeadlineAt: c.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: c.lockAtDeadline ?? d.lockAtDeadline,
     eventTimezone: c.eventTimezone ?? d.eventTimezone, judgeSettings: c.judgeSettings ?? d.judgeSettings,
-    sso: { ...d.sso, ...c.sso },
     home: { ...d.home, ...c.home }, guide: c.guide ?? d.guide, viewer: { ...d.viewer, ...c.viewer }, tour: c.tour ?? d.tour,
-    texts: { ...d.texts, ...c.texts },
+    texts: { ...d.texts, ...oldTexts },
   }
 }
 
@@ -419,7 +408,6 @@ export function withFeedbackDefaults(c: Round1Config): Round1Config {
     ...c,
     teamFeedback: { ...d.teamFeedback, ...c.teamFeedback },
     quickFacts: { ...d.quickFacts, ...c.quickFacts },
-    sso: { ...d.sso, ...c.sso },
     appFeedback: { ...d.appFeedback, ...c.appFeedback },
     texts: { ...d.texts, ...c.texts },
     csv: { ...c.csv, headers: { ...d.csv.headers, ...c.csv?.headers } },

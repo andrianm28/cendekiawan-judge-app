@@ -97,7 +97,6 @@ class MockApi implements Round1Api {
     const judge = this.db.judges.find((j) => j.id === this.db.pins[pin])
     return judge ? { token: `mock:${judge.id}`, role: 'judge', judge } : fail(401, 'bad_pin', 'Wrong PIN')
   }
-  async loginGoogle(): Promise<LoginResult> { return fail(403, 'sso_off', 'Google sign-in is not set up in the demo') }
   async publicConfig() { return publicConfig(this.cfg) }
   async config() { this.who(); return structuredClone(this.db.config) }
   async saveConfig(raw: unknown, force?: boolean): Promise<StoredConfig> {

@@ -1,7 +1,6 @@
 // HTTP routes of Round 1, mounted under /r1 by handler.ts. {stage} is a stage id from the configuration.
 //
 //   POST /r1/login                          { pin } -> { token, role, judge? }
-//   POST /r1/login/google                   { credential } Google ID token of an allowed-domain account -> operator session; 403 sso_off, 401 sso_failed
 //   GET  /r1/public-config                  no PIN: event name, round title, login texts (login screen)
 //   GET  /r1/config                         any role: the whole configuration { version, updatedAt, config }
 //   GET  /r1/stages                         any role: [{ id, name, open, locked, cutN, kPerEntry }]
@@ -56,7 +55,6 @@ export async function handleRound1(service: Round1Service, secret: string, req: 
     const body = req.body ? JSON.parse(req.body) : {}
     if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
     if (method === 'POST' && parts.join('/') === 'login') return json(200, await service.login(String(body.pin ?? ''), req.sourceIp || undefined))
-    if (method === 'POST' && parts.join('/') === 'login/google') return json(200, await service.loginGoogle(body.credential))
     if (method === 'GET' && parts.join('/') === 'public-config') return json(200, await service.publicConfig())
 
     const header = req.headers.authorization ?? req.headers.Authorization ?? ''

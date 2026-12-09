@@ -67,8 +67,6 @@ export interface Round1Config {
   quickFacts: { enabled: boolean; title: string; maxItems: number; maxLen: number }
   /** The "Send feedback" button: feedback from judges about this app (bugs, confusing screens, ideas). */
   appFeedback: { enabled: boolean; buttonLabel: string; title: string; placeholder: string; categories: { id: string; name: string }[]; maxLen: number; thanks: string }
-  /** Google sign-in for the operator. clientId '' = off (the environment may still supply one). operatorPinEnabled false = the operator PIN no longer works; judge PINs are never affected. */
-  sso: { clientId: string; allowedDomain: string; operatorPinEnabled: boolean }
   texts: Record<TextKey, string>
   limits: { maxEntries: number; maxJudges: number; maxText: number; maxUrl: number; pinLength: number; sessionDays: number; loginMaxFailures: number; loginGlobalMaxFailures: number; loginWindowMinutes: number }
   timing: { syncMs: number; pollMs: number; requestTimeoutMs: number; tokenCheckMs: number }
@@ -80,8 +78,6 @@ export const DEFAULT_TEXTS = {
   loginTitle: 'Enter your PIN',
   loginHint: 'Use the PIN the organiser gave you.',
   loginButton: 'Log in',
-  loginGoogleOr: 'Operator or committee: sign in with Google',
-  loginGoogleFailed: 'Google sign-in failed. Use an eliteacademy.id account.',
   loginChecking: 'Checking…',
   wrongPin: 'Wrong PIN. Try again.',
   unreachable: 'Cannot reach the server. Check your connection and try again.',
@@ -389,7 +385,6 @@ export const DEFAULT_CONFIG: Round1Config = {
   tour: structuredClone(DEFAULT_TOUR),
   teamFeedback: { enabled: true, label: 'Feedback for this team', placeholder: 'Optional: what worked well and what could be better. Only the organisers read this. It does not change your score.', maxLen: 1000, required: false },
   quickFacts: { enabled: true, title: 'Quick facts', maxItems: 8, maxLen: 80 },
-  sso: { clientId: '', allowedDomain: 'eliteacademy.id', operatorPinEnabled: true },
   appFeedback: {
     enabled: true, buttonLabel: 'Send feedback', title: 'Feedback about this app',
     placeholder: 'Tell us what went wrong, what confused you, or what would help.',
