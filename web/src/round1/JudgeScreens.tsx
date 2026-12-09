@@ -5,7 +5,7 @@ import { useCfg } from './config'
 import { isCompleteSheet } from './domain/rubric'
 import { deadlineLocks } from './domain/config'
 import { orderForJudge } from './domain/judgeOrder'
-import { finalOf, judgeStatus, progress, queue, scoredCount, statusOf, type LocalSheets } from './logic'
+import { finalOf, judgeStatus, progress, queue, refusedIds, scoredCount, statusOf, type LocalSheets } from './logic'
 import { Countdown, Guide, GuideVideo, StatusPanel } from './JudgeHome'
 import { CriterionGuideModal } from './CriterionGuide'
 import { HelpButton, Tour, useTour } from './Tour'
@@ -50,6 +50,18 @@ function useJudgeSheets(api: Round1Api, judge: R1Judge, stageId: string, syncMs:
   return { sheets, entries, info, edit }
 }
 
+/** True once the judge's deadline has locked scoring. Re-checks every second so the banner and buttons flip on the tick, like the countdown; setting the same value does not re-render. */
+export function useDeadlineLocked(c: Parameters<typeof deadlineLocks>[0], judgeId: string): boolean {
+  const [locked, setLocked] = useState(() => deadlineLocks(c, Date.now(), judgeId))
+  useEffect(() => {
+    const check = () => setLocked(deadlineLocks(c, Date.now(), judgeId))
+    check()
+    const id = setInterval(check, 1000)
+    return () => clearInterval(id)
+  }, [c, judgeId])
+  return locked
+}
+
 /** The judge's screens. A stage switcher shows only when more than one stage is open. */
 export function JudgeApp({ api, judge, onLogout }: { api: Round1Api; judge: R1Judge; onLogout: () => void }) {
   const { c } = useCfg()
@@ -88,14 +100,17 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
   const [from, setFrom] = useState<string | null>(null)
   const [fbOpen, setFbOpen] = useState(false)
   const fb = useAppFeedback(api, judge.id, c.appFeedback.enabled, c.timing.syncMs)
-  const locked = info?.locked === true || deadlineLocks(c, Date.now(), judge.id)
+  const deadlineLocked = useDeadlineLocked(c, judge.id)
+  const locked = info?.locked === true || deadlineLocked
   const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
   const rubric = c.rubric
   const total = rubric.criteria.length
   const lockedBanner = t('lockedBanner', { stage: stage.name })
 
+  const refusedN = refusedIds(sheets).length
   const syncPill = !info ? <span className="sync">…</span>
+    : refusedN > 0 ? <span className="sync wait" role="alert">{t('refusedSync', { n: refusedN })}</span>
     : info.waiting > 0 ? <span className="sync wait">{info.online ? t('saving') : t('offlineWaiting', { n: info.waiting })}</span>
     : info.online ? <span className="sync ok">{t('synced')}</span> : <span className="sync wait">{t('offline')}</span>
 
@@ -108,7 +123,8 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
   if (entry) {
     const s = sheets[entry.id]
     const sheet = s?.sheet ?? {}
-    const submitted = s?.status === 'submitted'
+    const refused = s?.refused === true
+    const submitted = s?.status === 'submitted' && !refused
     const needFeedback = c.teamFeedback.enabled && c.teamFeedback.required && !(s?.feedback ?? '').trim()
     const complete = isCompleteSheet(rubric, sheet)
     const frozen = locked || absent
@@ -144,6 +160,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
             }} />
         )}
         <footer className="actions" data-tour="submit">
+          {refused && <p className="banner submitted-note" role="alert">{t('refusedNote')}</p>}
           {submitted ? (
             <p className="muted submitted-note">{frozen ? t('submittedLockedNote') : t('submittedNote')}</p>
           ) : absent ? null : (
@@ -211,7 +228,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
               </span>
               {status === 'draft' && <span className="muted small">{scored}/{total}</span>}
               {final !== null && <span className="score">{final}</span>}
-              <span className={`pill ${statusOf(rubric, sheets[e.id])}`}>{label[status]}</span>
+              <span className={`pill ${statusOf(rubric, sheets[e.id])}`}>{sheets[e.id]?.refused ? t('refusedPill') : label[status]}</span>
             </button>
           </li>
         ))}
