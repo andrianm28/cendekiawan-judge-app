@@ -228,12 +228,15 @@ export class Round1Service {
     if (s.role === 'judge') {
       const me = judges.find((j) => j.id === s.sub)
       if (!me) throw new ApiError(401, 'unauthorized', 'Please log in again')
+      // An absent judge (the ETA Internal Judge tester) is on no assignment and scores nothing; it may open every entry read-only.
+      // Same view as a judge (facts yes, notes never). Assignments, results and counts are not touched. Saving stays refused.
+      const isAbsent = absent.includes(me.id)
       return {
         ...common,
         judge: publicJudge(me),
-        entries: entries.filter((e) => (assignments[e.id] ?? []).includes(me.id)).map((e) => forJudge(cfg, e)),
+        entries: entries.filter((e) => isAbsent || (assignments[e.id] ?? []).includes(me.id)).map((e) => forJudge(cfg, e)),
         sheets: sheets.filter((x) => x.judgeId === me.id),
-        absent: absent.includes(me.id),
+        absent: isAbsent,
       }
     }
     return { ...common, judges: judges.map(publicJudge), entries, assignments, sheets, absent, notes: await this.noteMap(entries) }
@@ -329,7 +332,7 @@ export class Round1Service {
     if (!judge || !entries.some((e) => e.id === entryId)) throw new ApiError(404, 'not_found', 'Unknown judge or entry')
     validate(cfg, input)
     if (!(assignments[entryId] ?? []).includes(judge.id)) throw new ApiError(403, 'not_assigned', 'This entry is not assigned to you')
-    if ((await this.store.getLocked(stageId)) || deadlineLocks(cfg, this.now().getTime())) throw this.lockedError(stage, cfg)
+    if ((await this.store.getLocked(stageId)) || deadlineLocks(cfg, this.now().getTime(), judge.id)) throw this.lockedError(stage, cfg)
     const epoch = await this.store.getEpoch()
     if (input.epoch !== undefined && input.epoch !== epoch) {
       throw new ApiError(409, 'epoch_changed', 'The event data was reset; this sheet belongs to the old data')

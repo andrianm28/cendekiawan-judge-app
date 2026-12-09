@@ -98,7 +98,7 @@ export function OperatorBoard({ api, onLogout, onConfig }: { api: Round1Api; onL
       <nav className="r1-tabs" role="tablist">
         {TAB_IDS.map((id) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>{tabName(id)}</button>)}
       </nav>
-      {tab === 'settings' && <SettingsTab api={api} act={act} onConfig={onConfig} />}
+      {tab === 'settings' && <SettingsTab api={api} act={act} onConfig={onConfig} judges={state?.judges ?? []} />}
       {tab === 'import' && <ImportTab act={act} api={api} locked={stages.some((s) => s.locked)} />}
       {tab === 'feedback' && <AppFeedbackTab api={api} act={act} />}
       {tab === 'audit' && <AuditTab api={api} stages={stages} />}

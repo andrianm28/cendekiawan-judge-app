@@ -116,3 +116,20 @@ export const timeLeft = (ms: number): string => {
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60)
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m % 60}m` : `${m}m`
 }
+
+/**
+ * 'Thu 10 Dec 2026, 18:00' in one zone, plus the zone's short name (en-US names: PST, PDT; GMT+8 where there is none).
+ */
+const zoned = (iso: string, timeZone: string, year: boolean) => {
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone, ...o }).format(new Date(iso))
+  const date = f({ weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
+  const time = f({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const abbr = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(new Date(iso)).find((p) => p.type === 'timeZoneName')?.value ?? timeZone
+  return { text: `${date.replace(',', '')}, ${time}`, abbr }
+}
+/** Event-zone deadline with the year (the label, e.g. MYT, comes from the text template), and the judge's own zone. */
+export const fmtDeadlineZones = (iso: string, eventZone: string, judgeZone: string): { event: string; local: string; same: boolean } => ({
+  event: zoned(iso, eventZone, true).text,
+  local: (() => { const z = zoned(iso, judgeZone, false); return `${z.text} ${z.abbr}` })(),
+  same: eventZone === judgeZone,
+})

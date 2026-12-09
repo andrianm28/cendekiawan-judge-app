@@ -88,6 +88,23 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   const lockAtDeadline = raw.lockAtDeadline === undefined ? DEFAULT_CONFIG.lockAtDeadline : raw.lockAtDeadline
   if (typeof lockAtDeadline !== 'boolean') err('lockAtDeadline', 'Must be true or false')
 
+  const isZone = (z: string) => { try { new Intl.DateTimeFormat('en', { timeZone: z }); return true } catch { return false } }
+  const eventTimezone = raw.eventTimezone === undefined ? DEFAULT_CONFIG.eventTimezone : text(raw, 'eventTimezone', '', { max: 60 })
+  if (!isZone(eventTimezone)) err('eventTimezone', 'Must be an IANA time zone such as Asia/Kuala_Lumpur')
+  const judgeSettings: Round1Config['judgeSettings'] = {}
+  const js = raw.judgeSettings === undefined ? {} : raw.judgeSettings
+  if (!isObj(js)) err('judgeSettings', 'Must be an object keyed by judge id')
+  else for (const [id, v] of Object.entries(js)) {
+    const p = `judgeSettings.${id}.`
+    const o = isObj(v) ? { timezone: '', deadlineAt: '', ...v } : (err(`judgeSettings.${id}`, 'Must be an object'), {})
+    if (!ID.test(id)) err(`judgeSettings.${id}`, 'Not a valid judge id')
+    const timezone = text(o, 'timezone', p, { optional: true, max: 60 })
+    if (timezone && !isZone(timezone)) err(`${p}timezone`, 'Must be an IANA time zone such as America/Los_Angeles, or empty')
+    const deadlineAt = text(o, 'deadlineAt', p, { optional: true, max: 40 })
+    if (deadlineAt && Number.isNaN(Date.parse(deadlineAt))) err(`${p}deadlineAt`, 'Must be an ISO date-time such as 2026-12-10T10:00:00Z, or empty')
+    judgeSettings[id] = { timezone, deadlineAt }
+  }
+
   const seenCat = new Set<string>()
   const categories = list('categories', 1, 30).map((c, i) => {
     const o = isObj(c) ? c : {}
@@ -316,7 +333,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
   return {
     errors,
     config: {
-      eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, categories,
+      eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, eventTimezone, judgeSettings, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
       home, guide, viewer, tour, teamFeedback, quickFacts, appFeedback, texts, limits, timing, csv: { filename, headers },
@@ -338,8 +355,18 @@ export const changedSections = (a: Round1Config, b: Round1Config): string[] =>
   (Object.keys(a) as (keyof Round1Config)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
 
 /** True when the judge deadline has passed and the operator chose to refuse scores after it. */
-export const deadlineLocks = (c: Pick<Round1Config, 'judgeDeadlineAt' | 'lockAtDeadline'>, now: number): boolean =>
-  c.lockAtDeadline && c.judgeDeadlineAt !== '' && now >= Date.parse(c.judgeDeadlineAt)
+export const deadlineLocks = (c: Pick<Round1Config, 'judgeDeadlineAt' | 'lockAtDeadline'> & Partial<Pick<Round1Config, 'judgeSettings'>>, now: number, judgeId?: string): boolean => {
+  const at = effectiveDeadline(c, judgeId)
+  return c.lockAtDeadline && at !== '' && now >= Date.parse(at)
+}
+
+/** The judge's own deadline when the operator set one, else the global judge deadline ('' = none). */
+export const effectiveDeadline = (c: Pick<Round1Config, 'judgeDeadlineAt'> & Partial<Pick<Round1Config, 'judgeSettings'>>, judgeId?: string): string =>
+  (judgeId && c.judgeSettings?.[judgeId]?.deadlineAt) || c.judgeDeadlineAt
+
+/** The judge's IANA zone: their own when set, else the event zone. */
+export const judgeZone = (c: Pick<Round1Config, 'eventTimezone'> & Partial<Pick<Round1Config, 'judgeSettings'>>, judgeId?: string): string =>
+  (judgeId && c.judgeSettings?.[judgeId]?.timezone) || c.eventTimezone || DEFAULT_CONFIG.eventTimezone
 
 /**
  * A stored configuration may predate newer keys. Fill every missing key from the defaults (texts, home,
@@ -350,6 +377,7 @@ export function withDefaults(c: Round1Config): Round1Config {
   return {
     ...c,
     judgeDeadlineAt: c.judgeDeadlineAt ?? d.judgeDeadlineAt, lockAtDeadline: c.lockAtDeadline ?? d.lockAtDeadline,
+    eventTimezone: c.eventTimezone ?? d.eventTimezone, judgeSettings: c.judgeSettings ?? d.judgeSettings,
     home: { ...d.home, ...c.home }, guide: c.guide ?? d.guide, viewer: { ...d.viewer, ...c.viewer }, tour: c.tour ?? d.tour,
     texts: { ...d.texts, ...c.texts },
   }

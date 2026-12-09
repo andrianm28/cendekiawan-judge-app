@@ -45,6 +45,10 @@ export interface Round1Config {
   judgeDeadlineAt: string
   /** true: scores are refused after judgeDeadlineAt. false (default): the operator locks by hand and may extend. */
   lockAtDeadline: boolean
+  /** IANA time zone of the event; the deadline is always shown in it. */
+  eventTimezone: string
+  /** Per-judge overrides by judge id. timezone: IANA ('' = the event zone). deadlineAt: ISO ('' = the global judgeDeadlineAt). */
+  judgeSettings: Record<string, { timezone: string; deadlineAt: string }>
   categories: { id: string; name: string }[]
   conflictRule: { enabled: boolean; entryField: 'university' | 'teamName' | 'appName' | 'category'; judgeField: 'affiliation' | 'title' | 'name' }
   stages: StageConfig[]
@@ -91,6 +95,7 @@ export const DEFAULT_TEXTS = {
   countdownTitle: 'Judging closes in',
   countdownClosed: 'Judging closed',
   countdownAt: '{myt} MYT',
+  countdownAtLocal: '{myt} MYT ({local})',
   countdownUnitD: 'd',
   countdownUnitH: 'h',
   countdownUnitM: 'm',
@@ -216,6 +221,8 @@ export const DEFAULT_CONFIG: Round1Config = {
   announceAt: '2026-12-11T04:00:00Z',
   judgeDeadlineAt: '2026-12-10T10:00:00Z',
   lockAtDeadline: false,
+  eventTimezone: 'Asia/Kuala_Lumpur',
+  judgeSettings: {},
   categories: [
     { id: 'education', name: 'Education' },
     { id: 'health', name: 'Health' },

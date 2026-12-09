@@ -3,7 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useCfg } from './config'
 import { videoEmbed } from './domain/embed'
 import type { GuideLang, GuideSection } from './domain/guide'
-import { fmtMyt, type JudgeStatus } from './logic'
+import { effectiveDeadline, judgeZone } from './domain/config'
+import { fmtDeadlineZones, fmtMyt, type JudgeStatus } from './logic'
 
 /** A guide body: one paragraph per line; lines starting with "- " are bullets. Plain text only. */
 export function GuideBody({ body }: { body: string }) {
@@ -48,7 +49,7 @@ export function countdownParts(ms: number): { d: number; h: number; m: number; s
  * Past the deadline it says "Judging closed". Scoring locks only when lockAtDeadline is on (see deadlineLocks).
  * No animation, and the digits are hidden from screen readers (the label carries the time, rounded to the minute).
  */
-export function Countdown({ now: nowProp }: { now?: number } = {}) {
+export function Countdown({ now: nowProp, judgeId }: { now?: number; judgeId?: string } = {}) {
   const { c, t } = useCfg()
   const [tick, setTick] = useState(() => Date.now())
   useEffect(() => {
@@ -56,10 +57,11 @@ export function Countdown({ now: nowProp }: { now?: number } = {}) {
     const id = setInterval(() => setTick(Date.now()), 1000)
     return () => clearInterval(id)
   }, [nowProp])
-  const iso = c.judgeDeadlineAt
+  const iso = effectiveDeadline(c, judgeId)
   if (!iso || Number.isNaN(Date.parse(iso))) return null
   const ms = Date.parse(iso) - (nowProp ?? tick)
-  const myt = t('countdownAt', { myt: fmtMyt(iso) })
+  const z = fmtDeadlineZones(iso, c.eventTimezone, judgeZone(c, judgeId))
+  const myt = z.same ? t('countdownAt', { myt: fmtMyt(iso) }) : t('countdownAtLocal', { myt: z.event, local: z.local })
   if (ms <= 0) {
     return <div className="banner r1-countdown-bar past" role="status" data-tour="countdown"><strong>{t('countdownClosed')}</strong><span className="small">{myt}</span></div>
   }

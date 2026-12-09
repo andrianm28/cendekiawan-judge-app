@@ -85,7 +85,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
   const [from, setFrom] = useState<string | null>(null)
   const [fbOpen, setFbOpen] = useState(false)
   const fb = useAppFeedback(api, judge.id, c.appFeedback.enabled, c.timing.syncMs)
-  const locked = info?.locked === true || deadlineLocks(c, Date.now())
+  const locked = info?.locked === true || deadlineLocks(c, Date.now(), judge.id)
   const absent = info?.absent === true
   const entry = entries.find((e) => e.id === open)
   const rubric = c.rubric
@@ -108,7 +108,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
     const submitted = s?.status === 'submitted'
     const needFeedback = c.teamFeedback.enabled && c.teamFeedback.required && !(s?.feedback ?? '').trim()
     const complete = isCompleteSheet(rubric, sheet)
-    const frozen = locked
+    const frozen = locked || absent
     return (
       <div className="screen r1">
         <Header>
@@ -122,7 +122,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
           {c.tour.enabled && <HelpButton onClick={onHelp} />}
           <div className="final" aria-live="polite"><span className="final-num">{finalOf(rubric, sheet) ?? '–'}</span><span className="sub small">{t('scoreSuffix')}</span></div>
         </Header>
-        <Countdown />
+        <Countdown judgeId={judge.id} />
         {fbOpen && <FeedbackModal state={fb} screen={`Team ${entry.id} (${entry.appName})`} onClose={() => setFbOpen(false)} />}
         {locked && <p className="banner">{lockedBanner}</p>}
         {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
@@ -174,7 +174,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>
       {switcher}
-      <Countdown />
+      <Countdown judgeId={judge.id} />
       {fbOpen && <FeedbackModal state={fb} screen="Team list" onClose={() => setFbOpen(false)} />}
       {locked && <p className="banner">{lockedBanner}</p>}
       {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
