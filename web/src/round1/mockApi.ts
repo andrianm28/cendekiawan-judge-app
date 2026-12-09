@@ -130,7 +130,7 @@ class MockApi implements Round1Api {
     return {
       stageId, stages: await this.stages(), configVersion: this.db.config.version,
       judges: this.db.judges, entries: this.entriesOf(stageId), assignments: sd.assignments, sheets: this.sheetsOf(stageId),
-      absent: [...this.db.absent], locked: sd.locked, epoch: this.db.epoch, serverTime: new Date().toISOString(),
+      absent: [...this.db.absent], notes: {}, locked: sd.locked, epoch: this.db.epoch, serverTime: new Date().toISOString(),
     }
   }
   async saveScore(stageId: string, entryId: string, body: SheetBody): Promise<SheetRecord> {

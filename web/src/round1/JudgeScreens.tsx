@@ -10,6 +10,7 @@ import { CriterionGuideModal } from './CriterionGuide'
 import { HelpButton, Tour, useTour } from './Tour'
 import { FeedbackButton, FeedbackModal, useAppFeedback } from './AppFeedback'
 import { RubricForm } from './RubricForm'
+import { QuickFacts } from './QuickFacts'
 import { Viewer } from './Viewer'
 import { SheetStore, syncJudge, type SyncResult } from './sync'
 import type { Entry, R1Category, R1Judge, StageStatus } from './types'
@@ -125,6 +126,7 @@ function JudgeStage({ api, judge, stage, stages, onPick, onLogout, onHelp, tourD
         {fbOpen && <FeedbackModal state={fb} screen={`Team ${entry.id} (${entry.appName})`} onClose={() => setFbOpen(false)} />}
         {locked && <p className="banner">{lockedBanner}</p>}
         {absent && !locked && <p className="banner">{t('absentBanner')}</p>}
+        <QuickFacts entry={entry} />
         <Viewer entry={entry} open={viewing} onOpen={setViewing}
           returnTo={from ? { label: t('criterionGuideBack', { name: rubric.criteria.find((x) => x.key === from)?.name ?? '' }), onReturn: () => { const k = from; setFrom(null); setViewing(null); setGuideKey(k); document.getElementById(`crit-${k}`)?.scrollIntoView({ block: 'center' }) } } : null} />
         <RubricForm sheet={sheet} note={s?.note ?? ''} feedback={s?.feedback ?? ''} disabled={frozen} onInfo={setGuideKey} onFeedback={(feedback) => edit(entry.id, { feedback })}

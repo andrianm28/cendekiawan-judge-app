@@ -212,6 +212,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
           </tbody></table>
       </section>
       <TeamFeedbackList state={state} results={results} />
+      <ScreeningNotes state={state} results={results} />
       <section className="card">
         <h2>Incomplete</h2>
         {results.incomplete.length === 0 ? <p className="muted">None.</p> : (
@@ -397,6 +398,23 @@ function TeamFeedbackList({ state, results }: { state: AdminState; results: Resu
           </ul>
         </div>
       ))}
+    </section>
+  )
+}
+
+/** Operator-only screening notes per team, in ranking order. Judges never receive these; they are not part of any score. */
+function ScreeningNotes({ state, results }: { state: AdminState; results: Results }) {
+  const notes = state.notes ?? {}
+  const rows = [...results.ranked, ...results.incomplete].map((r) => r.entryId).filter((id) => notes[id] && state.entries.some((e) => e.id === id))
+  if (rows.length === 0) return null
+  return (
+    <section className="card" aria-label="Screening notes">
+      <h2>Screening notes</h2>
+      <p className="muted small">Operator only. Judges cannot see these and they do not change any score or rank.</p>
+      {rows.map((id) => {
+        const e = state.entries.find((x) => x.id === id)!
+        return <div key={id} className="fb-team"><strong>{e.appName}</strong> <span className="muted small">{e.teamName}</span><p>{notes[id]}</p></div>
+      })}
     </section>
   )
 }

@@ -225,6 +225,15 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
     if (tf.placeholder !== undefined) teamFeedback.placeholder = text(tf, 'placeholder', 'teamFeedback.', { optional: true, max: 300 })
     if (tf.maxLen !== undefined) teamFeedback.maxLen = int(tf, 'maxLen', 'teamFeedback.', 1, 5000)
   }
+  const quickFacts = { ...DEFAULT_CONFIG.quickFacts }
+  const qf = optSection('quickFacts')
+  if (qf) {
+    for (const k of Object.keys(qf)) if (!(k in DEFAULT_CONFIG.quickFacts)) err(`quickFacts.${k}`, 'Unknown field')
+    quickFacts.enabled = bool(qf, 'enabled', 'quickFacts.') ?? quickFacts.enabled
+    if (qf.title !== undefined) quickFacts.title = text(qf, 'title', 'quickFacts.', { max: 60 })
+    if (qf.maxItems !== undefined) quickFacts.maxItems = int(qf, 'maxItems', 'quickFacts.', 1, 20)
+    if (qf.maxLen !== undefined) quickFacts.maxLen = int(qf, 'maxLen', 'quickFacts.', 5, 300)
+  }
   const appFeedback = structuredClone(DEFAULT_CONFIG.appFeedback)
   const af = optSection('appFeedback')
   if (af) {
@@ -310,7 +319,7 @@ export function validateConfig(raw: unknown): { config?: Round1Config; errors: C
       eventName, roundTitle, subtitle, deadlineAt, announceAt, judgeDeadlineAt, lockAtDeadline: lockAtDeadline as boolean, categories,
       conflictRule: { enabled: enabled as boolean, entryField, judgeField }, stages,
       rubric: { levelNames: ln.map((x) => (x as string).trim()) as Round1Config['rubric']['levelNames'], criteria, noteMaxLen, showWeights: ru.showWeights as boolean },
-      home, guide, viewer, tour, teamFeedback, appFeedback, texts, limits, timing, csv: { filename, headers },
+      home, guide, viewer, tour, teamFeedback, quickFacts, appFeedback, texts, limits, timing, csv: { filename, headers },
     },
   }
 }
@@ -358,6 +367,7 @@ export function withFeedbackDefaults(c: Round1Config): Round1Config {
   return {
     ...c,
     teamFeedback: { ...d.teamFeedback, ...c.teamFeedback },
+    quickFacts: { ...d.quickFacts, ...c.quickFacts },
     appFeedback: { ...d.appFeedback, ...c.appFeedback },
     texts: { ...d.texts, ...c.texts },
     csv: { ...c.csv, headers: { ...d.csv.headers, ...c.csv?.headers } },

@@ -375,3 +375,11 @@ span.timer { display: inline-flex; align-items: center; }
 .settings .pins code { margin-right: 4px; }
 .manual-award { justify-content: flex-start; flex-wrap: wrap; gap: 12px; align-items: end; }
 .manual-award label { display: flex; flex-direction: column; gap: 4px; }
+
+/* Quick facts card on the judge's team page */
+.r1-facts { padding: 8px 14px; }
+.r1-facts summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.r1-facts dl { margin: 4px 0 6px; display: grid; gap: 4px; }
+.r1-facts dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 4px; }
+.r1-facts dt { color: var(--muted, inherit); opacity: 0.8; }
+.r1-facts dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }

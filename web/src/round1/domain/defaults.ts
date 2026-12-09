@@ -59,6 +59,8 @@ export interface Round1Config {
   tour: TourConfig
   /** Optional free-text feedback about a team, below the criteria on each scoring sheet. Not part of the score. */
   teamFeedback: { enabled: boolean; label: string; placeholder: string; maxLen: number; required: boolean }
+  /** The "Quick facts" card on a team page: neutral facts per entry (entry.facts). maxItems and maxLen bound what an import may carry. */
+  quickFacts: { enabled: boolean; title: string; maxItems: number; maxLen: number }
   /** The "Send feedback" button: feedback from judges about this app (bugs, confusing screens, ideas). */
   appFeedback: { enabled: boolean; buttonLabel: string; title: string; placeholder: string; categories: { id: string; name: string }[]; maxLen: number; thanks: string }
   texts: Record<TextKey, string>
@@ -327,6 +329,7 @@ export const DEFAULT_CONFIG: Round1Config = {
   viewer: { enabled: true },
   tour: structuredClone(DEFAULT_TOUR),
   teamFeedback: { enabled: true, label: 'Feedback for this team', placeholder: 'Optional: what worked well and what could be better. Only the organisers read this. It does not change your score.', maxLen: 1000, required: false },
+  quickFacts: { enabled: true, title: 'Quick facts', maxItems: 8, maxLen: 80 },
   appFeedback: {
     enabled: true, buttonLabel: 'Send feedback', title: 'Feedback about this app',
     placeholder: 'Tell us what went wrong, what confused you, or what would help.',

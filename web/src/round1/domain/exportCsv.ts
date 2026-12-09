@@ -13,15 +13,19 @@ const cell = (v: string | number | null): string => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
+// shortcut: fixed English header (operator-only column); make it a csv.headers entry if it must change.
+export const SCREENING_NOTE_HEADER = 'Screening note'
+
 export function round1Csv(
-  csv: Round1Config['csv'], rubric: Rubric, entries: Entry[], judges: Judge[], assignments: Assignments, sheets: StoredSheet[], results: Results, teamFeedback = false,
+  csv: Round1Config['csv'], rubric: Rubric, entries: Entry[], judges: Judge[], assignments: Assignments, sheets: StoredSheet[], results: Results, teamFeedback = false, notes?: Record<string, string>,
 ): string {
   const h = csv.headers
   const rowOf = new Map([...results.ranked, ...results.incomplete].map((r) => [r.entryId, r]))
   const header = [h.rank, h.entry, h.team, h.app, h.university, h.category, h.final, h.judgesDone, h.judgesTotal,
     ...judges.map((j) => fmt(h.judgeFinal, { name: j.name })),
     ...rubric.criteria.map((c) => fmt(h.criterionAvg, { key: c.key.toUpperCase(), name: c.name })),
-    ...(teamFeedback ? [h.teamFeedback] : [])]
+    ...(teamFeedback ? [h.teamFeedback] : []),
+    ...(notes ? [SCREENING_NOTE_HEADER] : [])]
   const body = [...entries]
     .sort((a, b) => (rowOf.get(a.id)?.rank ?? Infinity) - (rowOf.get(b.id)?.rank ?? Infinity) || a.id.localeCompare(b.id))
     .map((e) => {
@@ -39,7 +43,8 @@ export function round1Csv(
         ...(teamFeedback ? [judges.flatMap((j) => {
           const s = sheets.find((x) => x.entryId === e.id && x.judgeId === j.id && x.status === 'submitted')
           return s && assigned.includes(j.id) && s.feedback?.trim() ? [`${j.name}: ${s.feedback.trim()}`] : []
-        }).join('\n')] : [])]
+        }).join('\n')] : []),
+        ...(notes ? [notes[e.id] ?? ''] : [])]
     })
   return [header, ...body].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }
