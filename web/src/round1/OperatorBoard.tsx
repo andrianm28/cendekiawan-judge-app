@@ -212,7 +212,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
           </tbody></table>
       </section>
       <TeamFeedbackList state={state} results={results} />
-      <ScreeningNotes state={state} results={results} />
+      <ScreeningNotes state={state} />
       <section className="card">
         <h2>Incomplete</h2>
         {results.incomplete.length === 0 ? <p className="muted">None.</p> : (
@@ -402,19 +402,28 @@ function TeamFeedbackList({ state, results }: { state: AdminState; results: Resu
   )
 }
 
-/** Operator-only screening notes per team, in ranking order. Judges never receive these; they are not part of any score. */
-function ScreeningNotes({ state, results }: { state: AdminState; results: Results }) {
+/** Screening rank from a note ("final rank N"), else undefined. */
+export const noteRank = (note: string): number | undefined => {
+  const m = /final rank (\d+)/i.exec(note)
+  return m ? Number(m[1]) : undefined
+}
+
+/** Operator-only screening list: every entry that has a note, by screening rank, scored or not. Judges never receive it; it changes no score, order or cut. */
+export function ScreeningNotes({ state }: { state: AdminState }) {
   const notes = state.notes ?? {}
-  const rows = [...results.ranked, ...results.incomplete].map((r) => r.entryId).filter((id) => notes[id] && state.entries.some((e) => e.id === id))
+  const { c } = useCfg()
+  const cat = (id: string) => c.categories.find((x) => x.id === id)?.name ?? id
+  const rows = state.entries.map((e, i) => ({ e, i, rank: noteRank(notes[e.id] ?? '') })).filter((r) => notes[r.e.id])
+    .sort((x, y) => (x.rank ?? 1e9) - (y.rank ?? 1e9) || x.i - y.i)
   if (rows.length === 0) return null
   return (
-    <section className="card" aria-label="Screening notes">
-      <h2>Screening notes</h2>
-      <p className="muted small">Operator only. Judges cannot see these and they do not change any score or rank.</p>
-      {rows.map((id) => {
-        const e = state.entries.find((x) => x.id === id)!
-        return <div key={id} className="fb-team"><strong>{e.appName}</strong> <span className="muted small">{e.teamName}</span><p>{notes[id]}</p></div>
-      })}
+    <section className="card" aria-label="Top 20 screening list">
+      <h2>Top {rows.length} (screening order)</h2>
+      <p className="muted small">Operator only, temporary. Judges cannot see this and it does not change any score, order or the Top {c.stages[0]?.cutN ?? 10} cut.</p>
+      <div className="table-scroll"><table className="r1-table"><thead><tr><th>#</th><th>Team</th><th>Campus</th><th>Category</th></tr></thead>
+        <tbody>{rows.map(({ e, rank }) => (
+          <tr key={e.id}><td>{rank ?? '-'}</td><td><strong>{e.appName}</strong> <span className="muted small">{e.teamName}</span><p className="muted small" style={{ margin: '.25rem 0 0' }}>{notes[e.id]}</p></td><td>{e.university}</td><td>{cat(e.category)}</td></tr>
+        ))}</tbody></table></div>
     </section>
   )
 }
