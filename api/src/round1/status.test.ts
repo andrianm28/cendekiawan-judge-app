@@ -68,6 +68,29 @@ describe('status board', () => {
   })
 })
 
+describe('live leaderboard data', () => {
+  it('gives the operator an exact sum per team, counts only submitted sheets, and leaks nothing to judges', async () => {
+    const { service, call, admin, imp } = await setup()
+    const plan = (await service.state(admin, 'stage1')) as { assignments: Record<string, string[]> }
+    const [a, b] = plan.assignments.e1
+    const as = (id: string) => ({ role: 'judge' as const, sub: id, exp: 9e9 })
+    await service.saveScore(as(a), 'stage1', 'e1', { sheet: lv(4), note: '', status: 'submitted', version: 1 })
+    await service.saveScore(as(b), 'stage1', 'e1', { sheet: lv(1), note: '', status: 'draft', version: 1 })
+    const judgeToken = (await call('POST', '/r1/login', { pin: imp.judges.find((j) => j.id === a)!.pin })).body.token
+    const adminToken = (await call('POST', '/r1/login', { pin: '99999999' })).body.token
+    const t = (await call('GET', '/r1/admin/status/stage1', undefined, adminToken)).body.teams
+    const e1 = t.find((x: { entryId: string }) => x.entryId === 'e1')
+    expect(e1).toMatchObject({ judgesDone: 1, avg: 100 })
+    expect(e1.sumScaled).toBeGreaterThan(0)
+    expect(t.find((x: { entryId: string }) => x.entryId === 'e2')).toMatchObject({ judgesDone: 0, sumScaled: 0 })
+    // judge: operator routes are 403, own payload has no averages or sums
+    for (const p of ['/r1/admin/status/stage1', '/r1/admin/stages/stage1/results']) expect((await call('GET', p, undefined, judgeToken)).status).toBe(403)
+    const own = await call('GET', '/r1/state/stage1', undefined, judgeToken)
+    expect(own.status).toBe(200)
+    expect(own.text).not.toMatch(/sumScaled|"avg"|avgScaled|judgesDone/)
+  })
+})
+
 describe('PIN-only login', () => {
   it('has no Google login route', async () => {
     const { call } = await setup()

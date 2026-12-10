@@ -119,3 +119,16 @@
 .r1 .r1-st-pill.done { color: #fff; background: var(--green); border-color: var(--green); }
 .r1 .r1-st-pill.behind, .r1 .r1-st-pill.overdue { background: var(--warn-bg); border-color: var(--orange); }
 .r1 .r1-st-scroll { max-height: 520px; overflow: auto; }
+
+/* Live leaderboard (operator): cards, no horizontal scroll at 390px */
+.r1 .r1-live-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.r1 .r1-live-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.r1 .r1-live-row { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; }
+.r1 .r1-live-row.r1-tied { background: var(--warn-bg); }
+.r1 .r1-live-rank { font-weight: 800; font-size: 1.1rem; text-align: center; }
+.r1 .r1-live-in .r1-live-rank { color: var(--ok); }
+.r1 .r1-live-who { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.r1 .r1-live-score { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.r1 .r1-live-meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.r1 .r1-live-cut { list-style: none; border-top: 2px dashed var(--orange); color: var(--orange-deep); font-size: 0.8rem; font-weight: 700; text-align: center; padding-top: 4px; }
+.r1 .r1-live-none { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }

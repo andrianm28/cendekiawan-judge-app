@@ -23,6 +23,8 @@ export interface StatusTeam {
   judgesDone: number; judgesTotal: number
   /** Average final (0-100) of the submitted sheets; null with none. */
   avg: number | null
+  /** Exact sum of the scaled submitted sheets, so a partial leaderboard ranks and ties like the official one. */
+  sumScaled: number
   /** Highest minus lowest final among the submitted sheets; null with fewer than two. */
   spread: number | null
   /** The team sits in an exact tie across the cut line. */
@@ -93,7 +95,7 @@ export function computeStatus(i: StatusInput): Status {
     const finals = countedSheets(c.rubric, e.id, i.assignments[e.id] ?? [], sheets).map((s) => finalOf(c.rubric, s))
     return {
       entryId: e.id, appName: e.appName, university: e.university, category: e.category,
-      judgesDone: r?.judgesDone ?? 0, judgesTotal: r?.judgesTotal ?? 0, avg: r?.final ?? null,
+      judgesDone: r?.judgesDone ?? 0, judgesTotal: r?.judgesTotal ?? 0, avg: r?.final ?? null, sumScaled: r?.sumScaled ?? 0,
       spread: finals.length > 1 ? Math.max(...finals) - Math.min(...finals) : null, tiedAtCut: tied.has(e.id),
     }
   })
