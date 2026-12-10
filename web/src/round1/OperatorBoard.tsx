@@ -9,6 +9,7 @@ import { adminProgress, finalOf } from './logic'
 import { RubricForm } from './RubricForm'
 import type { AppFeedback } from './types'
 import { SettingsTab } from './SettingsTab'
+import { LiveLeaderboard } from './LiveLeaderboard'
 import { StatusTab } from './StatusTab'
 import {
   ApiError, type AdminState, type AssignResult, type AuditEntry, type Entry, type ImportResult, type Results, type SheetRecord,
@@ -198,6 +199,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
       {next && !next.open && stage?.locked && results.shortlist && (
         <p className="banner" role="status">{results.shortlist.length} entries are shortlisted for {next.name}. Open it from the {next.name} stage tab.</p>
       )}
+      {stage?.open && <LiveLeaderboard api={api} stageId={stageId} />}
       <section className="card">
         <h2>Ranking (complete entries)</h2>
         {results.ranked.length === 0 && <p className="muted">No entry has all its judges' scores yet.</p>}
