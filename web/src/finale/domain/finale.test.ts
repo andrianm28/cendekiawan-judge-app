@@ -30,19 +30,23 @@ describe('default configuration', () => {
     expect(c.criteria.every((x) => Object.values(x.levels).every((t) => t.length > 5 && !/TODO/.test(t)))).toBe(true)
     expect(c.criteria.reduce((a, x) => a + x.weight, 0)).toBe(100)
     const w = Object.fromEntries(c.criteria.map((x) => [x.key, x.weight]))
-    expect(w).toMatchObject({ live_demo: 17, progress: 12, v1: 8, d1: 7, v4: 4 })
-    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'v1', 'manual'])
+    expect(w).toMatchObject({ live_demo: 17, progress: 12, d1: 15, v2: 14, v4: 4 })
+    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'd1', 'manual'])
   })
-  it('has 13 criteria: 8 from Round 1 and 5 new, and validates', () => {
+  it('has 11 criteria: 6 from Round 1 (two of them merged) and 5 new, and validates', () => {
     const c = defaultFinaleConfig()
-    expect(c.criteria).toHaveLength(13)
-    expect(c.criteria.filter((x) => x.origin === 'round1')).toHaveLength(8)
+    expect(c.criteria).toHaveLength(11)
+    expect(c.criteria.filter((x) => x.origin === 'round1')).toHaveLength(6)
+    expect(c.criteria.map((x) => x.key)).not.toContain('v1')
+    expect(c.criteria.map((x) => x.key)).not.toContain('d4')
+    expect(c.criteria.find((x) => x.key === 'd1')?.name).toBe('Real problem and clear impact')
+    expect(c.criteria.find((x) => x.key === 'v2')?.name).toBe('Easy to use and usable in real life')
     expect(c.criteria.filter((x) => x.origin === 'new').map((x) => x.name)).toEqual(['Live demo', 'Progress since Round 1', 'Responsible AI and safety', 'Technical depth on AWS', 'Stage delivery and timing'])
     expect(validateFinaleConfig(c).errors).toEqual([])
   })
-  it('gives general judges all 13 and technical judges the 5 agreed criteria', () => {
+  it('gives general judges the 7 agreed criteria and technical judges the 5 agreed criteria', () => {
     const c = defaultFinaleConfig()
-    expect(criteriaOf(c, 'general')).toHaveLength(13)
+    expect(criteriaOf(c, 'general').map((x) => x.key)).toEqual(['d1', 'd3', 'v2', 'v4', 'd5', 'live_demo', 'stage_delivery'].sort((a, b) => c.criteria.findIndex((x) => x.key === a) - c.criteria.findIndex((x) => x.key === b)))
     expect(criteriaOf(c, 'technical').map((x) => x.name)).toEqual(['Built on AWS', 'Live demo', 'Progress since Round 1', 'Responsible AI and safety', 'Technical depth on AWS'])
   })
   it('rejects bad subsets, shares, tie-break steps and duplicate orders', () => {
@@ -62,7 +66,7 @@ describe('default configuration', () => {
     const v = JSON.stringify(judgeView(cfg({ criteria: cfg().criteria.map((x) => ({ ...x, weight: 7 })) }), 'technical'))
     expect(v).not.toMatch(/weight|combine|panel|pooled|evidenceShare|tieBreak|backupVideoCap/)
     expect(judgeView(cfg(), 'technical').criteria).toHaveLength(5)
-    expect(judgeView(cfg(), 'general').criteria).toHaveLength(13)
+    expect(judgeView(cfg(), 'general').criteria).toHaveLength(7)
   })
   it('flags scoring changes (criteria, weights, groups, combine, finalists) but not wording', () => {
     const a = cfg()
@@ -74,16 +78,16 @@ describe('default configuration', () => {
 })
 
 describe('subset completeness', () => {
-  it("the package's alternative (general judges score 9, not 13) is a config change only", () => {
-    const nine = ['d1', 'd3', 'v2', 'v1', 'd4', 'v4', 'd5', 'live_demo', 'stage_delivery']
+  it('a different subset for the general judges (here 5 criteria) is a config change only', () => {
+    const nine = ['d1', 'd3', 'v2', 'v4', 'live_demo']
     const c = cfg({ groups: { ...cfg().groups, general: nine } })
     expect(validateFinaleConfig(c).errors).toEqual([])
-    expect(criteriaOf(c, 'general')).toHaveLength(9)
+    expect(criteriaOf(c, 'general')).toHaveLength(5)
     expect(isComplete(c, 'general', Object.fromEntries(nine.map((k) => [k, 3])))).toBe(true)
     // a criterion nobody in the group scores is simply the other group's average
     expect(combineCriterion(c, 'd2', { general: [], technical: [4, 2] })).toBe(3)
   })
-  it('a technical judge is complete with 5 criteria, a general judge needs all 13', () => {
+  it('a technical judge is complete with 5 criteria, a general judge needs all 7', () => {
     const c = cfg()
     const five = Object.fromEntries(criteriaOf(c, 'technical').map((x) => [x.key, 3])) as Record<string, Level>
     expect(isComplete(c, 'technical', five)).toBe(true)
@@ -127,9 +131,10 @@ describe('results', () => {
     expect(r.groupAvg.general.d1).toBe(4)
     expect(r.groupAvg.technical.d1).toBeNull() // technical judges do not score Real problem
     expect(r.groupAvg.technical.tech_depth).toBe(2)
-    expect(r.groupAvg.general.tech_depth).toBe(4)
+    expect(r.groupAvg.general.tech_depth).toBeNull() // general judges do not score technical depth
     expect(r.avg.d1).toBe(4)
-    expect(r.avg.tech_depth).toBeCloseTo(3) // pooled (4+4+2+2)/4
+    expect(r.avg.tech_depth).toBe(2)
+    expect(r.avg.live_demo).toBeCloseTo(3) // the one shared criterion, pooled (4+4+2+2)/4
     expect(r.groupTotal.general).toBe(4)
     expect(r.groupTotal.technical).toBe(2)
     expect(r.groupDone).toEqual({ general: 2, technical: 2 })
@@ -141,10 +146,10 @@ describe('results', () => {
     const panel = computeFinaleResults(cfg({ combine: { mode: 'panel', defaultShare: { general: 1, technical: 1 }, perCriterion: {} } }), judges, [], base, [], []).rows[0].total!
     expect(pooled).toBeCloseTo(panel) // two and two judges: equal either way
     const lone = base.filter((s) => s.judgeId !== 'andrian' && s.judgeId !== 'g2') // 1 general (4), 1 technical (2)
-    const p1 = computeFinaleResults(cfg(), judges, [], lone, [], []).rows[0].avg.tech_depth!
+    const p1 = computeFinaleResults(cfg(), judges, [], lone, [], []).rows[0].avg.live_demo!
     expect(p1).toBe(3)
     const heavy = cfg({ combine: { mode: 'panel', defaultShare: { general: 1, technical: 3 }, perCriterion: {} } })
-    expect(computeFinaleResults(heavy, judges, [], lone, [], []).rows[0].avg.tech_depth).toBe(2.5)
+    expect(computeFinaleResults(heavy, judges, [], lone, [], []).rows[0].avg.live_demo).toBe(2.5)
   })
 
   it('counts only submitted sheets and flags provisional until every active judge submitted every finalist', () => {
@@ -205,12 +210,12 @@ describe('results', () => {
     expect(rm.rows.map((x) => [x.teamId, x.rank])).toEqual([['f2', 1], ['f1', 2], ['f3', 3]])
     expect(rm.unresolvedTies).toBe(0)
   })
-  it('the package rule: Live Demo, then Progress, then Clear impact, then the operator order', () => {
+  it('the package rule: Live Demo, then Progress, then Real problem and clear impact, then the operator order', () => {
     const c = tie()
-    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'v1', 'manual'])
-    const a = [sheet(c, 'g1', 'f1', 3, { v1: 4, d1: 2 }), sheet(c, 'g1', 'f2', 3, { v1: 2, d1: 4 }), sheet(c, 'g1', 'f3', 1)]
+    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'd1', 'manual'])
+    const a = [sheet(c, 'g1', 'f1', 3, { d1: 4, d3: 2 }), sheet(c, 'g1', 'f2', 3, { d1: 2, d3: 4 }), sheet(c, 'g1', 'f3', 1)]
     const r = computeFinaleResults(c, judges, [], a, [], []).rows
-    expect(r.map((x) => [x.teamId, x.rank, x.tieNote])).toEqual([['f1', 1, 'v1'], ['f2', 2, 'v1'], ['f3', 3, '']])
+    expect(r.map((x) => [x.teamId, x.rank, x.tieNote])).toEqual([['f1', 1, 'd1'], ['f2', 2, 'd1'], ['f3', 3, '']])
   })
   it('the tie-break rule is configurable', () => {
     const c = tie({ tieBreak: ['progress', 'manual'] })

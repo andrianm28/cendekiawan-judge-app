@@ -60,7 +60,7 @@ describe('finale login and roles', () => {
     const { service, login } = await setup()
     const g = await service.getConfig((await login('111111')).session)
     const t = await service.getConfig((await login('444444')).session)
-    expect(g.config.criteria).toHaveLength(13)
+    expect(g.config.criteria).toHaveLength(7)
     expect(t.config.criteria.map((x: { key: string }) => x.key)).toEqual(['d2', 'live_demo', 'progress', 'responsible_ai', 'tech_depth'])
     expect(JSON.stringify([g, t])).not.toMatch(/weight|pooled|panel|combine|evidenceShare|tieBreak|backupVideoCap/)
     expect(JSON.stringify(await service.getConfig((await login('99999999')).session))).toMatch(/weight/)
@@ -68,14 +68,15 @@ describe('finale login and roles', () => {
 })
 
 describe('finale scoring rules', () => {
-  it('a technical judge scores only their subset and can submit it; a general judge needs all 13', async () => {
+  it('a technical judge scores only their subset and can submit it; a general judge needs all 7', async () => {
     const { service, login } = await setup()
     const tj = (await login('444444')).session
     const gj = (await login('111111')).session
     const five = await levels(service, 'technical', 3)
     const body = { sheet: five, note: 'n', backupVideo: false, status: 'submitted' as const, version: 1 }
     expect(await service.saveScore(tj, 'f1', body)).toMatchObject({ judgeId: 'ariel', status: 'submitted' })
-    await expect(service.saveScore(gj, 'f1', body)).rejects.toMatchObject({ code: 'incomplete' }) // 5 of 13
+    await expect(service.saveScore(gj, 'f1', body)).rejects.toMatchObject({ code: 'bad_sheet' }) // tech criteria are not theirs
+    await expect(service.saveScore(gj, 'f1', { ...body, sheet: { d1: 3, d3: 3 } })).rejects.toMatchObject({ code: 'incomplete' }) // 2 of 7
     await expect(service.saveScore(tj, 'f2', { ...body, sheet: { ...five, d1: 3 } })).rejects.toMatchObject({ code: 'bad_sheet' }) // d1 is not theirs
     const all = await levels(service, 'general', 4)
     expect(await service.saveScore(gj, 'f1', { ...body, sheet: all })).toMatchObject({ judgeId: 'g1' })

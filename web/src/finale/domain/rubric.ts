@@ -1,21 +1,21 @@
-// The 13 finale criteria text and the recommended weights, taken from finale/finale-scoring-package.md (Part 1.2, 1.3 and 1.4).
+// The 11 finale criteria text and the recommended weights, taken from finale/finale-scoring-package.md (Part 1).
 // Seed data only: the operator edits the stored configuration. Weights are internal and never reach a judge.
 export interface RubricSeed { levels: Record<'1' | '2' | '3' | '4', string>; evidence: Record<'1' | '2' | '3' | '4', string>; weight: number }
 export const RUBRIC_SEED: Record<string, RubricSeed> = {
  "d1": {
   "levels": {
-   "1": "No problem stated, only the app",
-   "2": "A problem, but vague: unclear what it is or who has it",
-   "3": "Clear problem and clear users",
-   "4": "Clear problem and users, backed by evidence: a number, a real story, or what users said"
+    "1": "No problem stated, only features and no real situation",
+    "2": "A problem, but vague (unclear what it is or who has it), or a use is mentioned but vague",
+    "3": "Clear problem and clear users, and a specific user's situation (a persona is fine) with how the app helps them",
+    "4": "Clear problem and users, backed by evidence (a number, a real story, or what users said), plus how much it helps as a number (an estimate is fine)"
   },
   "evidence": {
-   "1": "The talk starts with the app, no user or problem",
-   "2": "Problem named, but \"who\" is generic (\"people\", \"students\")",
-   "3": "One named user group and one concrete problem in the first minute",
-   "4": "A number, a real story or a user quote, shown on a slide or card"
+    "1": "The talk starts with the app or a feature list, no user or problem",
+    "2": "Problem named but \"who\" is generic (\"people\", \"students\"), or \"It helps students\" with no case",
+    "3": "One named user group, one concrete problem, one persona and one before-and-after situation",
+    "4": "A number, a real story or a user quote on a slide or card, and a number for people helped, minutes or money saved"
   },
-  "weight": 7
+  "weight": 15
  },
  "d3": {
   "levels": {
@@ -49,48 +49,18 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
  },
  "v2": {
   "levels": {
-   "1": "Could not tell how to use it",
-   "2": "Hard to follow; without the team talking I could not tell what to do on screen",
-   "3": "Easy to follow; each step is clear on screen",
-   "4": "Clear at a glance: few steps, nothing confusing"
+    "1": "Could not tell how to use it, or only a classroom demo with no real setting in mind",
+    "2": "Hard to follow without the team talking, or useful but key parts are missing or only planned",
+    "3": "Easy to follow, each step is clear on screen, and the main task works end to end with a first user group named",
+    "4": "Clear at a glance (few steps, nothing confusing), works end to end, and they name a real organisation that could pilot it and why it fits them"
   },
   "evidence": {
-   "1": "Presenter must explain every click",
-   "2": "Screen is cluttered or steps unclear",
-   "3": "Each step has a visible label or result",
-   "4": "The core flow is 3 steps or fewer, no dead ends"
+    "1": "Presenter must explain every click; demo uses fake data and no real setting",
+    "2": "Screen is cluttered or steps unclear; main step is mocked or \"coming soon\"",
+    "3": "Each step has a visible label or result; full flow works live, a first user group named",
+    "4": "The core flow is 3 steps or fewer, no dead ends; a named organisation and a reason"
   },
-  "weight": 7
- },
- "v1": {
-  "levels": {
-   "1": "Only features, no real situation",
-   "2": "Mentioned a use, but vague",
-   "3": "Described a specific user's situation (a persona is fine) and how the app helps them",
-   "4": "A specific user's situation, plus how much it helps as a number (an estimate is fine)"
-  },
-  "evidence": {
-   "1": "A feature list",
-   "2": "\"It helps students\" with no case",
-   "3": "One persona and one before-and-after situation",
-   "4": "A number: people helped, minutes or money saved"
-  },
-  "weight": 8
- },
- "d4": {
-  "levels": {
-   "1": "Only a classroom demo; no real setting in mind",
-   "2": "Useful, but key parts are missing or only planned",
-   "3": "The main task works end to end, and they say who would use it first",
-   "4": "Works end to end, and they name a real organisation that could pilot it and why it fits them"
-  },
-  "evidence": {
-   "1": "Demo uses fake data and no real setting",
-   "2": "Main step is mocked or \"coming soon\"",
-   "3": "Full flow works live, a first user group named",
-   "4": "A named organisation and a reason"
-  },
-  "weight": 7
+  "weight": 14
  },
  "v4": {
   "levels": {

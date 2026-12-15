@@ -18,10 +18,17 @@ const NEW_CRITERIA: FinaleCriterion[] = [
     levels: { 1: '', 2: '', 3: '', 4: '' } },
 ]
 
-/** The 8 Round 1 criteria (same keys, names and descriptors as Round 1), re-scored from the finale. Weights start equal. */
+/** Round 1 criteria that the finale merges into another one: Clear impact into Real problem, Usable in real life into Easy to use. */
+const MERGED_AWAY = ['v1', 'd4']
+const MERGED_TEXT: Record<string, { name: string; question: string }> = {
+  d1: { name: 'Real problem and clear impact', question: 'Is it a real problem for real people, and does the team show how the app helps them?' },
+  v2: { name: 'Easy to use and usable in real life', question: 'Could its intended user use it without help, and could a real organisation start using it?' },
+}
+
+/** The 6 Round 1 criteria that stay after the two merges (same keys as Round 1), re-scored from the finale. Weights come from the seed. */
 const roundOneCriteria = (): FinaleCriterion[] =>
-  round1Default().rubric.criteria.map((c) => ({
-    key: c.key, name: c.name, question: c.question, segment: c.segment, origin: 'round1' as const, weight: 1,
+  round1Default().rubric.criteria.filter((c) => !MERGED_AWAY.includes(c.key)).map((c) => ({
+    key: c.key, name: MERGED_TEXT[c.key]?.name ?? c.name, question: MERGED_TEXT[c.key]?.question ?? c.question, segment: c.segment, origin: 'round1' as const, weight: 1,
     levels: { ...c.levels }, ...(c.guide?.how ? { how: c.guide.how } : {}),
   }))
 
@@ -46,11 +53,12 @@ export const defaultFinaleConfig = (): FinaleConfig => ({
   liveDemoKey: 'live_demo',
   progressKey: 'progress',
   backupVideoCap: 2,
-  groups: { general: [...roundOneCriteria().map((x) => x.key), ...NEW_CRITERIA.map((x) => x.key)], technical: ['d2', 'tech_depth', 'responsible_ai', 'progress', 'live_demo'] },
+  // Owner decision 2026-12-15: general judges score 7 criteria; the 5 technical-only ones (d2, tech_depth, responsible_ai, progress) are not theirs.
+  groups: { general: ['d1', 'd3', 'v2', 'v4', 'd5', 'stage_delivery', 'live_demo'], technical: ['d2', 'tech_depth', 'responsible_ai', 'progress', 'live_demo'] },
   combine: { mode: 'pooled', defaultShare: { general: 0.5, technical: 0.5 }, perCriterion: {} },
   progress: { mode: 'evidence', evidenceShare: 0.5 },
-  // Package 1.5 option A: Live Demo, then Progress, then Clear impact (v1), then the panel's own vote (manual).
-  tieBreak: ['live_demo', 'progress', 'v1', 'manual'],
+  // Package 1.5 option A: Live Demo, then Progress, then Real problem and clear impact (d1), then the panel's own vote (manual).
+  tieBreak: ['live_demo', 'progress', 'd1', 'manual'],
   noteMaxLen: 300,
   commentMaxLen: 500,
   sessionDays: 2,

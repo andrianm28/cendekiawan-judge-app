@@ -16,7 +16,7 @@ The Grand Finale (Fri 18 Dec 2026, 10 finalists, 6-minute talk with a live demo,
 
 ## Roles (separate PINs, session sub is `fin:<id>`)
 
-- **General judge** (`judge`): scores the criteria in `config.groups.general` (default: all 13).
+- **General judge** (`judge`): scores the criteria in `config.groups.general` (default: 7 criteria: Real problem and clear impact, Fresh idea, Easy to use and usable in real life, Can grow, Clear pitch, Stage delivery and timing, Live demo).
 - **Technical judge** (`technical`): Ariel Yip and Andrian. Scores `config.groups.technical` (default: Built on AWS, Live Demo, Progress, Responsible AI, Technical Depth) and fills a Progress Evidence record per team, each their own.
 - **Operator** (`admin`): own PIN. Everything else is read-only for judges.
 
@@ -28,7 +28,7 @@ Criteria (key, name, question, segment, level text, weight), finalists in presen
 
 - `combine.mode`: `pooled` (default; every score counts equally per criterion) or `panel` (each group's average per criterion gets its share: `combine.perCriterion[key]` else `combine.defaultShare`).
 - `progress.mode`: `evidence` (default; the technical judges' rating is shown to the operator only) or `weighted` (`progress.evidenceShare` of the Progress criterion comes from the mean evidence rating, the rest from the sheets).
-- `tieBreak`: criterion keys, highest average first, then `manual` (operator order). Default `live_demo, progress, v1 (Clear impact), manual`.
+- `tieBreak`: criterion keys, highest average first, then `manual` (operator order). Default `live_demo, progress, d1 (Real problem and clear impact), manual`.
 - Weights, the combination rule and the Progress mode never reach a judge (the judge view of the config strips them; tested).
 
 ## Rules the server enforces
@@ -37,4 +37,4 @@ Only criteria of the judge's group are accepted. Submit needs every criterion of
 
 ## Not built (decisions for the owner)
 
-The calibration step between the two technical judges, "single rater" marking when a technical judge coached a team, and the score collector's Evidence Summary page (package Part 3.6 to 3.8) are not in the app. The coached-closely flag and both records are shown to the operator for that.
+The calibration step between the two technical judges, and the score collector's Evidence Summary page (package Part 3.6 to 3.8) are not in the app. The coached-closely flag and both records are shown to the operator for that.
