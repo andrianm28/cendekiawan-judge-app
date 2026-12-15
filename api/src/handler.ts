@@ -20,6 +20,7 @@
 //   PUT  /admin/awards/{id}             { teamId?, text? } an award decided by hand (People's Choice)
 //   GET  /admin/audit
 //   /r1/*                               Round 1 async judging, see round1/routes.ts
+//   /fin/*                              Grand Finale scorecard, see finale/routes.ts
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda'
 import { verifyToken, type Session } from './auth'
@@ -28,6 +29,9 @@ import { ApiError, JudgingService } from './service'
 import { handleRound1 } from './round1/routes'
 import { Round1Service } from './round1/service'
 import { dynamoR1Store } from './round1/store'
+import { handleFinale } from './finale/routes'
+import { FinaleService } from './finale/service'
+import { dynamoFinStore } from './finale/dynamoStore'
 
 const ROUTE_WORDS = ['state', 'scores', 'admin', 'groups', 'judges', 'deliberation', 'audit', 'ties', 'runorder', 'reset', 'absent', 'config', 'preset', 'awards']
 
@@ -35,7 +39,7 @@ type Event = Pick<APIGatewayProxyEventV2, 'requestContext' | 'headers' | 'body' 
   requestContext: { http: { method: string; sourceIp?: string } }
 }
 
-export function makeHandler(service: JudgingService, secret: string, round1?: Round1Service) {
+export function makeHandler(service: JudgingService, secret: string, round1?: Round1Service, finale?: FinaleService) {
   return async (event: Event): Promise<APIGatewayProxyResultV2> => {
     const method = event.requestContext.http.method
     const parts = event.rawPath.split('/').filter(Boolean)
@@ -45,6 +49,10 @@ export function makeHandler(service: JudgingService, secret: string, round1?: Ro
       if (parts[0] === 'r1') {
         if (!round1) return reply(404, { code: 'not_found', message: 'Round 1 is not enabled' })
         return await handleRound1(round1, secret, { method, parts: parts.slice(1), headers: event.headers ?? {}, body: event.body ?? undefined, sourceIp: event.requestContext.http.sourceIp })
+      }
+      if (parts[0] === 'fin') {
+        if (!finale) return reply(404, { code: 'not_found', message: 'The Finale is not enabled' })
+        return await handleFinale(finale, secret, { method, parts: parts.slice(1), headers: event.headers ?? {}, body: event.body ?? undefined, sourceIp: event.requestContext.http.sourceIp })
       }
       const body = event.body ? JSON.parse(event.body) : {}
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
@@ -116,5 +124,5 @@ function reply(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
 const secret = process.env.TOKEN_SECRET ?? ''
 if (process.env.TABLE_NAME && secret.length < 32) throw new Error('TOKEN_SECRET must be at least 32 characters')
 export const handler = process.env.TABLE_NAME
-  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret, new Round1Service(dynamoR1Store(process.env.TABLE_NAME), secret))
+  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret, new Round1Service(dynamoR1Store(process.env.TABLE_NAME), secret), new FinaleService(dynamoFinStore(process.env.TABLE_NAME), secret))
   : undefined

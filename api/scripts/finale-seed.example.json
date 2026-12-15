@@ -1,0 +1,28 @@
+{
+  "config": {
+    "deadline": null,
+    "combine": { "mode": "pooled", "defaultShare": { "general": 0.5, "technical": 0.5 }, "perCriterion": {} },
+    "progress": { "mode": "evidence", "evidenceShare": 0.5 },
+    "tieBreak": ["live_demo", "progress", "manual"]
+  },
+  "finalists": [
+    { "id": "f1", "teamName": "TODO team 1", "appName": "TODO app", "university": "TODO", "order": 1 },
+    { "id": "f2", "teamName": "TODO team 2", "appName": "TODO app", "university": "TODO", "order": 2 },
+    { "id": "f3", "teamName": "TODO team 3", "appName": "TODO app", "university": "TODO", "order": 3 },
+    { "id": "f4", "teamName": "TODO team 4", "appName": "TODO app", "university": "TODO", "order": 4 },
+    { "id": "f5", "teamName": "TODO team 5", "appName": "TODO app", "university": "TODO", "order": 5 },
+    { "id": "f6", "teamName": "TODO team 6", "appName": "TODO app", "university": "TODO", "order": 6 },
+    { "id": "f7", "teamName": "TODO team 7", "appName": "TODO app", "university": "TODO", "order": 7 },
+    { "id": "f8", "teamName": "TODO team 8", "appName": "TODO app", "university": "TODO", "order": 8 },
+    { "id": "f9", "teamName": "TODO team 9", "appName": "TODO app", "university": "TODO", "order": 9 },
+    { "id": "f10", "teamName": "TODO team 10", "appName": "TODO app", "university": "TODO", "order": 10 }
+  ],
+  "judges": [
+    { "id": "ariel", "name": "Ariel Yip", "title": "AWS Trainer", "affiliation": "AWS", "group": "technical" },
+    { "id": "andrian", "name": "Andrian", "title": "Technical judge", "affiliation": "Elitery", "group": "technical" },
+    { "id": "kiro", "name": "Kiro", "title": "AI technical judge", "affiliation": "", "group": "technical", "ai": true },
+    { "id": "g1", "name": "TODO general judge 1", "title": "", "affiliation": "", "group": "general" },
+    { "id": "g2", "name": "TODO general judge 2", "title": "", "affiliation": "", "group": "general" },
+    { "id": "g3", "name": "TODO general judge 3", "title": "", "affiliation": "", "group": "general" }
+  ]
+}

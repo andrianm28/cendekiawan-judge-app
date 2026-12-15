@@ -22,9 +22,12 @@ import { useScores } from './ui/useScores'
 type View = { kind: 'home' } | { kind: 'teams'; judge: Judge } | { kind: 'score'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' }
 
 const Round1App = lazy(() => import('./round1/Round1App'))
+const FinaleApp = lazy(() => import('./finale/FinaleApp'))
+const finale = () => import.meta.env.VITE_MODE === 'finale' || new URLSearchParams(window.location.search).get('mode') === 'finale'
 const round1 = () => import.meta.env.VITE_MODE === 'round1' || new URLSearchParams(window.location.search).get('mode') === 'round1'
 
 export default function App() {
+  if (finale()) return <Suspense fallback={null}><FinaleApp /></Suspense>
   if (round1()) return <Suspense fallback={null}><Round1App /></Suspense>
   return API_URL ? <OnlineEvent base={API_URL} /> : <LocalEvent />
 }
