@@ -16,6 +16,9 @@ import { JudgingService } from '../src/service'
 import { memoryStore } from '../src/store'
 import { Round1Service } from '../src/round1/service'
 import { memoryR1Store } from '../src/round1/store'
+import { FinaleService } from '../src/finale/service'
+import { memoryFinStore } from '../src/finale/store'
+import { seedFinale } from '../src/finale/seed'
 import { DEMO_ADMIN_PIN, DEMO_ENTRIES, DEMO_JUDGES, demoPin } from '../../web/src/round1/demo'
 
 const secret = 'local-dev-secret-local-dev-secret!'
@@ -35,7 +38,21 @@ await r1.importRoster(adminSession, { entries: DEMO_ENTRIES, judges: DEMO_JUDGES
 // Fixed demo PINs instead of the random ones import returns.
 await r1Store.putRoster(DEMO_ENTRIES, DEMO_JUDGES.map((j, i) => ({ ...j, pinHash: hashPin(demoPin(i)) })))
 await r1.autoAssign(adminSession, (await r1.stages())[0].id, {})
-const handle = makeHandler(new JudgingService(store, secret), secret, r1)
+
+// The Finale (/fin): demo finalists and judges with fixed PINs. General judges 111111 222222 333333, technical judges
+// (Ariel Yip, Andrian) 444444 555555, operator 99999999. In memory only; nothing here touches AWS.
+const finStore = memoryFinStore()
+const demoFinalists = Array.from({ length: 10 }, (_, i) => ({ id: `f${i + 1}`, teamName: `Team ${String.fromCharCode(65 + i)}`, appName: `App ${i + 1}`, university: `University ${i + 1}`, order: i + 1 }))
+await seedFinale(finStore, {
+  finalists: demoFinalists,
+  judges: [
+    { id: 'g1', name: 'General Judge 1', group: 'general', pin: '111111' }, { id: 'g2', name: 'General Judge 2', group: 'general', pin: '222222' },
+    { id: 'g3', name: 'General Judge 3', group: 'general', pin: '333333' },
+    { id: 'ariel', name: 'Ariel Yip', title: 'AWS Trainer', affiliation: 'AWS', group: 'technical', pin: '444444' },
+    { id: 'andrian', name: 'Andrian', title: 'Technical judge', affiliation: 'Elitery', group: 'technical', pin: '555555' },
+  ],
+}, { adminPin: '99999999' })
+const handle = makeHandler(new JudgingService(store, secret), secret, r1, new FinaleService(finStore, secret))
 
 const port = Number(process.env.PORT ?? 8787)
 createServer(async (req, res) => {

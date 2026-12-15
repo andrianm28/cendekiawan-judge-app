@@ -3,7 +3,7 @@
 
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
-export type Role = 'judge' | 'admin'
+export type Role = 'judge' | 'technical' | 'admin'
 
 export interface Session {
   role: Role

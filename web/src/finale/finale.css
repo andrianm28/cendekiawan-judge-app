@@ -1,0 +1,56 @@
+/* Grand Finale scorecard. Scoped under .fin (always together with .r1) so Round 1 and the Grand Final screens are unaffected.
+   Every tap target is at least 40 px high. */
+.fin button, .fin select, .fin input[type=number] { min-height: 40px; }
+.fin { max-width: 1100px; margin: 0 auto; }
+.fin .fin-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; }
+.fin .fin-who { display: flex; flex-direction: column; flex: 1; min-width: 120px; color: #fff; }
+.fin .fin-who span { font-size: 0.8rem; opacity: 0.8; }
+.fin .fin-sync { min-height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; background: #fff; color: #222; }
+.fin .fin-sync.ok { background: #d9f2e1; color: #0a5a28; }
+.fin .fin-sync.off { background: #fff0cc; color: #6a4a00; }
+.fin .fin-sync.bad { background: #fdd; color: #8a1010; }
+.fin .fin-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.fin .fin-team { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-align: left; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.fin .fin-team.submitted { border-color: #2e9e57; }
+.fin .fin-team.refused { border-color: #c0392b; background: #fdecea; }
+.fin .fin-order { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--navy-900, #0b1f3a); color: #fff; font-weight: 800; }
+.fin .fin-name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.fin .fin-name small, .fin .fin-sheet-head small { color: var(--muted); }
+.fin .fin-chip { display: inline-block; padding: 4px 10px; border-radius: 14px; font-size: 0.8rem; font-weight: 700; background: #eef; margin: 2px 4px 2px 0; }
+.fin .fin-chip.submitted { background: #d9f2e1; color: #0a5a28; }
+.fin .fin-chip.refused, .fin .fin-chip.bad { background: #fdd; color: #8a1010; }
+.fin .fin-chip.draft, .fin .fin-chip.warn { background: #fff0cc; color: #6a4a00; }
+.fin .fin-sheet-head { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.fin .fin-sheet-head > div { display: flex; flex-direction: column; }
+.fin .fin-crit { padding: 8px 0; border-top: 1px solid var(--border); }
+.fin .fin-crit:first-of-type { border-top: 0; }
+.fin .fin-crit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fin .fin-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 4px; }
+.fin .fin-level { min-height: 56px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 4px; }
+.fin .fin-level b { font-size: 1.25rem; }
+.fin .fin-level small { font-size: 0.7rem; }
+.fin .fin-level.on { background: var(--orange, #ff9900); border-color: var(--orange, #ff9900); color: var(--navy-900, #0b1f3a); }
+.fin .fin-level:disabled { opacity: 0.5; }
+.fin .fin-level-desc { display: block; font-size: 0.85rem; color: var(--muted); }
+.fin .fin-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+.fin .fin-check input { width: 24px; height: 24px; }
+.fin .fin-submit { position: sticky; bottom: 0; padding: 10px 0; background: linear-gradient(transparent, var(--bg, #fff) 30%); }
+.fin .fin-submit .primary { width: 100%; min-height: 52px; font-size: 1.05rem; }
+.fin .fin-done { color: #0a5a28; font-weight: 700; margin: 8px 0; }
+.fin .fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.fin .fin-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; }
+.fin .fin-field.wide { grid-column: 1 / -1; margin-top: 6px; }
+.fin .fin-field input, .fin .fin-field select, .fin textarea { font: inherit; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+.fin .fin-prompts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; border: 0; padding: 0; margin: 8px 0; }
+.fin .fin-prompts legend { font-size: 0.85rem; padding: 0; margin-bottom: 4px; }
+.fin .fin-scroll { overflow-x: auto; }
+.fin .fin-matrix td, .fin .fin-matrix th { text-align: center; }
+.fin .fin-matrix th[scope=row] { text-align: left; white-space: nowrap; }
+.fin .fin-board td small { color: var(--muted); }
+.fin .fin-move { display: inline-flex; gap: 4px; margin-left: 6px; }
+.fin .fin-judge { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--border); }
+.fin .fin-ev { margin: 10px 0; }
+.fin .fin-how { white-space: pre-wrap; font: inherit; }
+.fin .banner.warn { background: #fff0cc; color: #6a4a00; }
+@media (max-width: 480px) { .fin .fin-level small { display: none; } .fin .fin-prompts { grid-template-columns: repeat(5, 1fr); } }
+@media (min-width: 900px) { .fin .fin-list { grid-template-columns: 1fr 1fr; } }

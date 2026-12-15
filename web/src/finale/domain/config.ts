@@ -1,0 +1,206 @@
+// Finale configuration: defaults, validation, and the judge-facing view (no weights).
+// Everything event-specific lives here as data; the service and screens read it from the stored config.
+import { defaultConfig as round1Default } from '../../round1/domain/defaults'
+import { RUBRIC_SEED } from './rubric'
+import type { FinaleConfig, FinaleCriterion, Finalist, JudgeFinaleConfig, Level } from './types'
+
+/** The 5 criteria added for the finale. Level text and weights come from RUBRIC_SEED (finale-scoring-package.md). */
+const NEW_CRITERIA: FinaleCriterion[] = [
+  { key: 'live_demo', name: 'Live demo', segment: 'Finale', origin: 'new', weight: 1, question: 'Does the app work live, on stage, for the main flow?',
+    levels: { 1: '', 2: '', 3: '', 4: '' } },
+  { key: 'progress', name: 'Progress since Round 1', segment: 'Finale', origin: 'new', weight: 1, question: 'How much better is the app than in Round 1, backed by evidence?',
+    levels: { 1: '', 2: '', 3: '', 4: '' } },
+  { key: 'responsible_ai', name: 'Responsible AI and safety', segment: 'Finale', origin: 'new', weight: 1, question: 'Does the team keep the AI safe, fair and honest for its users?',
+    levels: { 1: '', 2: '', 3: '', 4: '' } },
+  { key: 'tech_depth', name: 'Technical depth on AWS', segment: 'Finale', origin: 'new', weight: 1, question: 'How deep and sound is the use of AWS under the hood?',
+    levels: { 1: '', 2: '', 3: '', 4: '' } },
+  { key: 'stage_delivery', name: 'Stage delivery and timing', segment: 'Finale', origin: 'new', weight: 1, question: 'Was the 6-minute talk clear, confident and on time?',
+    levels: { 1: '', 2: '', 3: '', 4: '' } },
+]
+
+/** The 8 Round 1 criteria (same keys, names and descriptors as Round 1), re-scored from the finale. Weights start equal. */
+const roundOneCriteria = (): FinaleCriterion[] =>
+  round1Default().rubric.criteria.map((c) => ({
+    key: c.key, name: c.name, question: c.question, segment: c.segment, origin: 'round1' as const, weight: 1,
+    levels: { ...c.levels }, ...(c.guide?.how ? { how: c.guide.how } : {}),
+  }))
+
+/** Apply the scoring package: its level text, its "what to look for at the finale" notes and its recommended weights. */
+const seeded = (c: FinaleCriterion): FinaleCriterion => {
+  const r = RUBRIC_SEED[c.key]
+  const finale = (['1', '2', '3', '4'] as const).map((l) => `${l}: ${r.evidence[l]}`).join('\n')
+  return { ...c, levels: { ...r.levels }, weight: r.weight, how: `At the finale, look for:\n${finale}` }
+}
+
+/** 10 placeholder finalists; the seed replaces them with the real Round 1 Top 10. */
+const placeholderFinalists = (): Finalist[] =>
+  Array.from({ length: 10 }, (_, i) => ({ id: `f${i + 1}`, teamName: `Finalist ${i + 1}`, appName: `App ${i + 1}`, university: 'TODO', order: i + 1 }))
+
+export const defaultFinaleConfig = (): FinaleConfig => ({
+  eventName: 'AWS CendekiAwan 2026',
+  title: 'Grand Finale scorecard',
+  levelNames: ['Weak', 'Fair', 'Good', 'Excellent'],
+  criteria: [...roundOneCriteria(), ...NEW_CRITERIA].map(seeded),
+  finalists: placeholderFinalists(),
+  deadline: null,
+  liveDemoKey: 'live_demo',
+  progressKey: 'progress',
+  backupVideoCap: 2,
+  groups: { general: [...roundOneCriteria().map((x) => x.key), ...NEW_CRITERIA.map((x) => x.key)], technical: ['d2', 'tech_depth', 'responsible_ai', 'progress', 'live_demo'] },
+  combine: { mode: 'pooled', defaultShare: { general: 0.5, technical: 0.5 }, perCriterion: {} },
+  progress: { mode: 'evidence', evidenceShare: 0.5 },
+  // Package 1.5 option A: Live Demo, then Progress, then Clear impact (v1), then the panel's own vote (manual).
+  tieBreak: ['live_demo', 'progress', 'v1', 'manual'],
+  noteMaxLen: 300,
+  commentMaxLen: 500,
+  sessionDays: 2,
+  loginMaxFailures: 10,
+  loginWindowMinutes: 10,
+})
+
+const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= max ? v : undefined)
+
+/** Validate and normalise a configuration from the operator or a seed file. Returns every problem found. */
+export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; errors: string[] } {
+  const errors: string[] = []
+  if (!isObj(raw)) return { errors: ['config must be an object'] }
+  const d = defaultFinaleConfig()
+  const c = { ...d, ...raw } as Record<string, unknown>
+
+  const criteria: FinaleCriterion[] = []
+  if (!Array.isArray(c.criteria) || c.criteria.length === 0) errors.push('criteria: at least one criterion is needed')
+  else {
+    const seen = new Set<string>()
+    c.criteria.forEach((x, i) => {
+      const at = `criteria[${i}]`
+      if (!isObj(x)) return void errors.push(`${at}: must be an object`)
+      const key = str(x.key, 40)
+      if (!key || !KEY_RE.test(key)) errors.push(`${at}.key: a-z, 0-9, _ (starts with a letter)`)
+      else if (seen.has(key)) errors.push(`${at}.key: duplicate ${key}`)
+      else seen.add(key)
+      const name = str(x.name, 80)
+      if (!name?.trim()) errors.push(`${at}.name: required`)
+      const weight = x.weight
+      if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0 || weight > 1000) errors.push(`${at}.weight: a number above 0 (max 1000)`)
+      const lv = isObj(x.levels) ? x.levels : {}
+      for (const l of ['1', '2', '3', '4']) if (!str(lv[l], 600)?.trim()) errors.push(`${at}.levels.${l}: required text (max 600)`)
+      if (x.origin !== 'round1' && x.origin !== 'new') errors.push(`${at}.origin: round1 or new`)
+      if (key && name && typeof weight === 'number') {
+        criteria.push({
+          key, name, weight, origin: x.origin === 'round1' ? 'round1' : 'new',
+          question: str(x.question, 300) ?? '', segment: str(x.segment, 80) ?? 'Finale',
+          levels: { 1: String(lv['1'] ?? ''), 2: String(lv['2'] ?? ''), 3: String(lv['3'] ?? ''), 4: String(lv['4'] ?? '') },
+          ...(str(x.how, 2000) ? { how: x.how as string } : {}),
+        })
+      }
+    })
+  }
+  const keys = new Set(criteria.map((x) => x.key))
+  const keyRef = (v: unknown, at: string) => {
+    if (typeof v !== 'string' || !keys.has(v)) errors.push(`${at}: must be one of the criterion keys`)
+    return String(v)
+  }
+  const liveDemoKey = keyRef(c.liveDemoKey, 'liveDemoKey')
+  const progressKey = keyRef(c.progressKey, 'progressKey')
+
+  const finalists: Finalist[] = []
+  if (!Array.isArray(c.finalists) || c.finalists.length === 0) errors.push('finalists: at least one finalist is needed')
+  else {
+    const ids = new Set<string>()
+    c.finalists.forEach((x, i) => {
+      const at = `finalists[${i}]`
+      if (!isObj(x)) return void errors.push(`${at}: must be an object`)
+      const id = str(x.id, 40)
+      if (!id || !ID_RE.test(id)) errors.push(`${at}.id: letters, digits, - and _`)
+      else if (ids.has(id)) errors.push(`${at}.id: duplicate ${id}`)
+      else ids.add(id)
+      const teamName = str(x.teamName, 80)
+      if (!teamName?.trim()) errors.push(`${at}.teamName: required`)
+      const order = x.order
+      if (typeof order !== 'number' || !Number.isInteger(order) || order < 1) errors.push(`${at}.order: a whole number from 1`)
+      for (const u of ['appUrl', 'deckUrl', 'videoUrl']) if (x[u] !== undefined && !/^https:\/\/\S{1,500}$/.test(String(x[u]))) errors.push(`${at}.${u}: must be an https link`)
+      if (id && teamName && typeof order === 'number') {
+        finalists.push({
+          id, teamName, order, appName: str(x.appName, 80) ?? '', university: str(x.university, 120) ?? '',
+          ...(str(x.category, 40) ? { category: x.category as string } : {}),
+          ...(x.appUrl ? { appUrl: String(x.appUrl) } : {}), ...(x.deckUrl ? { deckUrl: String(x.deckUrl) } : {}), ...(x.videoUrl ? { videoUrl: String(x.videoUrl) } : {}),
+        })
+      }
+    })
+    if (new Set(finalists.map((f) => f.order)).size !== finalists.length) errors.push('finalists: every order number must be different')
+  }
+
+  const subset = (g: 'general' | 'technical') => {
+    const raw = isObj(c.groups) ? c.groups[g] : undefined
+    if (!Array.isArray(raw) || raw.length === 0) { errors.push(`groups.${g}: a list with at least one criterion key`); return [] as string[] }
+    raw.forEach((k, i) => { if (!keys.has(String(k))) errors.push(`groups.${g}[${i}]: not a criterion key`) })
+    return [...new Set(raw.map(String))]
+  }
+  const groups = { general: subset('general'), technical: subset('technical') }
+  const shareOf = (v: unknown, at: string): { general: number; technical: number } => {
+    const o = isObj(v) ? v : {}
+    const g = o.general, t = o.technical
+    if (typeof g !== 'number' || typeof t !== 'number' || g < 0 || t < 0 || !Number.isFinite(g + t) || g + t <= 0) { errors.push(`${at}: general and technical shares, not negative, not both 0`); return { general: 0.5, technical: 0.5 } }
+    return { general: g, technical: t }
+  }
+  const cb = isObj(c.combine) ? c.combine : {}
+  if (cb.mode !== 'pooled' && cb.mode !== 'panel') errors.push('combine.mode: pooled or panel')
+  const perRaw = isObj(cb.perCriterion) ? cb.perCriterion : {}
+  const perCriterion: Record<string, { general: number; technical: number }> = {}
+  for (const [k, v] of Object.entries(perRaw)) {
+    if (!keys.has(k)) errors.push(`combine.perCriterion.${k}: not a criterion key`)
+    else perCriterion[k] = shareOf(v, `combine.perCriterion.${k}`)
+  }
+  const combine = { mode: cb.mode === 'panel' ? 'panel' as const : 'pooled' as const, defaultShare: shareOf(cb.defaultShare, 'combine.defaultShare'), perCriterion }
+
+  const p = isObj(c.progress) ? c.progress : {}
+  const mode = p.mode
+  if (mode !== 'evidence' && mode !== 'weighted') errors.push('progress.mode: evidence or weighted')
+  const share = p.evidenceShare
+  if (typeof share !== 'number' || !(share >= 0 && share <= 1)) errors.push('progress.evidenceShare: a number from 0 to 1')
+
+  const tie = Array.isArray(c.tieBreak) ? c.tieBreak : []
+  tie.forEach((t, i) => { if (t !== 'manual' && !keys.has(String(t))) errors.push(`tieBreak[${i}]: a criterion key or manual`) })
+  if (!Array.isArray(c.tieBreak)) errors.push('tieBreak: a list')
+
+  let deadline: string | null = null
+  if (c.deadline !== null && c.deadline !== undefined) {
+    if (typeof c.deadline !== 'string' || Number.isNaN(Date.parse(c.deadline))) errors.push('deadline: an ISO time or null')
+    else deadline = new Date(c.deadline).toISOString()
+  }
+  const bvc = c.backupVideoCap
+  if (bvc !== 1 && bvc !== 2 && bvc !== 3 && bvc !== 4) errors.push('backupVideoCap: 1 to 4')
+  const ln = c.levelNames
+  if (!Array.isArray(ln) || ln.length !== 4 || ln.some((x) => !str(x, 30))) errors.push('levelNames: four short names')
+  const int = (v: unknown, at: string, min: number, max: number) => {
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) errors.push(`${at}: a whole number from ${min} to ${max}`)
+    return Number(v)
+  }
+  const out: FinaleConfig = {
+    eventName: str(c.eventName, 120) ?? d.eventName, title: str(c.title, 120) ?? d.title,
+    levelNames: (Array.isArray(ln) && ln.length === 4 ? ln.map(String) : d.levelNames) as FinaleConfig['levelNames'],
+    criteria, groups, combine, finalists: finalists.sort((a, b) => a.order - b.order), deadline, liveDemoKey, progressKey,
+    backupVideoCap: (bvc === 1 || bvc === 2 || bvc === 3 || bvc === 4 ? bvc : 2) as Level,
+    progress: { mode: mode === 'weighted' ? 'weighted' : 'evidence', evidenceShare: typeof share === 'number' ? share : 0.5 },
+    tieBreak: tie.map(String),
+    noteMaxLen: int(c.noteMaxLen, 'noteMaxLen', 0, 2000), commentMaxLen: int(c.commentMaxLen, 'commentMaxLen', 0, 2000),
+    sessionDays: int(c.sessionDays, 'sessionDays', 1, 14), loginMaxFailures: int(c.loginMaxFailures, 'loginMaxFailures', 3, 1000),
+    loginWindowMinutes: int(c.loginWindowMinutes, 'loginWindowMinutes', 1, 1440),
+  }
+  return errors.length ? { errors } : { config: out, errors }
+}
+
+/** True when the criteria (keys, order, weights) or the finalists changed: that changes what submitted sheets mean. */
+export const scoringChanged = (a: FinaleConfig, b: FinaleConfig): boolean =>
+  JSON.stringify([a.criteria.map((x) => [x.key, x.weight]), a.progress, a.groups, a.combine, a.progressKey, a.liveDemoKey, a.finalists.map((f) => f.id)]) !==
+  JSON.stringify([b.criteria.map((x) => [x.key, x.weight]), b.progress, b.groups, b.combine, b.progressKey, b.liveDemoKey, b.finalists.map((f) => f.id)])
+
+/** The configuration a judge may see: no weights, combination rule, progress mode or tie-break rule. Criteria are the judge's group subset. */
+export function judgeView(c: FinaleConfig, group: 'general' | 'technical' = 'general'): JudgeFinaleConfig {
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  const { criteria, progress, tieBreak, backupVideoCap, groups, combine, ...rest } = c
+  return { ...rest, criteria: criteria.filter((x) => groups[group].includes(x.key)).map(({ weight: _w, ...x }) => x) }
+}
