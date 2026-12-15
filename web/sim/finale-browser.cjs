@@ -109,7 +109,7 @@ async function run(browser, label, viewport) {
 }
 
 ;(async () => {
-  const browser = await chromium.launch()
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
   // One viewport per run (VIEW=phone or desktop): restart the dev API between runs, it keeps its state in memory.
   if (process.env.VIEW === 'desktop') await run(browser, 'desktop1440', { width: 1440, height: 900 })
   else await run(browser, 'phone390x844', { width: 390, height: 844 })

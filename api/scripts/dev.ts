@@ -40,7 +40,7 @@ await r1Store.putRoster(DEMO_ENTRIES, DEMO_JUDGES.map((j, i) => ({ ...j, pinHash
 await r1.autoAssign(adminSession, (await r1.stages())[0].id, {})
 
 // The Finale (/fin): demo finalists and judges with fixed PINs. General judges 111111 222222 333333, technical judges
-// (Ariel Yip, Andrian) 444444 555555, operator 99999999. In memory only; nothing here touches AWS.
+// (Ariel Yip, Andrian) 444444 555555, the AI judge Kiro 666666, operator 99999999. In memory only; nothing here touches AWS.
 const finStore = memoryFinStore()
 const demoFinalists = Array.from({ length: 10 }, (_, i) => ({ id: `f${i + 1}`, teamName: `Team ${String.fromCharCode(65 + i)}`, appName: `App ${i + 1}`, university: `University ${i + 1}`, order: i + 1,
   ...(i === 0 ? { round1Card: { image: '', line: 'Demo Round 1 card: the main step was a mock-up and answers took about 20 seconds.' } } : {}) }))
@@ -51,6 +51,7 @@ await seedFinale(finStore, {
     { id: 'g3', name: 'General Judge 3', group: 'general', pin: '333333' },
     { id: 'ariel', name: 'Ariel Yip', title: 'AWS Trainer', affiliation: 'AWS', group: 'technical', pin: '444444' },
     { id: 'andrian', name: 'Andrian', title: 'Technical judge', affiliation: 'Elitery', group: 'technical', pin: '555555' },
+    { id: 'kiro', name: 'Kiro', title: 'AI technical judge', affiliation: '', group: 'technical', pin: '666666', ai: true },
   ],
 }, { adminPin: '99999999' })
 const handle = makeHandler(new JudgingService(store, secret), secret, r1, new FinaleService(finStore, secret))

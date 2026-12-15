@@ -49,7 +49,7 @@ export function JudgeApp({ api, judge, cfg, kv = localStorage, onLogout }: { api
   return (
     <div className="screen r1 fin">
       <header className="header fin-bar">
-        <div className="fin-who"><b>{judge.name}</b><span>{technical ? 'Technical judge' : 'Judge'}</span></div>
+        <div className="fin-who"><b>{judge.name}</b><span>{technical ? (judge.ai ? 'Technical judge (AI)' : 'Technical judge') : 'Judge'}</span></div>
         <SyncPill sync={sync} saved={saved} />
         <button className="secondary" onClick={onLogout}>Log out</button>
       </header>
@@ -104,7 +104,7 @@ export function SyncPill({ sync, saved }: { sync: SyncResult | null; saved: Save
 function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, onSheet, onEvidence }: {
   team: Finalist; cfg: JudgeFinaleConfig; judge: FinaleJudge; saved: Saved; sync: SyncResult; tab: 'score' | 'evidence'; facts?: EvidenceFacts
   onTab: (t: 'score' | 'evidence') => void; onBack: () => void
-  onSheet: (c: { sheet?: Partial<Record<string, Level>>; note?: string; backupVideo?: boolean; status?: 'draft' | 'submitted' }) => void
+  onSheet: (c: { sheet?: Partial<Record<string, Level>>; note?: string; backupVideo?: boolean; status?: 'draft' | 'submitted'; reasons?: Record<string, string> }) => void
   onEvidence: (c: Partial<EvidenceData>) => void
 }) {
   const [guide, setGuide] = useState<string | null>(null)
@@ -112,7 +112,7 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
   const st = teamStatus(cfg, local)
   const frozen = sync.locked || sync.absent
   const total = cfg.criteria.length
-  const complete = st.scored === total
+  const complete = st.scored === total && (!judge.ai || cfg.criteria.every((c) => (local?.reasons?.[c.key] ?? '').trim()))
   const technical = judge.group === 'technical'
   const segments: { title: string; items: { c: JudgeFinaleConfig['criteria'][number]; n: number }[] }[] = []
   cfg.criteria.forEach((c, i) => {
@@ -127,7 +127,12 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
         <button className="secondary fin-back" onClick={onBack} aria-label="Back to the list">← List</button>
         <div><b>{team.order}. {team.teamName}</b><small>{[team.appName, team.university].filter(Boolean).join(' · ')}</small></div>
       </div>
-      <Round1CardView card={team.round1Card} />
+      <div className="fin-split">
+      <aside className="fin-aside">
+        <Round1CardView card={team.round1Card} />
+        {!technical && facts && <EvidenceFactsCard facts={facts} />}
+      </aside>
+      <div className="fin-main">
       {technical && (
         <div className="r1-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'score'} className={tab === 'score' ? 'chip on' : 'chip'} onClick={() => onTab('score')}>Score</button>
@@ -138,7 +143,6 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
         <EvidenceForm cfg={cfg} value={saved.evidence[team.id]} disabled={frozen} onChange={onEvidence} refused={saved.evidence[team.id]?.refused === true} />
       ) : (
         <>
-          {!technical && facts && <EvidenceFactsCard facts={facts} />}
           {st.status === 'refused' && <p className="banner" role="alert">Not submitted. The server did not accept this sheet ({sync.locked ? 'the Finale is locked' : sync.absent ? 'you are marked absent' : 'the deadline has passed'}). Your scores stay on this device.</p>}
           {st.status === 'submitted' && <p className="fin-done" role="status">✓ Submitted. To change it, tap a new level, then press Submit again.</p>}
           {segments.map((seg) => (
@@ -157,11 +161,15 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
                       {LEVELS.map((l) => (
                         <button key={l} role="radio" aria-checked={v === l} className={v === l ? 'fin-level on' : 'fin-level'} disabled={frozen}
                           onClick={() => onSheet({ sheet: { [c.key]: l } })}>
-                          <b>{l}</b><small>{cfg.levelNames[l - 1]}</small>
+                          <b>{l}</b><small>{cfg.levelNames[l - 1]}</small><span className="fin-level-text">{c.levels[String(l) as '1']}</span>
                         </button>
                       ))}
                     </div>
                     {v && <span className="fin-level-desc">{c.levels[String(v) as '1']}</span>}
+                    {judge.ai && (
+                      <label className="note"><span>Reason (required)</span>
+                        <input type="text" maxLength={600} value={local?.reasons?.[c.key] ?? ''} disabled={frozen} onChange={(e) => onSheet({ reasons: { [c.key]: e.target.value } })} /></label>
+                    )}
                   </div>
                 )
               })}
@@ -181,6 +189,8 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
           </div>
         </>
       )}
+      </div>
+      </div>
       {g && (
         <Modal labelledBy="fin-guide-title" onClose={() => setGuide(null)} className="r1-critguide">
           <div className="r1-modal-head"><h2 id="fin-guide-title">{g.name}</h2><button className="chip" onClick={() => setGuide(null)}>Close</button></div>

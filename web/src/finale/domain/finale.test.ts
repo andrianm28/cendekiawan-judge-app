@@ -16,7 +16,7 @@ const flat = (over: Partial<FinaleConfig> = {}): FinaleConfig => { const d = def
 
 /** A submitted sheet where every criterion of the judge's group has `level`, and `over` overrides single criteria. */
 function sheet(c: FinaleConfig, judgeId: string, teamId: string, level: Level, over: Record<string, Level> = {}): SheetRecord {
-  const j = judges.find((x) => x.id === judgeId)!
+  const j = [...judges, { id: 'kiro', group: 'technical' as const }].find((x) => x.id === judgeId)!
   const s = Object.fromEntries(criteriaOf(c, j.group).map((x) => [x.key, level])) as SheetRecord['sheet']
   return { judgeId, teamId, sheet: { ...s, ...over }, note: '', backupVideo: false, status: 'submitted', version: 1, updatedAt: '2026-12-18T10:00:00Z' }
 }
@@ -31,7 +31,9 @@ describe('default configuration', () => {
     expect(c.criteria.reduce((a, x) => a + x.weight, 0)).toBe(100)
     const w = Object.fromEntries(c.criteria.map((x) => [x.key, x.weight]))
     expect(w).toMatchObject({ live_demo: 17, progress: 12, d1: 15, v2: 14, v4: 4 })
-    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'd1', 'manual'])
+    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'manual'])
+    expect(c.severity).toEqual({ centering: 'off' })
+    expect(c.aiJudge).toEqual({ mode: 'equal' })
   })
   it('has 10 criteria: 5 from Round 1 (two of them merged) and 5 new (Clear pitch and Stage delivery are one), and validates', () => {
     const c = defaultFinaleConfig()
@@ -216,9 +218,9 @@ describe('results', () => {
     expect(rm.rows.map((x) => [x.teamId, x.rank])).toEqual([['f2', 1], ['f1', 2], ['f3', 3]])
     expect(rm.unresolvedTies).toBe(0)
   })
-  it('the package rule: Live Demo, then Progress, then Real problem and clear impact, then the operator order', () => {
-    const c = tie()
-    expect(c.tieBreak).toEqual(['live_demo', 'progress', 'd1', 'manual'])
+  it('the default rule is Live Demo, then Progress, then the operator order (the judges\' top-3 tally); a criterion can still be added', () => {
+    expect(tie().tieBreak).toEqual(['live_demo', 'progress', 'manual'])
+    const c = tie({ tieBreak: ['live_demo', 'progress', 'd1', 'manual'] })
     const a = [sheet(c, 'g1', 'f1', 3, { d1: 4, d3: 2 }), sheet(c, 'g1', 'f2', 3, { d1: 2, d3: 4 }), sheet(c, 'g1', 'f3', 1)]
     const r = computeFinaleResults(c, judges, [], a, [], []).rows
     expect(r.map((x) => [x.teamId, x.rank, x.tieNote])).toEqual([['f1', 1, 'd1'], ['f2', 2, 'd1'], ['f3', 3, '']])
@@ -259,5 +261,78 @@ describe('evidence facts and CSV', () => {
     expect(sh).toMatch(/"'=HYPERLINK\(""x""\),""hi"""/)
     expect(sh).toMatch(/G1,general,submitted/)
     expect(sh).toMatch(/Ariel Yip,technical,submitted/)
+  })
+})
+
+const tech3: FinaleJudge[] = [...judges, { id: 'kiro', name: 'Kiro', title: '', affiliation: '', group: 'technical', ai: true }]
+
+describe('judge severity centering', () => {
+  const two = (n: Level, m: Level) => [1, 2, 3].flatMap((i) => [sheet(flat(), 'g1', `f${i}`, n, i === 1 ? { d1: 4 as Level } : {}), sheet(flat(), 'g2', `f${i}`, m, i === 2 ? { d1: 4 as Level } : {})])
+  it('off by default: the pooled raw total is used', () => {
+    const c = flat({ finalists: flat().finalists.slice(0, 3) })
+    const r = computeFinaleResults(c, judges, [], two(3, 1), [], [])
+    expect(r.centering).toBe('off')
+    expect(r.rows[0].total).toBe(r.rows[0].rawTotal)
+  })
+  it('judge: offsets are one level apart for a harsh and a kind judge, and the raw total and rank are kept for comparison', () => {
+    const c = flat({ finalists: flat().finalists.slice(0, 3), severity: { centering: 'judge' } })
+    const r = computeFinaleResults(c, judges, [], two(3, 1), [], [])
+    expect(r.centering).toBe('judge')
+    const off = r.offsets.map((o) => o.offset).sort((x, y) => x - y)
+    expect(off[0]).toBeCloseTo(-off[1], 6)
+    expect(off[1]).toBeGreaterThan(0.9) // the kind judge sits about one level above the harsh one
+    const f1 = r.rows.find((x) => x.teamId === 'f1')!
+    // with two equal judges the offsets cancel in the pooled mean; the raw total and rank are still reported next to it
+    expect(f1.total).toBeCloseTo(f1.rawTotal as number, 6)
+    expect(r.rows.every((x) => x.rawTotal !== null && x.rawRank !== null)).toBe(true)
+  })
+  it('a judge who did not submit every team gets no offset (no partial data)', () => {
+    const c = flat({ finalists: flat().finalists.slice(0, 3), severity: { centering: 'judge' } })
+    const r = computeFinaleResults(c, judges, [], two(3, 1).filter((s) => !(s.judgeId === 'g2' && s.teamId === 'f3')), [], [])
+    expect(r.offsets).toEqual([])
+  })
+  it('validates and counts as a scoring change', () => {
+    expect(validateFinaleConfig({ ...defaultFinaleConfig(), severity: { centering: 'zscore' } }).errors).toContain('severity.centering: off or judge')
+    expect(scoringChanged(defaultFinaleConfig(), { ...defaultFinaleConfig(), severity: { centering: 'judge' } })).toBe(true)
+  })
+})
+
+describe('the AI technical judge (Kiro)', () => {
+  const c0 = () => flat({ finalists: flat().finalists.slice(0, 2) })
+  const sheets = (c: FinaleConfig) => [
+    sheet(c, 'ariel', 'f1', 3), sheet(c, 'andrian', 'f1', 3), sheet(c, 'kiro', 'f1', 1),
+    sheet(c, 'ariel', 'f2', 3), sheet(c, 'andrian', 'f2', 3), sheet(c, 'kiro', 'f2', 3),
+  ]
+  it('equal (default): Kiro counts like the human technical judges', () => {
+    const c = c0()
+    const r = computeFinaleResults(c, tech3, [], sheets(c), [], [])
+    expect(r.aiAdvisory).toBe(false)
+    expect(r.rows.find((x) => x.teamId === 'f1')!.groupAvg.technical.tech_depth).toBeCloseTo((3 + 3 + 1) / 3)
+  })
+  it('advisory: Kiro changes no average, total or rank, but its disagreement is still flagged', () => {
+    const c = { ...c0(), aiJudge: { mode: 'advisory' as const } }
+    const r = computeFinaleResults(c, tech3, [], sheets(c), [], [])
+    const f1 = r.rows.find((x) => x.teamId === 'f1')!
+    expect(r.aiAdvisory).toBe(true)
+    expect(f1.groupAvg.technical.tech_depth).toBe(3)
+    expect(f1.judgesExpected).toBe(judges.length) // Kiro is not an expected judge
+    expect(f1.disagreements.some((d) => d.startsWith('Technical depth on AWS'))).toBe(true)
+    // the same human sheets give the same result with and without Kiro's sheets
+    const without = computeFinaleResults(c, judges, [], sheets(c).filter((s) => s.judgeId !== 'kiro'), [], [])
+    expect(f1.total).toBe(without.rows.find((x) => x.teamId === 'f1')!.total)
+  })
+  it('flags 2+ levels between any two technical judges (and on the evidence rating), not 1 level', () => {
+    const c = c0()
+    const near = [sheet(c, 'ariel', 'f1', 3), sheet(c, 'andrian', 'f1', 4), sheet(c, 'kiro', 'f1', 3)]
+    expect(computeFinaleResults(c, tech3, [], near, [], []).rows.find((x) => x.teamId === 'f1')!.disagreements).toEqual([])
+    const far = computeFinaleResults(c, tech3, [], sheets(c), [ev('f1', 'ariel', 4), ev('f1', 'kiro', 2)], [])
+    expect(far.rows.find((x) => x.teamId === 'f1')!.disagreements).toContain('Progress evidence rating: 2 to 4')
+  })
+  it('the sheets CSV marks the AI judge and carries its reasons', () => {
+    const c = c0()
+    const s = { ...sheet(c, 'kiro', 'f1', 3), reasons: { tech_depth: 'Lock record matches the diagram' } }
+    const out = sheetsCsv(c, tech3, [s])
+    expect(out).toContain('technical (AI)')
+    expect(out).toContain('Technical depth on AWS: Lock record matches the diagram')
   })
 })

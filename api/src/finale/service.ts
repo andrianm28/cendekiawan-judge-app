@@ -17,10 +17,11 @@ import type { FinJudge, FinStore } from './store'
 const MAX_VERSION = 1_000_000_000
 const PIN_RE = /^\d{4,8}$/
 const MAX_USE = 200
+const MAX_REASON = 600
 
 const SUB = 'fin:'
 export const finSub = (id: string) => SUB + id
-const publicJudge = ({ id, name, title, affiliation, group }: FinJudge): FinaleJudge => ({ id, name, title, affiliation, group })
+const publicJudge = ({ id, name, title, affiliation, group, ai }: FinJudge): FinaleJudge => ({ id, name, title, affiliation, group, ...(ai ? { ai: true } : {}) })
 const groupOfRole = (s: Session): JudgeGroup => (s.role === 'technical' ? 'technical' : 'general')
 
 function requireAdmin(s: Session) {
@@ -179,7 +180,7 @@ export class FinaleService {
     const me = this.me(s, judges)
     if (!cfg.finalists.some((f) => f.id === teamId)) throw new ApiError(404, 'unknown_team', `Unknown finalist ${teamId}`)
     await this.writable(cfg, me.id)
-    const rec = this.validSheet(cfg, me.group, body)
+    const rec = this.validSheet(cfg, me.group, body, me.ai === true)
     const cur = await this.store.getSheet(me.id, teamId)
     if (cur && rec.version <= cur.version) throw new ApiError(409, 'stale', 'A newer version of this sheet exists', cur)
     const out: SheetRecord = { ...rec, judgeId: me.id, teamId, updatedAt: this.now().toISOString() }
@@ -194,7 +195,7 @@ export class FinaleService {
     if ((await this.store.getAbsent()).includes(judgeId)) throw new ApiError(423, 'absent', 'You are marked absent. Not submitted.')
   }
 
-  private validSheet(cfg: FinaleConfig, group: JudgeGroup, body: Partial<SheetBody>): SheetBody {
+  private validSheet(cfg: FinaleConfig, group: JudgeGroup, body: Partial<SheetBody>, ai = false): SheetBody {
     const allowed = new Set(criteriaOf(cfg, group).map((x) => x.key))
     if (typeof body.sheet !== 'object' || body.sheet === null || Array.isArray(body.sheet)) throw new ApiError(400, 'bad_sheet', 'sheet must be an object')
     const sheet: SheetBody['sheet'] = {}
@@ -210,7 +211,19 @@ export class FinaleService {
     const version = body.version
     if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > MAX_VERSION) throw new ApiError(400, 'bad_sheet', 'version must be a whole number from 1')
     if (body.status === 'submitted' && !isComplete(cfg, group, sheet)) throw new ApiError(400, 'incomplete', 'Score every criterion before you submit')
-    return { sheet, note, backupVideo: body.backupVideo, status: body.status, version }
+    let reasons: Record<string, string> | undefined
+    if (body.reasons !== undefined) {
+      if (!ai) throw new ApiError(400, 'bad_sheet', 'Only the AI judge sends reasons')
+      if (typeof body.reasons !== 'object' || body.reasons === null || Array.isArray(body.reasons)) throw new ApiError(400, 'bad_sheet', 'reasons must be an object')
+      reasons = {}
+      for (const [k, v] of Object.entries(body.reasons)) {
+        if (!allowed.has(k)) throw new ApiError(400, 'bad_sheet', `Criterion ${k} is not scored by your group`)
+        if (typeof v !== 'string' || v.length > MAX_REASON) throw new ApiError(400, 'bad_sheet', `The reason for ${k} is at most ${MAX_REASON} characters`)
+        reasons[k] = v
+      }
+    }
+    if (ai && body.status === 'submitted' && !criteriaOf(cfg, group).every((x) => reasons?.[x.key]?.trim())) throw new ApiError(400, 'incomplete', 'Give a written reason for every criterion before you submit')
+    return { sheet, note, backupVideo: body.backupVideo, status: body.status, version, ...(reasons ? { reasons } : {}) }
   }
 
   /** PUT /fin/evidence/{teamId}: a technical judge's own Progress Evidence record for a team. */

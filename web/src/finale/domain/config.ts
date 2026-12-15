@@ -6,9 +6,9 @@ import type { FinaleConfig, FinaleCriterion, Finalist, JudgeFinaleConfig, Level,
 
 /** The 5 criteria added for the finale. Level text and weights come from RUBRIC_SEED (finale-scoring-package.md). */
 const NEW_CRITERIA: FinaleCriterion[] = [
-  { key: 'pitch_delivery', name: 'Pitch and delivery', segment: 'Finale', origin: 'new', weight: 1, question: 'Was the message clear, on time (6:00), with the time split close to plan and a role for the whole team?',
+  { key: 'pitch_delivery', name: 'Pitch and delivery', segment: 'Finale', origin: 'new', weight: 1, question: 'Was the message clear, and did the team finish by 6:00 with the demo and the close shown?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
-  { key: 'live_demo', name: 'Live demo', segment: 'Finale', origin: 'new', weight: 1, question: 'Does the app work live, on stage, for the main flow?',
+  { key: 'live_demo', name: 'Live demo', segment: 'Finale', origin: 'new', weight: 1, question: 'Does the app work live, on stage, on the main flow including the improvement?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
   { key: 'progress', name: 'Progress since Round 1', segment: 'Finale', origin: 'new', weight: 1, question: 'How much better is the app than in Round 1, from what you see on stage?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
@@ -70,9 +70,13 @@ export const defaultFinaleConfig = (): FinaleConfig => ({
   // Owner decision 2026-12-15: general judges score 8 criteria: Round 1 d1, d3, v2, v4 plus pitch_delivery, live_demo, progress, responsible_ai (the last two from the stage only). Technical judges score 5; live_demo, progress, responsible_ai are pooled over all judges.
   groups: { general: ['d1', 'd3', 'v2', 'v4', 'pitch_delivery', 'live_demo', 'progress', 'responsible_ai'], technical: ['d2', 'tech_depth', 'responsible_ai', 'progress', 'live_demo'] },
   combine: { mode: 'pooled', defaultShare: { general: 0.5, technical: 0.5 }, perCriterion: {} },
+  // Package 3.6b: pooled average. 'judge' centering is the committee's Thursday decision; the board always shows the raw and the centered total side by side.
+  severity: { centering: 'off' },
+  // Owner decision 2026-12-15: the AI technical judge counts equally with the two human technical judges (set 'advisory' to keep it out of the score).
+  aiJudge: { mode: 'equal' },
   progress: { mode: 'evidence', evidenceShare: 0.5 },
-  // Package 1.5 option A: Live Demo, then Progress, then Real problem and clear impact (d1), then the panel's own vote (manual).
-  tieBreak: ['live_demo', 'progress', 'd1', 'manual'],
+  // Package 1.5: Live Demo, then Progress, then the judges' paper top-3 tally entered as the manual order (manual).
+  tieBreak: ['live_demo', 'progress', 'manual'],
   noteMaxLen: 300,
   commentMaxLen: 500,
   sessionDays: 2,
@@ -180,6 +184,14 @@ export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; err
   }
   const combine = { mode: cb.mode === 'panel' ? 'panel' as const : 'pooled' as const, defaultShare: shareOf(cb.defaultShare, 'combine.defaultShare'), perCriterion }
 
+  const sv = isObj(c.severity) ? c.severity : {}
+  if (sv.centering !== 'off' && sv.centering !== 'judge') errors.push('severity.centering: off or judge')
+  const severity = { centering: sv.centering === 'judge' ? 'judge' as const : 'off' as const }
+
+  const ai = isObj(c.aiJudge) ? c.aiJudge : {}
+  if (ai.mode !== 'equal' && ai.mode !== 'advisory') errors.push('aiJudge.mode: equal or advisory')
+  const aiJudge = { mode: ai.mode === 'advisory' ? 'advisory' as const : 'equal' as const }
+
   const p = isObj(c.progress) ? c.progress : {}
   const mode = p.mode
   if (mode !== 'evidence' && mode !== 'weighted') errors.push('progress.mode: evidence or weighted')
@@ -206,7 +218,7 @@ export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; err
   const out: FinaleConfig = {
     eventName: str(c.eventName, 120) ?? d.eventName, title: str(c.title, 120) ?? d.title,
     levelNames: (Array.isArray(ln) && ln.length === 4 ? ln.map(String) : d.levelNames) as FinaleConfig['levelNames'],
-    criteria, groups, combine, finalists: finalists.sort((a, b) => a.order - b.order), deadline, liveDemoKey, progressKey,
+    criteria, groups, combine, severity, aiJudge, finalists: finalists.sort((a, b) => a.order - b.order), deadline, liveDemoKey, progressKey,
     backupVideoCap: (bvc === 1 || bvc === 2 || bvc === 3 || bvc === 4 ? bvc : 2) as Level,
     progress: { mode: mode === 'weighted' ? 'weighted' : 'evidence', evidenceShare: typeof share === 'number' ? share : 0.5 },
     tieBreak: tie.map(String),
@@ -219,12 +231,12 @@ export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; err
 
 /** True when the criteria (keys, order, weights) or the finalists changed: that changes what submitted sheets mean. */
 export const scoringChanged = (a: FinaleConfig, b: FinaleConfig): boolean =>
-  JSON.stringify([a.criteria.map((x) => [x.key, x.weight]), a.progress, a.groups, a.combine, a.progressKey, a.liveDemoKey, a.finalists.map((f) => f.id)]) !==
-  JSON.stringify([b.criteria.map((x) => [x.key, x.weight]), b.progress, b.groups, b.combine, b.progressKey, b.liveDemoKey, b.finalists.map((f) => f.id)])
+  JSON.stringify([a.criteria.map((x) => [x.key, x.weight]), a.progress, a.groups, a.combine, a.severity, a.aiJudge, a.progressKey, a.liveDemoKey, a.finalists.map((f) => f.id)]) !==
+  JSON.stringify([b.criteria.map((x) => [x.key, x.weight]), b.progress, b.groups, b.combine, b.severity, b.aiJudge, b.progressKey, b.liveDemoKey, b.finalists.map((f) => f.id)])
 
 /** The configuration a judge may see: no weights, combination rule, progress mode or tie-break rule. Criteria are the judge's group subset. */
 export function judgeView(c: FinaleConfig, group: 'general' | 'technical' = 'general'): JudgeFinaleConfig {
   /* eslint-disable @typescript-eslint/no-unused-vars */
-  const { criteria, progress, tieBreak, backupVideoCap, groups, combine, ...rest } = c
+  const { criteria, progress, tieBreak, backupVideoCap, groups, combine, severity, aiJudge, ...rest } = c
   return { ...rest, criteria: criteria.filter((x) => groups[group].includes(x.key)).map(({ weight: _w, ...x }) => x) }
 }

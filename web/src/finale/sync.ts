@@ -8,7 +8,7 @@ import { isLevel } from './domain/score'
 
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
-export type SheetData = { sheet: PartialSheet; note: string; backupVideo: boolean; status: 'draft' | 'submitted' }
+export type SheetData = { sheet: PartialSheet; note: string; backupVideo: boolean; status: 'draft' | 'submitted'; reasons?: Record<string, string> }
 export type EvidenceData = Omit<EvidenceBody, 'version'>
 /** An item as held on the device: the data, its version, and whether the server has this version. */
 export type Local<T> = T & { version: number; synced: boolean; refused?: boolean }
@@ -22,7 +22,7 @@ export const emptyEvidence = (): EvidenceData => ({ baseline: emptySide(), final
 export function editSheet(prev: LocalSheet | undefined, change: Partial<SheetData>): LocalSheet {
   const base: LocalSheet = prev ?? { sheet: {}, note: '', backupVideo: false, status: 'draft', version: 0, synced: true }
   const status = change.status ?? (base.status === 'submitted' ? 'draft' : base.status)
-  return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, backupVideo: change.backupVideo ?? base.backupVideo, status, version: base.version + 1, synced: false }
+  return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, backupVideo: change.backupVideo ?? base.backupVideo, status, ...(change.reasons || base.reasons ? { reasons: { ...base.reasons, ...change.reasons } } : {}), version: base.version + 1, synced: false }
 }
 export function editEvidence(prev: LocalEvidence | undefined, change: Partial<EvidenceData>): LocalEvidence {
   const base: LocalEvidence = prev ?? { ...emptyEvidence(), version: 0, synced: true }
@@ -148,7 +148,7 @@ export async function syncJudge(api: FinaleApi, store: LocalStore): Promise<Sync
         }
       }
     }
-    await upload<SheetData & { version: number }>('sheets', (id, m) => api.saveScore(id, { sheet: m.sheet, note: m.note, backupVideo: m.backupVideo, status: m.status, version: m.version }))
+    await upload<SheetData & { version: number }>('sheets', (id, m) => api.saveScore(id, { sheet: m.sheet, note: m.note, backupVideo: m.backupVideo, status: m.status, ...(m.reasons ? { reasons: m.reasons } : {}), version: m.version }))
     if (state.evidence) {
       await upload<EvidenceData & { version: number }>('evidence', (id, m) => api.saveEvidence(id, { baseline: m.baseline, final: m.final, rating: m.rating, comment: m.comment, coachedClosely: m.coachedClosely, version: m.version }))
     }

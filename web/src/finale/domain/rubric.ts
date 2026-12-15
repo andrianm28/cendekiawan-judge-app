@@ -7,13 +7,13 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
     "1": "No problem stated, only features and no real situation",
     "2": "A problem, but vague (unclear what it is or who has it), or a use is mentioned but vague",
     "3": "Clear problem and clear users, and a specific user's situation (a persona is fine) with how the app helps them",
-    "4": "Clear problem and users, backed by evidence (a number, a real story, or what users said), plus how much it helps as a number (an estimate is fine)"
+    "4": "Clear problem and users, backed by evidence (a number, a real story, or what users said), plus how much it helps as a number (an estimate is fine if it is marked as an estimate)"
   },
   "evidence": {
     "1": "The talk starts with the app or a feature list, no user or problem",
     "2": "Problem named but \"who\" is generic (\"people\", \"students\"), or \"It helps students\" with no case",
     "3": "One named user group, one concrete problem, one persona and one before-and-after situation",
-    "4": "A number, a real story or a user quote on a slide or card, and a number for people helped, minutes or money saved"
+    "4": "A number, a real story or a user quote on a slide, with where it comes from, and a number for people helped, minutes or money saved. A made-up number with no source stays at 3"
   },
   "weight": 15
  },
@@ -37,13 +37,13 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
    "1": "Amazon Bedrock not shown or explained",
    "2": "Names AWS services, but unclear what each does",
    "3": "Clear what Amazon Bedrock does in the app and how any other AWS services connect to it",
-   "4": "Clear how Amazon Bedrock and AWS fit, and they explain why this Bedrock model or how they keep its answers safe and correct"
+   "4": "Clear how Amazon Bedrock and AWS fit, and they say on stage why they chose this Bedrock model or how they keep its answers safe and correct"
   },
   "evidence": {
    "1": "No mention of Bedrock on stage",
    "2": "A logo list or a diagram with no roles",
    "3": "One simple diagram, each service has a job",
-   "4": "Model choice reason (from Day 1 Lab 2 record) or safety method is stated"
+   "4": "The model choice reason or the safety method is said on stage (judge hears it; the lock record is checked under Technical depth, not here)"
   },
   "weight": 5
  },
@@ -51,14 +51,14 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   "levels": {
     "1": "Could not tell how to use it, or only a classroom demo with no real setting in mind",
     "2": "Hard to follow without the team talking, or useful but key parts are missing or only planned",
-    "3": "Easy to follow, each step is clear on screen, and the main task works end to end with a first user group named",
-    "4": "Clear at a glance (few steps, nothing confusing), works end to end, and they name a real organisation that could pilot it and why it fits them"
+    "3": "Easy to follow, each step is clear on screen, and a first user group is named",
+    "4": "Clear at a glance: few steps, nothing confusing, no dead end, and a new user could do the main task in 3 steps or fewer"
   },
   "evidence": {
     "1": "Presenter must explain every click; demo uses fake data and no real setting",
     "2": "Screen is cluttered or steps unclear; main step is mocked or \"coming soon\"",
-    "3": "Each step has a visible label or result; full flow works live, a first user group named",
-    "4": "The core flow is 3 steps or fewer, no dead ends; a named organisation and a reason"
+    "3": "Each step has a visible label or result; a first user group is named. Whether the flow runs is scored under Live demo, not here",
+    "4": "The core flow is 3 steps or fewer on screen, no dead ends"
   },
   "weight": 14
  },
@@ -67,7 +67,7 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
    "1": "Not mentioned",
    "2": "Said it can grow, with no reason (e.g. only \"AWS scales\")",
    "3": "Named one of: who or where else could use it, how many users, or a rough cost",
-   "4": "A clear plan to grow, covering at least two of: who or where else, how many users, rough cost per user"
+   "4": "A clear plan to grow, covering at least two of: who or where else (a named organisation that could pilot it counts), how many users, rough cost per user"
   },
   "evidence": {
    "1": "Not said",
@@ -79,16 +79,16 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
  },
  "pitch_delivery": {
   "levels": {
-   "1": "Hard to follow, or cut off at 6:00 before the demo or the message was complete, or the team is not ready when called",
-   "2": "Could follow, but the order jumped around, or the talk finished near the limit and was rushed or unbalanced (for example 4 minutes of slides, 1 minute of demo)",
-   "3": "Clear message, finished on time, time split close to the plan, the whole team has a role",
-   "4": "Level 3, and memorable: I could repeat their main point. Confident, smooth handover between speakers, ends with a clear close before 6:00"
+   "1": "Hard to follow, or cut off at 6:00 before the demo or the close, or the team is not ready when called",
+   "2": "Could follow, but the order jumped around, or the end was rushed, or part of the plan was skipped",
+   "3": "Clear message. Finished by 6:00 without being cut off. The demo and the close were both shown. You could follow the order",
+   "4": "Level 3, and you could repeat their main point in one sentence. Smooth handover between speakers. A clear close before 6:00"
   },
   "evidence": {
    "1": "Judge cannot state the main point; hard stop used and the key part was not shown",
-   "2": "Order jumps; time split far from the plan in Part 2",
-   "3": "Timer log shows the end at 5:30-6:00 with each part within 30 s of plan; every member speaks or runs the demo",
-   "4": "Judge can repeat the one-line message; smooth handover; the close line is spoken"
+   "2": "Order jumps; the end is rushed or a planned part is missing",
+   "3": "Ended by 6:00 with the demo and the close shown (finishing early is fine). Judges score what they saw; the timer log is only a check for the chair",
+   "4": "Judge can repeat the one-line message; smooth handover; a close line is spoken before 6:00"
   },
   "weight": 12
  },
@@ -96,14 +96,14 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   "levels": {
    "1": "The demo does not run, or it is only slides or a recording",
    "2": "The demo runs only in part, or it needs recovery, or a pre-recorded clip replaces the core step",
-   "3": "The core flow runs live from start to end with the locked app. Small slips are recovered fast",
-   "4": "Level 3, and the flow is smooth and shows the model answering a fresh input from the audience-facing screen, with at least one safety behaviour visible (for example a Guardrails block or a refusal)"
+   "3": "The core flow runs live from start to end with the locked app, and it includes the improvement. Small slips are recovered fast",
+   "4": "Level 3, and the flow is smooth: no restart, no error, no waiting without a word of explanation, and the model answers an input the team typed live on stage"
   },
   "evidence": {
    "1": "App fails and no flow is shown, or the whole demo is a video",
-   "2": "Error on the main flow, a restart, or the backup video is used; a hidden clip covers the core flow",
-   "3": "One real input, one real model answer, live. Clips are used only for steps slower than 5 seconds and are marked on screen",
-   "4": "Judge could not tell where a recorded clip would have been needed. A visible guardrail moment"
+   "2": "Error on the main flow, a restart, or a marked clip or the backup video replaces the core step (the backup video caps this at 2)",
+   "3": "One real input, one real model answer, live, on the main flow that contains the improvement. Any clip is marked on screen",
+   "4": "No restart or error, and the input was typed on stage (not pasted from a slide). Safety moments are scored under Responsible AI, not here"
   },
   "weight": 17
  },
@@ -111,13 +111,13 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   "levels": {
    "1": "Same screens and behaviour as the Round 1 card",
    "2": "Compared with the Round 1 card, only the looks or the text changed, or the team only told you about a change and did not show it",
-   "3": "Compared with the Round 1 card, a real improvement to the main flow, shown live, with a clear Before and After",
-   "4": "Compared with the Round 1 card, one big improvement that fixes the Round 1 weakness on the card, shown live, with a number or a real example"
+   "3": "Compared with the Round 1 card, the main flow clearly works better (fewer steps, a better answer or fewer errors), shown live, with a clear Before and After",
+   "4": "Compared with the Round 1 card, one big improvement that fixes the Round 1 weakness on the card, shown live, with the same input on the Before and the After side by side"
   },
   "evidence": {
-   "1": "Same screens and same behaviour as the Round 1 card and the Day 1 baseline",
+   "1": "Same screens and same behaviour as the Before. Before = the Day 1 09:00 record, but never worse than the Round 1 card or video (if worse, use Round 1)",
    "2": "Colours, text, layout changed; no new behaviour, git diff touches only UI/styles",
-   "3": "Better prompts, flow or results on the same main flow; the Before and After card shows it; the 3 typical uses or 5 test prompts improve",
+   "3": "A change on the main flow beyond the Lab 1 to 3 work (Labs are the expected floor); the Before and After card shows it; the 3 typical uses or 5 test prompts improve",
    "4": "The spec's chosen improvement is done and shown live; the Round 1 weakness is named on the card; the Evidence Summary confirms it"
   },
   "weight": 12
@@ -126,14 +126,14 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   "levels": {
    "1": "Nothing about safety was shown, or the app gave an unsafe answer on stage",
    "2": "The team only told you about safety, and did not show it",
-   "3": "One safety behaviour was visible in the demo (a Guardrails block, a refusal, or care with data)",
+   "3": "One safety behaviour was visible in the demo (a Guardrails block, a refusal, or a warning with a limit). No personal data was shown",
    "4": "Safety was shown live, and the team explains how it protects users. No unsafe output was seen"
   },
   "evidence": {
    "1": "No mention; the app takes any input",
    "2": "\"We have a warning text\"; Guardrails said to be on, with no proof",
-   "3": "The lock record shows Guardrails on; the team states the risk for their users and the rule they set",
-   "4": "A live or card-shown block, and a second measure named"
+   "3": "The lock record shows Guardrails on (all teams that passed the 12/12 review have this); the team states the risk for their users and the rule they set",
+   "4": "A tested unsafe prompt on the lock version with the result (live block or on the card), and a second measure named"
   },
   "weight": 8
  },
@@ -141,13 +141,13 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   "levels": {
    "1": "Bedrock is called in a basic way only, with no design choice",
    "2": "Works, but choices are not explained or tested",
-   "3": "A sound design: the model choice is backed by a Day 1 test (Lab 2 record), prompts are tested on real examples (Lab 1), and the other AWS services have clear jobs",
+   "3": "A sound design that the lock record confirms: prompts are tested on real examples (Lab 1 record), the settings match what was shown, and the other AWS services have clear jobs",
    "4": "Level 3, and one more good practice from the Well-Architected checklist is shown with evidence (for example cost control, error handling, logging, least privilege, or a managed retrieval or agent design)"
   },
   "evidence": {
    "1": "One model, one prompt, nothing else",
    "2": "Model picked without a reason; no test inputs",
-   "3": "Lab records, the lock record, a simple diagram that matches the deployed app",
+   "3": "Lab 1 record, the lock record (model, Guardrails, services), a simple diagram that matches the deployed app",
    "4": "The checklist evidence link opens and shows it; the mentor's form confirms"
   },
   "weight": 8

@@ -40,3 +40,10 @@ Only criteria of the judge's group are accepted. Submit needs every criterion of
 ## Not built (decisions for the owner)
 
 The calibration step between the two technical judges, and the score collector's Evidence Summary page (package Part 3.6 to 3.8) are not in the app. The coached-closely flag and both records are shown to the operator for that.
+
+## Update 2026-12-16: severity centering, AI technical judge, tablet layout
+
+- `severity.centering` (`off` default, `judge`): each group's judges are shifted by their distance from the group mean total before pooling. Only judges who submitted every team count, and a group needs two. The board shows the raw total and raw rank next to the total used. Decided and frozen on Thursday night.
+- `aiJudge.mode` (`equal` default, `advisory`). The AI technical judge (Kiro) is a technical-group judge with `ai: true` and its own PIN. It sends a written `reasons` entry per criterion (required to submit, at most 600 characters; refused from any other judge). `advisory` leaves its sheets out of every average, total, rank and tie-break; the 2+ level disagreement flag between any two technical judges still uses them. Human judges only ever read their own sheets, so Kiro cannot change a human's score.
+- Default tie-break is Live Demo, then Progress, then the operator's manual order (the judges' paper top-3 tally). Real problem is no longer a tie-break step.
+- Judge screens are tablet-first (>= 700 px): level buttons carry their descriptor, targets are at least 44 px, and in landscape the Round 1 card stays in a sticky left column.

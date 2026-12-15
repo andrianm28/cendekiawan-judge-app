@@ -56,3 +56,31 @@
 @media (min-width: 900px) { .fin .fin-list { grid-template-columns: 1fr 1fr; } }
 .fin .fin-r1card img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .fin .fin-r1card p { margin: 8px 0 0; }
+
+/* ---- Tablet-first (about 768x1024 portrait and 1024x768 landscape), added for the general judges ----
+   Targets are at least 44 px. The four level buttons carry their own descriptor, so the criterion guide is on screen without a popup.
+   Landscape: the Round 1 card stays in a sticky left column while the criteria scroll on the right. Portrait: card on top, one column. */
+.fin button, .fin select, .fin input[type=number], .fin input[type=text] { min-height: 44px; }
+.fin .fin-split { display: block; }
+.fin .fin-level-text { display: none; }
+.fin .fin-crit-head .info-btn { min-width: 44px; min-height: 44px; }
+@media (min-width: 700px) {
+  .fin { max-width: none; padding: 0 12px; box-sizing: border-box; overflow-x: clip; }
+  .fin .fin-level { min-height: 88px; padding: 8px 10px; align-items: flex-start; text-align: left; justify-content: flex-start; gap: 2px; }
+  .fin .fin-level b { font-size: 1.4rem; }
+  .fin .fin-level small { font-size: 0.8rem; font-weight: 700; }
+  .fin .fin-level-text { display: block; font-size: 0.8rem; line-height: 1.25; font-weight: 400; }
+  .fin .fin-level-desc { display: none; }
+  .fin .fin-levels { gap: 10px; }
+  .fin .fin-crit { padding: 12px 0; }
+  .fin .fin-crit-head { font-size: 1.1rem; }
+  .fin .fin-sheet-head { position: sticky; top: 0; z-index: 3; background: var(--bg, #fff); padding: 6px 0; }
+  .fin .fin-r1card img { max-height: 34vh; }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .fin .fin-split { display: grid; grid-template-columns: minmax(280px, 34%) 1fr; gap: 14px; align-items: start; }
+  .fin .fin-aside { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; }
+  .fin .fin-r1card img { max-height: 48vh; }
+  .fin .fin-list { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 700px) and (orientation: portrait) { .fin .fin-list { grid-template-columns: 1fr; } .fin .fin-level { min-height: 96px; } }

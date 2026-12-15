@@ -336,3 +336,33 @@ describe('seed', () => {
     await expect(store.restore([{ pk: 'R1#META', sk: 'config', value: 1 }])).rejects.toThrow(/outside the finale/)
   })
 })
+
+describe('the AI technical judge (Kiro)', () => {
+  const kiro = { id: 'kiro', name: 'Kiro', group: 'technical' as const, pin: '666666', ai: true }
+  it('has its own login as a technical judge, marked AI; only it may send reasons, and it must give one per criterion to submit', async () => {
+    const { service, login } = await setup({ judges: [...input.judges, kiro] })
+    const k = await login('666666')
+    expect(k.role).toBe('technical')
+    expect(k.judge).toMatchObject({ id: 'kiro', ai: true })
+    const a = (await login('444444')).session
+    const all = await levels(service, 'technical', 3)
+    const reasons = Object.fromEntries(Object.keys(all).map((key) => [key, `because ${key}`]))
+    const body = { sheet: all, note: '', backupVideo: false, status: 'submitted' as const, version: 1 }
+    await expect(service.saveScore(a, 'f1', { ...body, reasons })).rejects.toMatchObject({ code: 'bad_sheet' })
+    await expect(service.saveScore(k.session, 'f1', body)).rejects.toMatchObject({ code: 'incomplete' })
+    await expect(service.saveScore(k.session, 'f1', { ...body, reasons: { ...reasons, nope: 'x' } })).rejects.toMatchObject({ code: 'bad_sheet' })
+    expect(await service.saveScore(k.session, 'f1', { ...body, reasons })).toMatchObject({ judgeId: 'kiro', reasons })
+  })
+  it('human judges never see Kiro sheets; the operator does, with reasons; an AI judge must be technical', async () => {
+    const { service, login } = await setup({ judges: [...input.judges, kiro] })
+    const k = (await login('666666')).session, a = (await login('444444')).session, admin = (await login('99999999')).session
+    const all = await levels(service, 'technical', 2)
+    const reasons = Object.fromEntries(Object.keys(all).map((key) => [key, 'r']))
+    await service.saveScore(k, 'f1', { sheet: all, note: '', backupVideo: false, status: 'submitted', version: 1, reasons })
+    expect(((await service.state(a)) as { sheets: unknown[] }).sheets).toHaveLength(0)
+    const st = (await service.state(admin)) as { sheets: { judgeId: string; reasons?: unknown }[]; judges: { id: string; ai?: boolean }[] }
+    expect(st.sheets.find((s) => s.judgeId === 'kiro')?.reasons).toBeTruthy()
+    expect(st.judges.find((j) => j.id === 'kiro')?.ai).toBe(true)
+    await expect(setup({ judges: [...input.judges, { ...kiro, id: 'bad', pin: '777777', group: 'general' }] })).rejects.toThrow(/AI judge must be in the technical group/)
+  })
+})

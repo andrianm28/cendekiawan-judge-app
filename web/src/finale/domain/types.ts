@@ -40,7 +40,7 @@ export interface Round1Card { image: string; line: string }
 export type JudgeGroup = 'general' | 'technical'
 export const GROUPS: JudgeGroup[] = ['general', 'technical']
 /** A general judge, or one of the technical judges (separate role, own PIN, scores a subset and fills Progress Evidence). */
-export interface FinaleJudge { id: string; name: string; title: string; affiliation: string; group: JudgeGroup }
+export interface FinaleJudge { id: string; name: string; title: string; affiliation: string; group: JudgeGroup; /** An AI judge (technical group, own login). Marked in the operator views only. */ ai?: boolean }
 export type GroupShare = Record<JudgeGroup, number>
 /** 'pooled': every score counts equally. 'panel': each group's average gets its share (per criterion, else the default). */
 export interface CombineConfig { mode: 'pooled' | 'panel'; defaultShare: GroupShare; perCriterion: Record<string, GroupShare> }
@@ -67,6 +67,10 @@ export interface FinaleConfig {
   /** Criterion keys each group scores. A judge sees and must complete only these. */
   groups: Record<JudgeGroup, string[]>
   combine: CombineConfig
+  /** Judge severity: 'judge' subtracts each judge's own level offset (within their group) from their scores before pooling. Decide and freeze on Thursday night. */
+  severity: { centering: 'off' | 'judge' }
+  /** The AI technical judge: 'equal' counts like a human technical judge; 'advisory' keeps its sheets out of every total, rank and tie-break (the operator still sees them). */
+  aiJudge: { mode: 'equal' | 'advisory' }
   progress: { mode: ProgressMode; /** 0..1 share of the Progress criterion taken from the technical judges' evidence ratings in 'weighted' mode. */ evidenceShare: number }
   /** Tie-break order: criterion keys (highest average first) and 'manual' last. */
   tieBreak: TieStep[]
@@ -81,7 +85,7 @@ export interface FinaleConfig {
 export interface StoredFinaleConfig { version: number; updatedAt: string; config: FinaleConfig }
 
 /** What judges get: the configuration without weights. */
-export type JudgeFinaleConfig = Omit<FinaleConfig, 'criteria' | 'progress' | 'tieBreak' | 'backupVideoCap' | 'groups' | 'combine'> & {
+export type JudgeFinaleConfig = Omit<FinaleConfig, 'criteria' | 'progress' | 'tieBreak' | 'backupVideoCap' | 'groups' | 'combine' | 'severity' | 'aiJudge'> & {
   criteria: Omit<FinaleCriterion, 'weight'>[]
 }
 
@@ -93,6 +97,8 @@ export interface SheetBody {
   /** The judge saw the backup video instead of a live demo. Stored as given; the operator applies the Live Demo cap. */
   backupVideo: boolean
   status: 'draft' | 'submitted'
+  /** Written reason per criterion key. Only an AI judge may send it; never shown to other judges. */
+  reasons?: Record<string, string>
   /** The client's own counter; the server keeps only a higher one (409 otherwise, with the stored copy). */
   version: number
 }

@@ -48,7 +48,7 @@ export function OperatorApp({ api, cfg, onLogout }: { api: FinaleApi; cfg: Final
           {tab === 'progress' && <ProgressTab state={state} results={results} />}
           {tab === 'leaderboard' && <Leaderboard cfg={cfg} api={api} state={state} results={results} reload={load} />}
           {tab === 'criteria' && <CriteriaTab cfg={cfg} results={results} />}
-          {tab === 'evidence' && <EvidenceTab state={state} />}
+          {tab === 'evidence' && <EvidenceTab state={state} cfg={cfg} />}
           {tab === 'judges' && <JudgesTab api={api} state={state} reload={load} />}
           {tab === 'export' && <ExportTab api={api} results={results} reload={load} />}
         </>
@@ -93,7 +93,7 @@ function Leaderboard({ cfg, api, state, results, reload }: { cfg: FinaleConfig; 
         <tbody>{results.rows.map((r) => (
           <tr key={r.teamId} className={r.tied ? 'r1-tied' : ''}>
             <td>{r.rank ?? '–'}</td><td><b>{r.teamName}</b><br /><small>{r.appName}</small></td>
-            <td className="num"><b>{f2(r.total)}</b></td>
+            <td className="num"><b>{f2(r.total)}</b>{results.centering === 'judge' && <><br /><small>raw {f2(r.rawTotal)} (#{r.rawRank ?? '–'})</small></>}</td>
             {GROUPS.map((g) => <td key={g} className="num">{f2(r.groupTotal[g])}<br /><small>{r.groupDone[g]}/{r.groupExpected[g]}</small></td>)}
             <td className="num">{r.judgesDone}/{r.judgesExpected}</td>
             <td><Notes r={r} cfg={cfg} />
@@ -102,7 +102,7 @@ function Leaderboard({ cfg, api, state, results, reload }: { cfg: FinaleConfig; 
               )}</td>
           </tr>))}</tbody></table></div>
       <p className="muted small">Ties are flagged. Tie-break: {cfg.tieBreak.map((t) => (t === 'manual' ? 'your own order' : cfg.criteria.find((c) => c.key === t)?.name ?? t)).join(', then ')}.
-        Progress: {cfg.progress.mode === 'weighted' ? `technical evidence ratings count for ${Math.round(cfg.progress.evidenceShare * 100)}%` : 'evidence only (shown, not blended into the score)'}. Judges combined: {cfg.combine.mode === 'panel' ? 'panel share' : 'pooled average'}.</p>
+        Progress: {cfg.progress.mode === 'weighted' ? `technical evidence ratings count for ${Math.round(cfg.progress.evidenceShare * 100)}%` : 'evidence only (shown, not blended into the score)'}. Judges combined: {cfg.combine.mode === 'panel' ? 'panel share' : 'pooled average'}. AI judge: {results.aiAdvisory ? 'advisory (not in any total)' : 'counts equally with the human technical judges'}. Severity centering: {results.centering === 'judge' ? 'on (raw total and raw rank shown under each total)' : 'off'}.</p>
     </section>
   )
 }
@@ -111,6 +111,7 @@ const Notes = ({ r, cfg }: { r: TeamResult; cfg: FinaleConfig }) => (
   <>
     {r.tied && <span className="fin-chip warn">Tied{r.tieNote && r.tieNote !== 'unresolved' ? `, by ${cfg.criteria.find((c) => c.key === r.tieNote.split(', ').pop())?.name ?? r.tieNote}` : r.tieNote === 'unresolved' ? ': decide' : ''}</span>}
     {r.demoCapNote && <span className="fin-chip bad" title={r.demoCapNote}>Backup video ×{r.backupVideoJudges}</span>}
+    {r.disagreements.length > 0 && <span className="fin-chip warn" title={r.disagreements.join('; ')}>Calibrate: {r.disagreements.join('; ')}</span>}
     {r.coachedClosely && <span className="fin-chip warn">Coached closely</span>}
   </>
 )
@@ -135,7 +136,7 @@ function CriteriaTab({ cfg, results }: { cfg: FinaleConfig; results: Results }) 
   )
 }
 
-function EvidenceTab({ state }: { state: AdminState }) {
+function EvidenceTab({ state, cfg }: { state: AdminState; cfg: FinaleConfig }) {
   return (
     <section className="card"><h2>Progress evidence (technical judges)</h2>
       {state.finalists.map((f) => {
@@ -145,12 +146,16 @@ function EvidenceTab({ state }: { state: AdminState }) {
             {recs.length === 0 ? <span className="muted small"> no record yet</span> : (
               <table className="r1-table"><thead><tr><th>Judge</th><th className="num">Rating</th><th>Spec</th><th>Must</th><th>Guardrails</th><th>Comment</th></tr></thead>
                 <tbody>{recs.map((e) => (
-                  <tr key={e.judgeId}><th scope="row">{state.judges.find((j) => j.id === e.judgeId)?.name ?? e.judgeId}{e.coachedClosely && <span className="fin-chip warn">Coached closely</span>}</th>
+                  <tr key={e.judgeId}><th scope="row">{state.judges.find((j) => j.id === e.judgeId)?.name ?? e.judgeId}{state.judges.find((j) => j.id === e.judgeId)?.ai && <span className="fin-chip bad">AI</span>}{e.coachedClosely && <span className="fin-chip warn">Coached closely</span>}</th>
                     <td className="num">{e.rating ?? '–'}</td>
                     <td>{e.baseline.specDone ?? '–'}/{e.baseline.specTotal ?? '–'} → {e.final.specDone ?? '–'}/{e.final.specTotal ?? '–'}</td>
                     <td>{e.baseline.mustDone ?? '–'}/{e.baseline.mustTotal ?? '–'} → {e.final.mustDone ?? '–'}/{e.final.mustTotal ?? '–'}</td>
                     <td>{e.baseline.guardrails === null ? '–' : e.baseline.guardrails ? 'on' : 'off'} → {e.final.guardrails === null ? '–' : e.final.guardrails ? 'on' : 'off'}</td>
                     <td>{e.comment}</td></tr>))}</tbody></table>)}
+            {state.sheets.filter((s) => s.teamId === f.id && state.judges.find((j) => j.id === s.judgeId)?.ai && s.reasons).map((s) => (
+              <details key={s.judgeId} open><summary><b>{state.judges.find((j) => j.id === s.judgeId)?.name}</b> <span className="fin-chip bad">AI</span> scores and reasons ({s.status})</summary>
+                <ul>{Object.entries(s.reasons ?? {}).map(([k, why]) => <li key={k}><b>{cfg.criteria.find((c) => c.key === k)?.name ?? k}: {s.sheet[k] ?? '–'}</b>. {why}</li>)}</ul></details>
+            ))}
           </div>
         )
       })}
@@ -164,7 +169,7 @@ function JudgesTab({ api, state, reload }: { api: FinaleApi; state: AdminState; 
       <ul className="fin-list">{state.judges.map((j) => {
         const away = state.absent.includes(j.id)
         return (
-          <li key={j.id} className="fin-judge"><span><b>{j.name}</b> <small>{GROUP_NAME[j.group]}</small></span>
+          <li key={j.id} className="fin-judge"><span><b>{j.name}</b> {j.ai && <span className="fin-chip bad">AI</span>} <small>{GROUP_NAME[j.group]}</small></span>
             <button className={away ? 'chip on' : 'chip'} aria-pressed={away} onClick={async () => { await api.setAbsent(j.id, !away); await reload() }}>{away ? 'Absent: tap to mark present' : 'Present: tap to mark absent'}</button></li>
         )
       })}</ul>
