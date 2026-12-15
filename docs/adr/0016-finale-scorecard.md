@@ -16,8 +16,8 @@ The Grand Finale (Fri 18 Dec 2026, 10 finalists, 6-minute talk with a live demo,
 
 ## Roles (separate PINs, session sub is `fin:<id>`)
 
-- **General judge** (`judge`): scores the criteria in `config.groups.general` (default: 7 criteria: Real problem and clear impact, Fresh idea, Easy to use and usable in real life, Can grow, Clear pitch, Stage delivery and timing, Live demo).
-- **Technical judge** (`technical`): Ariel Yip and Andrian. Scores `config.groups.technical` (default: Built on AWS, Live Demo, Progress, Responsible AI, Technical Depth) and fills a Progress Evidence record per team, each their own.
+- **General judge** (`judge`): scores the criteria in `config.groups.general` (default: 8 criteria: 4 from Round 1, Real problem and clear impact, Fresh idea, Easy to use and usable in real life, Can grow; and 4 new, Pitch and delivery, Live demo, Progress since Round 1, Responsible AI and safety). Progress and Responsible AI are scored from the stage only, with a stage-only level text.
+- **Technical judge** (`technical`): Ariel Yip and Andrian. Scores `config.groups.technical` (default: Built on AWS, Live Demo, Progress, Responsible AI, Technical Depth) and fills a Progress Evidence record per team, each their own. Live demo, Progress and Responsible AI are shared with the general judges: pooled, one average per criterion over all judges, one vote each.
 - **Operator** (`admin`): own PIN. Everything else is read-only for judges.
 
 A finale token is not valid on `/r1` or the Grand Final routes, and the other way round (tested).
@@ -30,6 +30,8 @@ Criteria (key, name, question, segment, level text, weight), finalists in presen
 - `progress.mode`: `evidence` (default; the technical judges' rating is shown to the operator only) or `weighted` (`progress.evidenceShare` of the Progress criterion comes from the mean evidence rating, the rest from the sheets).
 - `tieBreak`: criterion keys, highest average first, then `manual` (operator order). Default `live_demo, progress, d1 (Real problem and clear impact), manual`.
 - Weights, the combination rule and the Progress mode never reach a judge (the judge view of the config strips them; tested).
+- Default criteria (10): Round 1 keys `d1`, `d3`, `v2`, `v4`, `d2` (Clear pitch `d5` is merged away) and new `pitch_delivery` (Clear pitch + Stage delivery, 6:00 counted once), `live_demo`, `progress`, `responsible_ai`, `tech_depth`. `progress` and `responsible_ai` carry the general judges' stage-only level text; the technical judges use the evidence text in the guide.
+- `finalists[].round1Card`: optional `{ image, line }`, the committee's Round 1 card shown on the team page labelled "Round 1", hidden when empty. Validation keeps only an https `image` and a one-line `line` (max 200 characters) and drops any other field, so no score, rank or note can reach a judge (tested). Cards do not change scoring, so the operator can edit them in the config without force. Loader: `npm run seed:finale-cards` (rehearsal by default; `APPLY=1` writes a backup first). Format: `api/scripts/finale-round1-cards.example.json`.
 
 ## Rules the server enforces
 

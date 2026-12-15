@@ -10,6 +10,7 @@
     "seed": "tsx scripts/seed.ts",
     "seed:round1": "tsx scripts/seed-round1.ts",
     "seed:finale": "tsx scripts/seed-finale.ts",
+    "seed:finale-cards": "tsx scripts/seed-finale-cards.ts",
     "dev": "tsx scripts/dev.ts"
   },
   "devDependencies": {

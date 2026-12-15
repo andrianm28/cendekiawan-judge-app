@@ -42,7 +42,8 @@ await r1.autoAssign(adminSession, (await r1.stages())[0].id, {})
 // The Finale (/fin): demo finalists and judges with fixed PINs. General judges 111111 222222 333333, technical judges
 // (Ariel Yip, Andrian) 444444 555555, operator 99999999. In memory only; nothing here touches AWS.
 const finStore = memoryFinStore()
-const demoFinalists = Array.from({ length: 10 }, (_, i) => ({ id: `f${i + 1}`, teamName: `Team ${String.fromCharCode(65 + i)}`, appName: `App ${i + 1}`, university: `University ${i + 1}`, order: i + 1 }))
+const demoFinalists = Array.from({ length: 10 }, (_, i) => ({ id: `f${i + 1}`, teamName: `Team ${String.fromCharCode(65 + i)}`, appName: `App ${i + 1}`, university: `University ${i + 1}`, order: i + 1,
+  ...(i === 0 ? { round1Card: { image: '', line: 'Demo Round 1 card: the main step was a mock-up and answers took about 20 seconds.' } } : {}) }))
 await seedFinale(finStore, {
   finalists: demoFinalists,
   judges: [

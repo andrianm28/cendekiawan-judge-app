@@ -9,6 +9,7 @@ import { Round1Service } from '../round1/service'
 import { memoryR1Store } from '../round1/store'
 import { FinaleService } from './service'
 import { seedFinale, type SeedInput } from './seed'
+import { loadRound1Cards } from './cards'
 import { memoryFinStore } from './store'
 
 const SECRET = 'test-secret-test-secret-test-secret'
@@ -60,7 +61,7 @@ describe('finale login and roles', () => {
     const { service, login } = await setup()
     const g = await service.getConfig((await login('111111')).session)
     const t = await service.getConfig((await login('444444')).session)
-    expect(g.config.criteria).toHaveLength(7)
+    expect(g.config.criteria).toHaveLength(8)
     expect(t.config.criteria.map((x: { key: string }) => x.key)).toEqual(['d2', 'live_demo', 'progress', 'responsible_ai', 'tech_depth'])
     expect(JSON.stringify([g, t])).not.toMatch(/weight|pooled|panel|combine|evidenceShare|tieBreak|backupVideoCap/)
     expect(JSON.stringify(await service.getConfig((await login('99999999')).session))).toMatch(/weight/)
@@ -221,6 +222,38 @@ describe('operator', () => {
     await service.putConfig(admin, { config: { ...cfg, title: 'Again' } }) // wording: fine
     await expect(service.putConfig(admin, { config: { ...cfg, combine: { ...cfg.combine, mode: 'panel' } } })).rejects.toMatchObject({ status: 409, code: 'has_scores' })
     expect((await service.putConfig(admin, { config: { ...cfg, combine: { ...cfg.combine, mode: 'panel' } }, force: true })).version).toBeGreaterThan(v)
+  })
+  it('Round 1 card: a judge gets only the image and the line, never a score, rank or note; the operator edits it without force', async () => {
+    const { service, login } = await setup()
+    const admin = (await login('99999999')).session
+    await service.saveScore((await login('444444')).session, 'f1', { sheet: await levels(service, 'technical', 3), note: '', backupVideo: false, status: 'submitted', version: 1 })
+    const cfg = (await service.storedConfig()).config
+    const card = { image: 'https://example.org/r1/f1.png', line: 'The main step was a mock-up in Round 1.', score: 3, rank: 7, judge: 'J1', agentNotes: 'secret' }
+    await service.putConfig(admin, { config: { ...cfg, finalists: cfg.finalists.map((f) => (f.id === 'f1' ? { ...f, round1Card: card } : f)) } })
+    for (const pin of ['111111', '444444']) {
+      const st = await service.state((await login(pin)).session) as { finalists: { id: string; round1Card?: unknown }[] }
+      expect(st.finalists.find((f) => f.id === 'f1')?.round1Card).toEqual({ image: card.image, line: card.line })
+      expect(st.finalists.find((f) => f.id === 'f2')?.round1Card).toBeUndefined()
+      expect(JSON.stringify(st.finalists)).not.toMatch(/score|rank|secret|J1/)
+    }
+    const bad = { ...cfg, finalists: cfg.finalists.map((f) => (f.id === 'f1' ? { ...f, round1Card: { image: 'http://x/y.png', line: 'a\nb' } } : f)) }
+    await expect(service.putConfig(admin, { config: bad })).rejects.toMatchObject({ code: 'bad_config' })
+  })
+})
+
+describe('Round 1 cards loader', () => {
+  it('sets, keeps and clears cards, is idempotent, and refuses unknown teams or bad links', async () => {
+    const { store } = await setup()
+    const a = await loadRound1Cards(store, [{ teamId: 'f1', image: 'https://example.org/f1.png', line: 'Slow answer in Round 1.' }, { teamId: 'f2', line: 'Only a mock-up.' }])
+    expect(a).toMatchObject({ changed: true, set: ['f1', 'f2'], cleared: [] })
+    expect((await loadRound1Cards(store, [{ teamId: 'f1', image: 'https://example.org/f1.png', line: 'Slow answer in Round 1.' }])).changed).toBe(false)
+    const b = await loadRound1Cards(store, [{ teamId: 'f2', image: '', line: '' }])
+    expect(b).toMatchObject({ changed: true, cleared: ['f2'] })
+    const f = (await store.getConfig())!.config.finalists
+    expect(f.find((x) => x.id === 'f1')?.round1Card).toEqual({ image: 'https://example.org/f1.png', line: 'Slow answer in Round 1.' })
+    expect(f.find((x) => x.id === 'f2')?.round1Card).toBeUndefined()
+    await expect(loadRound1Cards(store, [{ teamId: 'nope', line: 'x' }])).rejects.toThrow(/Unknown finalist/)
+    await expect(loadRound1Cards(store, [{ teamId: 'f3', image: 'ftp://x' }])).rejects.toThrow(/https/)
   })
 })
 

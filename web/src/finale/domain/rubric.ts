@@ -1,4 +1,4 @@
-// The 11 finale criteria text and the recommended weights, taken from finale/finale-scoring-package.md (Part 1).
+// The 10 finale criteria text and the recommended weights, taken from finale/finale-scoring-package.md (Part 1).
 // Seed data only: the operator edits the stored configuration. Weights are internal and never reach a judge.
 export interface RubricSeed { levels: Record<'1' | '2' | '3' | '4', string>; evidence: Record<'1' | '2' | '3' | '4', string>; weight: number }
 export const RUBRIC_SEED: Record<string, RubricSeed> = {
@@ -77,20 +77,20 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   },
   "weight": 4
  },
- "d5": {
+ "pitch_delivery": {
   "levels": {
-   "1": "Hard to follow",
-   "2": "Could follow, but jumped around or was cut off",
-   "3": "Easy to follow from start to end, within the time",
-   "4": "Easy to follow, within the time, and memorable: I could repeat their main point"
+   "1": "Hard to follow, or cut off at 6:00 before the demo or the message was complete, or the team is not ready when called",
+   "2": "Could follow, but the order jumped around, or the talk finished near the limit and was rushed or unbalanced (for example 4 minutes of slides, 1 minute of demo)",
+   "3": "Clear message, finished on time, time split close to the plan, the whole team has a role",
+   "4": "Level 3, and memorable: I could repeat their main point. Confident, smooth handover between speakers, ends with a clear close before 6:00"
   },
   "evidence": {
-   "1": "Judge cannot state the main point",
-   "2": "Order jumps, or the talk was cut at 6:00 before the close",
-   "3": "Clear order, ends before 6:00",
-   "4": "Judge can repeat the one-line message"
+   "1": "Judge cannot state the main point; hard stop used and the key part was not shown",
+   "2": "Order jumps; time split far from the plan in Part 2",
+   "3": "Timer log shows the end at 5:30-6:00 with each part within 30 s of plan; every member speaks or runs the demo",
+   "4": "Judge can repeat the one-line message; smooth handover; the close line is spoken"
   },
-  "weight": 6
+  "weight": 12
  },
  "live_demo": {
   "levels": {
@@ -109,13 +109,13 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
  },
  "progress": {
   "levels": {
-   "1": "No visible change",
-   "2": "Cosmetic only",
-   "3": "Real refinement of the core flow, with a clear Before/After",
-   "4": "One major improvement that answers a Round 1 weakness, visible in the demo and matching the Kiro spec"
+   "1": "Same screens and behaviour as the Round 1 card",
+   "2": "Compared with the Round 1 card, only the looks or the text changed, or the team only told you about a change and did not show it",
+   "3": "Compared with the Round 1 card, a real improvement to the main flow, shown live, with a clear Before and After",
+   "4": "Compared with the Round 1 card, one big improvement that fixes the Round 1 weakness on the card, shown live, with a number or a real example"
   },
   "evidence": {
-   "1": "Same screens and same behaviour as the baseline",
+   "1": "Same screens and same behaviour as the Round 1 card and the Day 1 baseline",
    "2": "Colours, text, layout changed; no new behaviour, git diff touches only UI/styles",
    "3": "Better prompts, flow or results on the same main flow; the Before and After card shows it; the 3 typical uses or 5 test prompts improve",
    "4": "The spec's chosen improvement is done and shown live; the Round 1 weakness is named on the card; the Evidence Summary confirms it"
@@ -124,10 +124,10 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
  },
  "responsible_ai": {
   "levels": {
-   "1": "No safety measure is shown or explained",
-   "2": "A safety idea is mentioned but not shown, or only a disclaimer",
-   "3": "Amazon Bedrock Guardrails is on and the team says what it blocks for this app. No personal data is used in the demo",
-   "4": "Level 3, and the risk is shown working: a blocked or refused unsafe input in the demo, plus one more measure (for example a human check, a source citation, or a clear \"not advice\" limit)"
+   "1": "Nothing about safety was shown, or the app gave an unsafe answer on stage",
+   "2": "The team only told you about safety, and did not show it",
+   "3": "One safety behaviour was visible in the demo (a Guardrails block, a refusal, or care with data)",
+   "4": "Safety was shown live, and the team explains how it protects users. No unsafe output was seen"
   },
   "evidence": {
    "1": "No mention; the app takes any input",
@@ -151,20 +151,5 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
    "4": "The checklist evidence link opens and shows it; the mentor's form confirms"
   },
   "weight": 8
- },
- "stage_delivery": {
-  "levels": {
-   "1": "Cut off at 6:00 before the demo or the message was complete, or the team is not ready when called",
-   "2": "Finished near the limit with a rushed or unbalanced talk (for example 4 minutes of slides, 1 minute of demo)",
-   "3": "Finished on time. Time split close to the plan. Clear speaking, the whole team has a role",
-   "4": "Level 3, confident and well rehearsed, a smooth handover between speakers, ends with a clear close before 6:00"
-  },
-  "evidence": {
-   "1": "Hard stop used; the key part was not shown",
-   "2": "Time split far from the plan in Part 2",
-   "3": "Timer log shows end at 5:30-6:00 with each part within 30 s of plan",
-   "4": "Timer log, smooth handover, the close line is spoken"
-  },
-  "weight": 6
  }
 }

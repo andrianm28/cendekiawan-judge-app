@@ -33,20 +33,22 @@ describe('default configuration', () => {
     expect(w).toMatchObject({ live_demo: 17, progress: 12, d1: 15, v2: 14, v4: 4 })
     expect(c.tieBreak).toEqual(['live_demo', 'progress', 'd1', 'manual'])
   })
-  it('has 11 criteria: 6 from Round 1 (two of them merged) and 5 new, and validates', () => {
+  it('has 10 criteria: 5 from Round 1 (two of them merged) and 5 new (Clear pitch and Stage delivery are one), and validates', () => {
     const c = defaultFinaleConfig()
-    expect(c.criteria).toHaveLength(11)
-    expect(c.criteria.filter((x) => x.origin === 'round1')).toHaveLength(6)
+    expect(c.criteria).toHaveLength(10)
+    expect(c.criteria.filter((x) => x.origin === 'round1')).toHaveLength(5)
     expect(c.criteria.map((x) => x.key)).not.toContain('v1')
     expect(c.criteria.map((x) => x.key)).not.toContain('d4')
+    expect(c.criteria.map((x) => x.key)).not.toContain('d5')
+    expect(c.criteria.map((x) => x.key)).not.toContain('stage_delivery')
     expect(c.criteria.find((x) => x.key === 'd1')?.name).toBe('Real problem and clear impact')
     expect(c.criteria.find((x) => x.key === 'v2')?.name).toBe('Easy to use and usable in real life')
-    expect(c.criteria.filter((x) => x.origin === 'new').map((x) => x.name)).toEqual(['Live demo', 'Progress since Round 1', 'Responsible AI and safety', 'Technical depth on AWS', 'Stage delivery and timing'])
+    expect(c.criteria.filter((x) => x.origin === 'new').map((x) => x.name)).toEqual(['Pitch and delivery', 'Live demo', 'Progress since Round 1', 'Responsible AI and safety', 'Technical depth on AWS'])
     expect(validateFinaleConfig(c).errors).toEqual([])
   })
-  it('gives general judges the 7 agreed criteria and technical judges the 5 agreed criteria', () => {
+  it('gives general judges the 8 agreed criteria and technical judges the 5 agreed criteria', () => {
     const c = defaultFinaleConfig()
-    expect(criteriaOf(c, 'general').map((x) => x.key)).toEqual(['d1', 'd3', 'v2', 'v4', 'd5', 'live_demo', 'stage_delivery'].sort((a, b) => c.criteria.findIndex((x) => x.key === a) - c.criteria.findIndex((x) => x.key === b)))
+    expect(criteriaOf(c, 'general').map((x) => x.key)).toEqual(['d1', 'd3', 'v2', 'v4', 'pitch_delivery', 'live_demo', 'progress', 'responsible_ai'].sort((a, b) => c.criteria.findIndex((x) => x.key === a) - c.criteria.findIndex((x) => x.key === b)))
     expect(criteriaOf(c, 'technical').map((x) => x.name)).toEqual(['Built on AWS', 'Live demo', 'Progress since Round 1', 'Responsible AI and safety', 'Technical depth on AWS'])
   })
   it('rejects bad subsets, shares, tie-break steps and duplicate orders', () => {
@@ -66,7 +68,7 @@ describe('default configuration', () => {
     const v = JSON.stringify(judgeView(cfg({ criteria: cfg().criteria.map((x) => ({ ...x, weight: 7 })) }), 'technical'))
     expect(v).not.toMatch(/weight|combine|panel|pooled|evidenceShare|tieBreak|backupVideoCap/)
     expect(judgeView(cfg(), 'technical').criteria).toHaveLength(5)
-    expect(judgeView(cfg(), 'general').criteria).toHaveLength(7)
+    expect(judgeView(cfg(), 'general').criteria).toHaveLength(8)
   })
   it('flags scoring changes (criteria, weights, groups, combine, finalists) but not wording', () => {
     const a = cfg()
@@ -87,7 +89,7 @@ describe('subset completeness', () => {
     // a criterion nobody in the group scores is simply the other group's average
     expect(combineCriterion(c, 'd2', { general: [], technical: [4, 2] })).toBe(3)
   })
-  it('a technical judge is complete with 5 criteria, a general judge needs all 7', () => {
+  it('a technical judge is complete with 5 criteria, a general judge needs all 8', () => {
     const c = cfg()
     const five = Object.fromEntries(criteriaOf(c, 'technical').map((x) => [x.key, 3])) as Record<string, Level>
     expect(isComplete(c, 'technical', five)).toBe(true)
@@ -103,6 +105,10 @@ describe('combining the two groups', () => {
     expect(combineCriterion(c, 'tech_depth', two)).toBeCloseTo(10 / 3)
     expect(combineCriterion(c, 'd1', { general: [3, 1], technical: [] })).toBe(2)
     expect(combineCriterion(c, 'd1', { general: [], technical: [] })).toBeNull()
+  })
+  it('Progress and Responsible AI are pooled over all judges: 5 general stage scores and 2 technical ratings, one vote each', () => {
+    expect(combineCriterion(cfg(), 'progress', { general: [2, 2, 2, 2, 2], technical: [4, 4] })).toBeCloseTo(18 / 7)
+    expect(combineCriterion(cfg(), 'responsible_ai', { general: [3, 3, 3, 3, 3], technical: [1, 1] })).toBeCloseTo(17 / 7)
   })
   it('panel: each group average gets its share, per criterion or the default', () => {
     const c = cfg({ combine: { mode: 'panel', defaultShare: { general: 0.5, technical: 0.5 }, perCriterion: { tech_depth: { general: 1, technical: 3 } } } })

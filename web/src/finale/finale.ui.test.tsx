@@ -26,7 +26,7 @@ const scoreAll = (n: number, level = 3) => {
 }
 
 describe('judge screens', () => {
-  it('a general judge sees the 10 finalists in presentation order and scores all 7 criteria', async () => {
+  it('a general judge sees the 10 finalists in presentation order and scores all 8 criteria', async () => {
     const api = createMockApi()
     await open(api, '111111')
     const teams = screen.getAllByRole('button', { name: /Finalist \d+/ })
@@ -34,19 +34,35 @@ describe('judge screens', () => {
     expect(teams[0].textContent).toContain('Finalist 1')
     expect(teams[9].textContent).toContain('Finalist 10')
     fireEvent.click(teams[0])
-    expect(screen.getAllByRole('radiogroup')).toHaveLength(7)
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(8)
     expect(screen.queryByRole('tab', { name: 'Progress evidence' })).toBeNull()
     expect(screen.getByRole('checkbox', { name: /Backup video used/ })).toBeTruthy()
-    const submit = screen.getByRole('button', { name: /Score all 7 criteria \(0\/7\)/ })
+    const submit = screen.getByRole('button', { name: /Score all 8 criteria \(0\/8\)/ })
     expect((submit as HTMLButtonElement).disabled).toBe(true)
-    scoreAll(7)
+    scoreAll(8)
     fireEvent.click(screen.getByRole('checkbox', { name: /Backup video used/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() => expect(screen.getByText('✓ Submitted')).toBeTruthy())
     await waitFor(() => expect(screen.getByText('All synced')).toBeTruthy())
     const stored = (await api.withToken('judge:g1').state()).sheets[0]
     expect(stored).toMatchObject({ teamId: 'f1', status: 'submitted', backupVideo: true })
-    expect(Object.keys(stored.sheet)).toHaveLength(7)
+    expect(Object.keys(stored.sheet)).toHaveLength(8)
+  })
+  it('shows the Round 1 card (image and one line) on the team page, and hides it when empty', async () => {
+    const d = defaultFinaleConfig()
+    const config = { ...d, finalists: d.finalists.map((f, i) => (i === 0 ? { ...f, round1Card: { image: 'https://example.org/r1/f1.png', line: 'The answer was slow and the main step was a mock-up.' } } : i === 1 ? { ...f, round1Card: { image: '', line: '' } } : f)) }
+    const api = createMockApi({ config })
+    await open(api, '111111')
+    fireEvent.click(team(1))
+    const card = screen.getByRole('region', { name: 'Round 1' })
+    expect(within(card).getByRole('img').getAttribute('src')).toBe('https://example.org/r1/f1.png')
+    expect(within(card).getByText('The answer was slow and the main step was a mock-up.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    fireEvent.click(team(2))
+    expect(screen.queryByRole('region', { name: 'Round 1' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    fireEvent.click(team(3))
+    expect(screen.queryByRole('region', { name: 'Round 1' })).toBeNull()
   })
 
   it('a technical judge sees only their 5 criteria and a Progress evidence tab, with their own record', async () => {
@@ -88,7 +104,7 @@ describe('judge screens', () => {
     const api = createMockApi()
     await open(api, '111111')
     fireEvent.click(team(2))
-    scoreAll(7)
+    scoreAll(8)
     await api.withToken('admin:admin').setLocked(true, true) // the operator locks before this judge submits
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() => expect(screen.getAllByText(/Not submitted/).length).toBeGreaterThan(0), { timeout: 3000 })

@@ -1,0 +1,6 @@
+{
+  "cards": [
+    { "teamId": "f1", "image": "https://TODO.example/round1/f1.png", "line": "TODO one neutral line on the main Round 1 weakness (no score, rank or judge name)" },
+    { "teamId": "f2", "image": "", "line": "" }
+  ]
+}

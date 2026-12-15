@@ -31,7 +31,11 @@ export interface Finalist {
   appUrl?: string
   deckUrl?: string
   videoUrl?: string
+  /** Committee-made "Round 1" card: one screenshot of the Round 1 app and one neutral line on the main Round 1 weakness.
+   *  Only these two fields are stored (no score, rank or judge name). Absent when both are empty. */
+  round1Card?: Round1Card
 }
+export interface Round1Card { image: string; line: string }
 
 export type JudgeGroup = 'general' | 'technical'
 export const GROUPS: JudgeGroup[] = ['general', 'technical']

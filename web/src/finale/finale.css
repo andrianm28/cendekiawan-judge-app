@@ -54,3 +54,5 @@
 .fin .banner.warn { background: #fff0cc; color: #6a4a00; }
 @media (max-width: 480px) { .fin .fin-level small { display: none; } .fin .fin-prompts { grid-template-columns: repeat(5, 1fr); } }
 @media (min-width: 900px) { .fin .fin-list { grid-template-columns: 1fr 1fr; } }
+.fin .fin-r1card img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.fin .fin-r1card p { margin: 8px 0 0; }

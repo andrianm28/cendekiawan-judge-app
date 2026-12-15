@@ -5,6 +5,7 @@ import type { FinaleApi } from './api'
 import { LEVELS, type EvidenceFacts, type Finalist, type FinaleJudge, type JudgeFinaleConfig, type Level } from './domain/types'
 import { EvidenceFactsCard, EvidenceForm } from './EvidenceForm'
 import { Modal } from '../round1/Modal'
+import { Round1CardView } from './Round1CardView'
 import { LocalStore, refusedIds, teamStatus, type EvidenceData, syncJudge, waiting, type Saved, type SyncResult } from './sync'
 
 const SYNC_MS = 8000
@@ -126,6 +127,7 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
         <button className="secondary fin-back" onClick={onBack} aria-label="Back to the list">← List</button>
         <div><b>{team.order}. {team.teamName}</b><small>{[team.appName, team.university].filter(Boolean).join(' · ')}</small></div>
       </div>
+      <Round1CardView card={team.round1Card} />
       {technical && (
         <div className="r1-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'score'} className={tab === 'score' ? 'chip on' : 'chip'} onClick={() => onTab('score')}>Score</button>

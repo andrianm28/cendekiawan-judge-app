@@ -2,30 +2,30 @@
 // Everything event-specific lives here as data; the service and screens read it from the stored config.
 import { defaultConfig as round1Default } from '../../round1/domain/defaults'
 import { RUBRIC_SEED } from './rubric'
-import type { FinaleConfig, FinaleCriterion, Finalist, JudgeFinaleConfig, Level } from './types'
+import type { FinaleConfig, FinaleCriterion, Finalist, JudgeFinaleConfig, Level, Round1Card } from './types'
 
 /** The 5 criteria added for the finale. Level text and weights come from RUBRIC_SEED (finale-scoring-package.md). */
 const NEW_CRITERIA: FinaleCriterion[] = [
+  { key: 'pitch_delivery', name: 'Pitch and delivery', segment: 'Finale', origin: 'new', weight: 1, question: 'Was the message clear, on time (6:00), with the time split close to plan and a role for the whole team?',
+    levels: { 1: '', 2: '', 3: '', 4: '' } },
   { key: 'live_demo', name: 'Live demo', segment: 'Finale', origin: 'new', weight: 1, question: 'Does the app work live, on stage, for the main flow?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
-  { key: 'progress', name: 'Progress since Round 1', segment: 'Finale', origin: 'new', weight: 1, question: 'How much better is the app than in Round 1, backed by evidence?',
+  { key: 'progress', name: 'Progress since Round 1', segment: 'Finale', origin: 'new', weight: 1, question: 'How much better is the app than in Round 1, from what you see on stage?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
-  { key: 'responsible_ai', name: 'Responsible AI and safety', segment: 'Finale', origin: 'new', weight: 1, question: 'Does the team keep the AI safe, fair and honest for its users?',
+  { key: 'responsible_ai', name: 'Responsible AI and safety', segment: 'Finale', origin: 'new', weight: 1, question: 'What safety did you see on stage?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
   { key: 'tech_depth', name: 'Technical depth on AWS', segment: 'Finale', origin: 'new', weight: 1, question: 'How deep and sound is the use of AWS under the hood?',
-    levels: { 1: '', 2: '', 3: '', 4: '' } },
-  { key: 'stage_delivery', name: 'Stage delivery and timing', segment: 'Finale', origin: 'new', weight: 1, question: 'Was the 6-minute talk clear, confident and on time?',
     levels: { 1: '', 2: '', 3: '', 4: '' } },
 ]
 
 /** Round 1 criteria that the finale merges into another one: Clear impact into Real problem, Usable in real life into Easy to use. */
-const MERGED_AWAY = ['v1', 'd4']
+const MERGED_AWAY = ['v1', 'd4', 'd5'] // d5 (Clear pitch) is merged with Stage delivery into pitch_delivery
 const MERGED_TEXT: Record<string, { name: string; question: string }> = {
   d1: { name: 'Real problem and clear impact', question: 'Is it a real problem for real people, and does the team show how the app helps them?' },
   v2: { name: 'Easy to use and usable in real life', question: 'Could its intended user use it without help, and could a real organisation start using it?' },
 }
 
-/** The 6 Round 1 criteria that stay after the two merges (same keys as Round 1), re-scored from the finale. Weights come from the seed. */
+/** The 5 Round 1 criteria that stay after the merges (Clear pitch goes into pitch_delivery) (same keys as Round 1), re-scored from the finale. Weights come from the seed. */
 const roundOneCriteria = (): FinaleCriterion[] =>
   round1Default().rubric.criteria.filter((c) => !MERGED_AWAY.includes(c.key)).map((c) => ({
     key: c.key, name: MERGED_TEXT[c.key]?.name ?? c.name, question: MERGED_TEXT[c.key]?.question ?? c.question, segment: c.segment, origin: 'round1' as const, weight: 1,
@@ -37,6 +37,20 @@ const seeded = (c: FinaleCriterion): FinaleCriterion => {
   const r = RUBRIC_SEED[c.key]
   const finale = (['1', '2', '3', '4'] as const).map((l) => `${l}: ${r.evidence[l]}`).join('\n')
   return { ...c, levels: { ...r.levels }, weight: r.weight, how: `At the finale, look for:\n${finale}` }
+}
+
+/** The Round 1 card keeps only an https image link and one line (max 200 characters, no line breaks); any other field is dropped.
+ *  Both empty (or no card) = no card. */
+export function round1Card(v: unknown, at: string, errors: string[]): Round1Card | undefined {
+  if (v === undefined || v === null) return undefined
+  if (!isObj(v)) { errors.push(`${at}: must be an object with image and line`); return undefined }
+  const image = typeof v.image === 'string' ? v.image.trim() : ''
+  const line = typeof v.line === 'string' ? v.line.trim() : ''
+  if ((v.image !== undefined && typeof v.image !== 'string') || (v.line !== undefined && typeof v.line !== 'string')) { errors.push(`${at}: image and line must be text`); return undefined }
+  if (image && !/^https:\/\/\S{1,500}$/.test(image)) errors.push(`${at}.image: must be an https link`)
+  if (line.length > 200 || /[\r\n]/.test(line)) errors.push(`${at}.line: one line, at most 200 characters`)
+  if (!image && !line) return undefined
+  return { image, line }
 }
 
 /** 10 placeholder finalists; the seed replaces them with the real Round 1 Top 10. */
@@ -53,8 +67,8 @@ export const defaultFinaleConfig = (): FinaleConfig => ({
   liveDemoKey: 'live_demo',
   progressKey: 'progress',
   backupVideoCap: 2,
-  // Owner decision 2026-12-15: general judges score 7 criteria; the 5 technical-only ones (d2, tech_depth, responsible_ai, progress) are not theirs.
-  groups: { general: ['d1', 'd3', 'v2', 'v4', 'd5', 'stage_delivery', 'live_demo'], technical: ['d2', 'tech_depth', 'responsible_ai', 'progress', 'live_demo'] },
+  // Owner decision 2026-12-15: general judges score 8 criteria: Round 1 d1, d3, v2, v4 plus pitch_delivery, live_demo, progress, responsible_ai (the last two from the stage only). Technical judges score 5; live_demo, progress, responsible_ai are pooled over all judges.
+  groups: { general: ['d1', 'd3', 'v2', 'v4', 'pitch_delivery', 'live_demo', 'progress', 'responsible_ai'], technical: ['d2', 'tech_depth', 'responsible_ai', 'progress', 'live_demo'] },
   combine: { mode: 'pooled', defaultShare: { general: 0.5, technical: 0.5 }, perCriterion: {} },
   progress: { mode: 'evidence', evidenceShare: 0.5 },
   // Package 1.5 option A: Live Demo, then Progress, then Real problem and clear impact (d1), then the panel's own vote (manual).
@@ -130,11 +144,13 @@ export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; err
       const order = x.order
       if (typeof order !== 'number' || !Number.isInteger(order) || order < 1) errors.push(`${at}.order: a whole number from 1`)
       for (const u of ['appUrl', 'deckUrl', 'videoUrl']) if (x[u] !== undefined && !/^https:\/\/\S{1,500}$/.test(String(x[u]))) errors.push(`${at}.${u}: must be an https link`)
+      const card = round1Card(x.round1Card, `${at}.round1Card`, errors)
       if (id && teamName && typeof order === 'number') {
         finalists.push({
           id, teamName, order, appName: str(x.appName, 80) ?? '', university: str(x.university, 120) ?? '',
           ...(str(x.category, 40) ? { category: x.category as string } : {}),
           ...(x.appUrl ? { appUrl: String(x.appUrl) } : {}), ...(x.deckUrl ? { deckUrl: String(x.deckUrl) } : {}), ...(x.videoUrl ? { videoUrl: String(x.videoUrl) } : {}),
+          ...(card ? { round1Card: card } : {}),
         })
       }
     })
