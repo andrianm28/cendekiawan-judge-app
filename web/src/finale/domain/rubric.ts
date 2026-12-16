@@ -1,155 +1,76 @@
-// The 10 finale criteria text and the recommended weights, taken from finale/finale-scoring-package.md (Part 1).
-// Seed data only: the operator edits the stored configuration. Weights are internal and never reach a judge.
-export interface RubricSeed { levels: Record<'1' | '2' | '3' | '4', string>; evidence: Record<'1' | '2' | '3' | '4', string>; weight: number }
-export const RUBRIC_SEED: Record<string, RubricSeed> = {
- "d1": {
-  "levels": {
-    "1": "No problem stated, only features and no real situation",
-    "2": "A problem, but vague (unclear what it is or who has it), or a use is mentioned but vague",
-    "3": "Clear problem and clear users, and a specific user's situation (a persona is fine) with how the app helps them",
-    "4": "Clear problem and users, backed by evidence (a number, a real story, or what users said), plus how much it helps as a number (an estimate is fine if it is marked as an estimate)"
-  },
-  "evidence": {
-    "1": "The talk starts with the app or a feature list, no user or problem",
-    "2": "Problem named but \"who\" is generic (\"people\", \"students\"), or \"It helps students\" with no case",
-    "3": "One named user group, one concrete problem, one persona and one before-and-after situation",
-    "4": "A number, a real story or a user quote on a slide, with where it comes from, and a number for people helped, minutes or money saved. A made-up number with no source stays at 3"
-  },
-  "weight": 15
- },
- "d3": {
-  "levels": {
-   "1": "A generic chatbot or sample app; nothing specific to their user",
-   "2": "A common idea, done fine, but unclear why it needs AI",
-   "3": "Clear why AI is needed for this user's problem",
-   "4": "Clearly needs AI, and they say what people use today and what their app does that it cannot"
-  },
-  "evidence": {
-   "1": "Demo is a generic chat box",
-   "2": "A form or search would do the same job",
-   "3": "Team says what the model does that rules cannot",
-   "4": "Names the current way and shows the difference in the demo"
-  },
-  "weight": 5
- },
- "d2": {
-  "levels": {
-   "1": "Amazon Bedrock not shown or explained",
-   "2": "Names AWS services, but unclear what each does",
-   "3": "Clear what Amazon Bedrock does in the app and how any other AWS services connect to it",
-   "4": "Clear how Amazon Bedrock and AWS fit, and they say on stage why they chose this Bedrock model or how they keep its answers safe and correct"
-  },
-  "evidence": {
-   "1": "No mention of Bedrock on stage",
-   "2": "A logo list or a diagram with no roles",
-   "3": "One simple diagram, each service has a job",
-   "4": "The model choice reason or the safety method is said on stage (judge hears it; the lock record is checked under Technical depth, not here)"
-  },
-  "weight": 5
- },
- "v2": {
-  "levels": {
-    "1": "Could not tell how to use it, or only a classroom demo with no real setting in mind",
-    "2": "Hard to follow without the team talking, or useful but key parts are missing or only planned",
-    "3": "Easy to follow, each step is clear on screen, and a first user group is named",
-    "4": "Clear at a glance: few steps, nothing confusing, no dead end, and a new user could do the main task in 3 steps or fewer"
-  },
-  "evidence": {
-    "1": "Presenter must explain every click; demo uses fake data and no real setting",
-    "2": "Screen is cluttered or steps unclear; main step is mocked or \"coming soon\"",
-    "3": "Each step has a visible label or result; a first user group is named. Whether the flow runs is scored under Live demo, not here",
-    "4": "The core flow is 3 steps or fewer on screen, no dead ends"
-  },
-  "weight": 14
- },
- "v4": {
-  "levels": {
-   "1": "Not mentioned",
-   "2": "Said it can grow, with no reason (e.g. only \"AWS scales\")",
-   "3": "Named one of: who or where else could use it, how many users, or a rough cost",
-   "4": "A clear plan to grow, covering at least two of: who or where else (a named organisation that could pilot it counts), how many users, rough cost per user"
-  },
-  "evidence": {
-   "1": "Not said",
-   "2": "A claim only",
-   "3": "One of the three",
-   "4": "Two or more, stated on stage"
-  },
-  "weight": 4
- },
- "pitch_delivery": {
-  "levels": {
-   "1": "Hard to follow, or cut off at 6:00 before the demo or the close, or the team is not ready when called",
-   "2": "Could follow, but the order jumped around, or the end was rushed, or part of the plan was skipped",
-   "3": "Clear message. Finished by 6:00 without being cut off. The demo and the close were both shown. You could follow the order",
-   "4": "Level 3, and you could repeat their main point in one sentence. Smooth handover between speakers. A clear close before 6:00"
-  },
-  "evidence": {
-   "1": "Judge cannot state the main point; hard stop used and the key part was not shown",
-   "2": "Order jumps; the end is rushed or a planned part is missing",
-   "3": "Ended by 6:00 with the demo and the close shown (finishing early is fine). Judges score what they saw; the timer log is only a check for the chair",
-   "4": "Judge can repeat the one-line message; smooth handover; a close line is spoken before 6:00"
-  },
-  "weight": 12
- },
- "live_demo": {
-  "levels": {
-   "1": "The demo does not run, or it is only slides or a recording",
-   "2": "The demo runs only in part, or it needs recovery, or a pre-recorded clip replaces the core step",
-   "3": "The core flow runs live from start to end with the locked app, and it includes the improvement. Small slips are recovered fast",
-   "4": "Level 3, and the flow is smooth: no restart, no error, no waiting without a word of explanation, and the model answers an input the team typed live on stage"
-  },
-  "evidence": {
-   "1": "App fails and no flow is shown, or the whole demo is a video",
-   "2": "Error on the main flow, a restart, or a marked clip or the backup video replaces the core step (the backup video caps this at 2)",
-   "3": "One real input, one real model answer, live, on the main flow that contains the improvement. Any clip is marked on screen",
-   "4": "No restart or error, and the input was typed on stage (not pasted from a slide). Safety moments are scored under Responsible AI, not here"
-  },
-  "weight": 17
- },
- "progress": {
-  "levels": {
-   "1": "Same screens and behaviour as the Round 1 card",
-   "2": "Compared with the Round 1 card, only the looks or the text changed, or the team only told you about a change and did not show it",
-   "3": "Compared with the Round 1 card, the main flow clearly works better (fewer steps, a better answer or fewer errors), shown live, with a clear Before and After",
-   "4": "Compared with the Round 1 card, one big improvement that fixes the Round 1 weakness on the card, shown live, with the same input on the Before and the After side by side"
-  },
-  "evidence": {
-   "1": "Same screens and same behaviour as the Before. Before = the Day 1 09:00 record, but never worse than the Round 1 card or video (if worse, use Round 1)",
-   "2": "Colours, text, layout changed; no new behaviour, git diff touches only UI/styles",
-   "3": "A change on the main flow beyond the Lab 1 to 3 work (Labs are the expected floor); the Before and After card shows it; the 3 typical uses or 5 test prompts improve",
-   "4": "The spec's chosen improvement is done and shown live; the Round 1 weakness is named on the card; the Evidence Summary confirms it"
-  },
-  "weight": 12
- },
- "responsible_ai": {
-  "levels": {
-   "1": "Nothing about safety was shown, or the app gave an unsafe answer on stage",
-   "2": "The team only told you about safety, and did not show it",
-   "3": "One safety behaviour was visible in the demo (a Guardrails block, a refusal, or a warning with a limit). No personal data was shown",
-   "4": "Safety was shown live, and the team explains how it protects users. No unsafe output was seen"
-  },
-  "evidence": {
-   "1": "No mention; the app takes any input",
-   "2": "\"We have a warning text\"; Guardrails said to be on, with no proof",
-   "3": "The lock record shows Guardrails on (all teams that passed the 12/12 review have this); the team states the risk for their users and the rule they set",
-   "4": "A tested unsafe prompt on the lock version with the result (live block or on the card), and a second measure named"
-  },
-  "weight": 8
- },
- "tech_depth": {
-  "levels": {
-   "1": "Bedrock is called in a basic way only, with no design choice",
-   "2": "Works, but choices are not explained or tested",
-   "3": "A sound design that the lock record confirms: prompts are tested on real examples (Lab 1 record), the settings match what was shown, and the other AWS services have clear jobs",
-   "4": "Level 3, and one more good practice from the Well-Architected checklist is shown with evidence (for example cost control, error handling, logging, least privilege, or a managed retrieval or agent design)"
-  },
-  "evidence": {
-   "1": "One model, one prompt, nothing else",
-   "2": "Model picked without a reason; no test inputs",
-   "3": "Lab 1 record, the lock record (model, Guardrails, services), a simple diagram that matches the deployed app",
-   "4": "The checklist evidence link opens and shows it; the mentor's form confirms"
-  },
-  "weight": 8
- }
-}
+// The 8 finale criteria: text and weights, from finale/finale-scoring-package.md (final rubric, 16 Dec 2026).
+// Seed data only: the operator edits the stored configuration. Weights are committee-only and never reach a judge. They sum to 100.
+import type { FinaleCriterion } from './types'
+
+const A = 'A. Presentation and live demo'
+const B = 'B. Improvement since Round 1'
+const C = 'C. Why we should win'
+
+export const FINALE_CRITERIA: FinaleCriterion[] = [
+  { key: 'a1', name: 'A1 Live demo', segment: A, weight: 15,
+    question: 'Does the app run live on stage, on the main flow including the improved part?',
+    levels: {
+      1: 'Not running, or only slides or a video.',
+      2: 'Partly runs, a restart was needed, or the backup video was used. Maximum 2 if the demo fails and moves to video.',
+      3: 'The main flow, including the improved part, runs live from start to end. Any clip is only for a step over 5 seconds and is labelled.',
+      4: 'Level 3, smooth, and no clip needed.',
+    } },
+  { key: 'a2', name: 'A2 Presentation and time', segment: A, weight: 10,
+    question: 'Was the talk clear, and did it finish between 5:30 and 6:00 with every member playing a part?',
+    levels: {
+      1: 'Hard to follow, or cut off at 6:00 before the key part.',
+      2: 'Can be followed, but it jumps around or is rushed.',
+      3: 'Clear. Finishes between 5:30 and 6:00. Every member has a role.',
+      4: 'Level 3, smooth speaker changes, and you can repeat the message in one sentence.',
+    } },
+  { key: 'b1', name: 'B1 Size and proof of the improvement', segment: B, weight: 15,
+    question: 'How big is the refinement or improvement compared with the Round 1 card, and was it shown live?',
+    levels: {
+      1: 'Nothing visibly changed compared with the Round 1 card and the Day-1 note.',
+      2: 'Look or text only, or it was told but not shown. Told-only is maximum 2.',
+      3: 'One real refinement or improvement in the main flow, shown live.',
+      4: 'Level 3, and a big gain on a Round 1 weakness, clearly better on the same task, shown live.',
+    },
+    how: 'The type of change (refinement or improvement) adds no points. A validator label of Partly caps this at 3. Not verified caps it at 2.' },
+  { key: 'b2', name: 'B2 Why this improvement', segment: B, weight: 10,
+    question: 'Did the team say what they learned in Round 1, why they chose this one, and give one measure?',
+    levels: {
+      1: 'No reason given.',
+      2: 'A general reason.',
+      3: 'Names one Round 1 weakness and why this one.',
+      4: 'Level 3, plus one piece of evidence and one measure before and after (or one concrete before and after example).',
+    },
+    how: 'One improvement only. More than one adds nothing. A weak Round 1 position does not lower the level. A validator label of Partly caps this at 3. Not verified caps it at 2.' },
+  { key: 'b3', name: 'B3 Users and answer quality', segment: B, weight: 10,
+    question: 'In the demo, is it easier to use, or are the answers better?',
+    levels: {
+      1: 'Harder, or the same.',
+      2: 'Slightly easier. The answers are the same.',
+      3: 'Clearly easier to use, and/or better answers in the demo.',
+      4: 'Level 3, and a real user problem is solved from start to end for a named user group or organization.',
+    } },
+  { key: 'b4', name: 'B4 AWS technical and safe AI', segment: B, weight: 10,
+    question: 'Is Amazon Bedrock at the core, and did the demo show one safe behavior?',
+    levels: {
+      1: 'Bedrock is decoration. No safety.',
+      2: 'Bedrock is used. Safety is only told.',
+      3: 'Bedrock is at the core. One safe behavior is shown in the demo (a guardrail block, a refusal, or no personal data).',
+      4: 'Level 3, and the team explains why it chose these services and one more way users are protected.',
+    } },
+  { key: 'c1', name: 'C1 Why we should win', segment: C, weight: 20,
+    question: 'Is there a clear case for why this team should win?',
+    levels: {
+      1: 'No case.',
+      2: 'General claims.',
+      3: 'A clear problem, the impact, and what is unique.',
+      4: 'Level 3, with concrete proof (a number or a user story) and one memorable sentence.',
+    } },
+  { key: 'c2', name: 'C2 Can grow', segment: C, weight: 10,
+    question: 'Did the team show how this can grow?',
+    levels: {
+      1: 'Not mentioned.',
+      2: 'Only "it can scale".',
+      3: 'One clear plan: who next, how many users, or the cost.',
+      4: 'Two or more plans, with numbers.',
+    } },
+]

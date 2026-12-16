@@ -1,6 +1,6 @@
 // Browser check of the Finale scorecard against the local dev API (api: PORT=8799 npx tsx scripts/dev.ts, web: VITE_API_URL=http://127.0.0.1:8799 npx vite --port 5199).
 // Usage: PW=<path to playwright module> OUT=<screenshot dir> VIEW=phone|desktop node sim/finale-browser.cjs
-// Demo PINs: judges 111111 222222 333333, technical 444444 (Ariel Yip) 555555 (Andrian), operator 99999999.
+// Demo PINs: general judges 111111 222222 333333 444444, validators 555555 (Ariel Yip) 666666 (Andrian), operator 99999999.
 const { chromium } = require(process.env.PW || 'playwright')
 const fs = require('fs')
 const OUT = process.env.OUT || 'shots-finale'
@@ -46,7 +46,7 @@ async function run(browser, label, viewport) {
   check(`${label}: sheet tap targets >= 40px`, tap.h >= 40, `min ${tap.h}px (${tap.t})`)
   for (let i = 6; i < 8; i++) await groups.nth(i).getByRole('radio').nth(3).click()
   await page.getByRole('checkbox', { name: /Backup video used/ }).check()
-  await page.getByRole('button', { name: /Scoring guide: Real problem/ }).click()
+  await page.getByRole('button', { name: /Scoring guide: A1/ }).click()
   await page.getByRole('dialog').waitFor()
   await shot(page, '3-judge-guide')
   await page.keyboard.press('Escape')
@@ -71,23 +71,19 @@ async function run(browser, label, viewport) {
   await shot(page, '6-after-sync')
   await ctx.close()
 
-  // ---- technical judge ----
+  // ---- validator ----
   ;({ ctx, page } = await mk())
-  await login(page, '444444')
-  await page.getByText('Technical judge').first().waitFor()
+  await login(page, '555555')
+  await page.getByText('Validator', { exact: true }).first().waitFor()
   await page.getByRole('button', { name: /^\s*1\s*Team A/ }).click()
-  await page.getByRole('radiogroup').first().waitFor()
-  check(`${label}: technical judge sees 5 criteria`, (await page.getByRole('radiogroup').count()) === 5)
-  await shot(page, '7-tech-sheet')
-  await page.getByRole('tab', { name: 'Progress evidence' }).click()
-  await page.getByLabel('Spec items done').first().fill('2')
-  await page.getByLabel('Spec items total').first().fill('10')
-  await page.getByRole('radiogroup', { name: 'Progress rating' }).getByRole('radio').nth(2).click()
-  await page.getByLabel('Short comment').fill('Clear jump since Round 1')
-  await page.getByRole('checkbox', { name: 'Coached closely' }).check()
-  await shot(page, '8-tech-evidence')
+  await page.getByRole('radiogroup', { name: 'Validator label' }).waitFor()
+  check(`${label}: validator has no score sheet`, (await page.getByRole('radiogroup').count()) === 1)
+  await page.getByRole('radiogroup', { name: 'Validator label' }).getByRole('radio').nth(1).click()
+  await page.getByLabel('Evidence line 1').fill('Day-1 note matches the demo.')
+  await page.getByLabel('Evidence line 2').fill('Commit at lock shows the change.')
+  await shot(page, '7-validator-note')
   tap = await minTap(page)
-  check(`${label}: evidence form tap targets >= 40px`, tap.h >= 40, `min ${tap.h}px (${tap.t})`)
+  check(`${label}: validator note tap targets >= 40px`, tap.h >= 40, `min ${tap.h}px (${tap.t})`)
   await page.getByText('✓ Saved').waitFor({ timeout: 15000 })
   await ctx.close()
 
@@ -96,8 +92,8 @@ async function run(browser, label, viewport) {
   await login(page, '99999999')
   await page.getByText(/PROVISIONAL/).waitFor()
   await shot(page, '9-operator-leaderboard')
-  check(`${label}: operator sees both groups`, (await page.getByText('General judges').count()) > 0 && (await page.getByText('Technical judges').count()) > 0)
-  for (const [tabName, n] of [['Progress', '10'], ['Criteria', '11'], ['Evidence', '12'], ['Judges', '13'], ['Export & lock', '14']]) {
+  check(`${label}: operator sees the validator column`, (await page.getByText('Validator', { exact: true }).count()) > 0)
+  for (const [tabName, n] of [['Progress', '10'], ['Criteria', '11'], ['Validator notes', '12'], ['Judges', '13'], ['Export & lock', '14']]) {
     await page.getByRole('tab', { name: tabName }).click()
     await page.waitForTimeout(300)
     await shot(page, `${n}-operator-${tabName.split(' ')[0].toLowerCase()}`)

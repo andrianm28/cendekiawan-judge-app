@@ -47,3 +47,14 @@ The calibration step between the two technical judges, and the score collector's
 - `aiJudge.mode` (`equal` default, `advisory`). The AI technical judge (Kiro) is a technical-group judge with `ai: true` and its own PIN. It sends a written `reasons` entry per criterion (required to submit, at most 600 characters; refused from any other judge). `advisory` leaves its sheets out of every average, total, rank and tie-break; the 2+ level disagreement flag between any two technical judges still uses them. Human judges only ever read their own sheets, so Kiro cannot change a human's score.
 - Default tie-break is Live Demo, then Progress, then the operator's manual order (the judges' paper top-3 tally). Real problem is no longer a tie-break step.
 - Judge screens are tablet-first (>= 700 px): level buttons carry their descriptor, targets are at least 44 px, and in landscape the Round 1 card stays in a sticky left column.
+
+## Update 2026-12-16 (final rubric v3): 4 general judges, validators, 8 criteria
+
+Supersedes the technical-judge, evidence, AI judge, severity and group/combine parts above.
+
+- Only the 4 general judges score. Group `technical` is now `validator` (role `validator`). Validators never score. Each writes a validator note per team: a label (`verified`, `partly`, `not_verified`) and two lines (200 characters each), no number. Route `PUT /fin/validator-notes/{teamId}`; stored under `FIN#NOTE`. General judges see the label and lines of the latest complete note per team; the operator sees all notes.
+- 8 criteria, scale 1-4: A1 Live demo 15, A2 Presentation and time 10, B1 Size and proof 15, B2 Why this improvement 10, B3 Users and answer quality 10, B4 AWS technical and safe AI 10, C1 Why we should win 20, C2 Can grow 10. The weights must sum to 100 (validated). Expected sheets = general judges x teams (4 x 10 = 40).
+- `validation.caps`: Partly verified caps B1 and B2 at 3, Not verified at 2. Applied to each score when results are computed (a score above the cap counts as the cap); the results show the total without the cap and a cap note. The judge screen shows the cap as text next to B1 and B2. Verified, or no note yet, caps nothing.
+- Lock needs all sheets and one complete validator note per team, or `force`.
+- Tie-break: A1, then B1, then the operator's order (the judges' top-3 tally), then the operator decides. Removed: groups, combine, severity centering, the AI judge, progress blending, the Progress Evidence record.
+

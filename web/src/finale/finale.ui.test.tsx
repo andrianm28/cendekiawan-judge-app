@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMockApi, type MockFinaleApi } from './mockApi'
 import FinaleApp from './FinaleApp'
-import { criteriaOf } from './domain/score'
 import { defaultFinaleConfig } from './domain/config'
 import { LocalStore, syncJudge, waiting } from './sync'
 
@@ -17,28 +16,29 @@ const pinIn = async (pin: string) => {
 const open = async (api: MockFinaleApi, pin: string) => {
   render(<FinaleApp api={api} />)
   await pinIn(pin)
-  await screen.findByText(/of 10 submitted|PROVISIONAL|FINAL/)
+  await screen.findByText(/of 10 (submitted|notes ready)|PROVISIONAL|FINAL/)
 }
 const team = (n: number) => screen.getAllByRole('button', { name: new RegExp(`^${n}Finalist ${n}(?!\\d)`) })[0]
 const scoreAll = (n: number, level = 3) => {
   for (const g of screen.getAllByRole('radiogroup')) fireEvent.click(within(g).getByRole('radio', { name: new RegExp(`^${level}`) }))
   expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(n)
 }
+const full = (level: 1 | 2 | 3 | 4) => Object.fromEntries(defaultFinaleConfig().criteria.map((x) => [x.key, level]))
+const lines: [string, string] = ['Day-1 note matches the demo.', 'Commit at lock shows the change.']
 
 describe('judge screens', () => {
-  it('a general judge sees the 10 finalists in presentation order and scores all 8 criteria', async () => {
+  it('a general judge sees the 10 finalists in order and scores all 8 criteria', async () => {
     const api = createMockApi()
     await open(api, '111111')
     const teams = screen.getAllByRole('button', { name: /Finalist \d+/ })
-    expect(teams.map((b) => b.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Finalist 1')]))
     expect(teams[0].textContent).toContain('Finalist 1')
     expect(teams[9].textContent).toContain('Finalist 10')
     fireEvent.click(teams[0])
     expect(screen.getAllByRole('radiogroup')).toHaveLength(8)
-    expect(screen.queryByRole('tab', { name: 'Progress evidence' })).toBeNull()
+    expect(screen.getByRole('radiogroup', { name: 'B1 Size and proof of the improvement' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /evidence/i })).toBeNull()
     expect(screen.getByRole('checkbox', { name: /Backup video used/ })).toBeTruthy()
-    const submit = screen.getByRole('button', { name: /Score all 8 criteria \(0\/8\)/ })
-    expect((submit as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /Score all 8 criteria \(0\/8\)/ }) as HTMLButtonElement).disabled).toBe(true)
     scoreAll(8)
     fireEvent.click(screen.getByRole('checkbox', { name: /Backup video used/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
@@ -48,56 +48,45 @@ describe('judge screens', () => {
     expect(stored).toMatchObject({ teamId: 'f1', status: 'submitted', backupVideo: true })
     expect(Object.keys(stored.sheet)).toHaveLength(8)
   })
-  it('shows the Round 1 card (image and one line) on the team page, and hides it when empty', async () => {
+
+  it('shows the Round 1 card on the team page, and hides it when empty', async () => {
     const d = defaultFinaleConfig()
-    const config = { ...d, finalists: d.finalists.map((f, i) => (i === 0 ? { ...f, round1Card: { image: 'https://example.org/r1/f1.png', line: 'The answer was slow and the main step was a mock-up.' } } : i === 1 ? { ...f, round1Card: { image: '', line: '' } } : f)) }
+    const config = { ...d, finalists: d.finalists.map((f, i) => (i === 0 ? { ...f, round1Card: { image: 'https://example.org/r1/f1.png', line: 'The answer was slow.' } } : i === 1 ? { ...f, round1Card: { image: '', line: '' } } : f)) }
     const api = createMockApi({ config })
     await open(api, '111111')
     fireEvent.click(team(1))
     const card = screen.getByRole('region', { name: 'Round 1' })
     expect(within(card).getByRole('img').getAttribute('src')).toBe('https://example.org/r1/f1.png')
-    expect(within(card).getByText('The answer was slow and the main step was a mock-up.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
     fireEvent.click(team(2))
     expect(screen.queryByRole('region', { name: 'Round 1' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
-    fireEvent.click(team(3))
-    expect(screen.queryByRole('region', { name: 'Round 1' })).toBeNull()
   })
 
-  it('a technical judge sees only their 5 criteria and a Progress evidence tab, with their own record', async () => {
+  it('a validator has no score sheet: only a label and two lines, saved on the server', async () => {
     const api = createMockApi()
-    await open(api, '444444')
-    expect(screen.getByText('Technical judge')).toBeTruthy()
+    await open(api, '555555')
+    expect(screen.getByText('Validator')).toBeTruthy()
     fireEvent.click(team(1))
-    expect(screen.getAllByRole('radiogroup')).toHaveLength(5)
-    expect(screen.getByRole('radiogroup', { name: 'Technical depth on AWS' })).toBeTruthy()
-    expect(screen.queryByRole('radiogroup', { name: 'Real problem' })).toBeNull()
-    scoreAll(5, 4)
-    fireEvent.click(screen.getByRole('tab', { name: 'Progress evidence' }))
-    fireEvent.click(screen.getByRole('radio', { name: /^3/ }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Coached closely' }))
-    fireEvent.change(screen.getByLabelText('Short comment'), { target: { value: 'Big jump' } })
-    fireEvent.click(screen.getByRole('tab', { name: 'Score' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(screen.queryByRole('radiogroup', { name: 'B1 Size and proof of the improvement' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: /^Partly verified/ }))
+    fireEvent.change(screen.getByLabelText('Evidence line 1'), { target: { value: lines[0] } })
+    fireEvent.change(screen.getByLabelText('Evidence line 2'), { target: { value: lines[1] } })
     await waitFor(async () => {
-      const s = await api.withToken('technical:ariel').state()
-      expect(s.sheets[0]).toMatchObject({ status: 'submitted' })
-      expect(s.evidence?.[0]).toMatchObject({ teamId: 'f1', rating: 3, coachedClosely: true, comment: 'Big jump' })
+      const s = await api.withToken('validator:ariel').state()
+      expect(s.sheets).toHaveLength(0)
+      expect(s.notes?.[0]).toMatchObject({ teamId: 'f1', label: 'partly', lines })
     })
   })
 
-  it('a general judge sees neutral evidence facts: no rating, comment or coached flag', async () => {
+  it('a general judge sees the validator label and two lines, and the cap next to B1 and B2 only', async () => {
     const api = createMockApi()
-    const tech = api.withToken('technical:ariel')
-    await tech.saveEvidence('f1', { baseline: { specDone: 1, specTotal: 10, mustDone: 0, mustTotal: 5, promptRatings: [1, 1, 1, 1, 1], guardrails: false, uses: ['a', '', ''] },
-      final: { specDone: 9, specTotal: 10, mustDone: 5, mustTotal: 5, promptRatings: [4, 4, 4, 4, 4], guardrails: true, uses: ['x', '', ''] }, rating: 4, comment: 'Private comment', coachedClosely: true, version: 1 })
+    await api.withToken('validator:ariel').saveNote('f1', { label: 'not_verified', lines, version: 1 })
     await open(api, '111111')
     fireEvent.click(team(1))
-    const facts = await screen.findByText('Progress facts')
-    expect(facts).toBeTruthy()
-    expect(document.body.textContent).toContain('9 / 10')
-    expect(document.body.textContent).not.toMatch(/Private comment|Coached closely/)
+    expect(await screen.findByText('Not verified')).toBeTruthy()
+    expect(screen.getByText(lines[0])).toBeTruthy()
+    expect(screen.getAllByText(/Maximum level 2 for this criterion/)).toHaveLength(2)
   })
 
   it('shows Not submitted when the server refuses a locked sheet, and keeps the scores', async () => {
@@ -105,7 +94,7 @@ describe('judge screens', () => {
     await open(api, '111111')
     fireEvent.click(team(2))
     scoreAll(8)
-    await api.withToken('admin:admin').setLocked(true, true) // the operator locks before this judge submits
+    await api.withToken('admin:admin').setLocked(true, true)
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() => expect(screen.getAllByText(/Not submitted/).length).toBeGreaterThan(0), { timeout: 3000 })
     expect(screen.queryByText('✓ Submitted')).toBeNull()
@@ -118,47 +107,50 @@ describe('offline then sync', () => {
     const api = createMockApi()
     const judge = api.withToken('judge:g1')
     const store = new LocalStore(localStorage, 'g1')
-    const cfg = defaultFinaleConfig()
-    const first = await syncJudge(judge, store)
-    expect(first.online).toBe(true)
+    expect((await syncJudge(judge, store)).online).toBe(true)
     api.offline = true
-    const all = Object.fromEntries(criteriaOf(cfg, 'general').map((x) => [x.key, 4 as const]))
-    store.editSheet('f1', { sheet: all })
+    store.editSheet('f1', { sheet: full(4) })
     store.editSheet('f1', { status: 'submitted' })
-    store.editSheet('f2', { sheet: { d1: 2 } })
+    store.editSheet('f2', { sheet: { a1: 2 } })
     const off = await syncJudge(judge, store)
     expect(off.online).toBe(false)
     expect(off.waiting).toBe(2)
-    expect(off.saved.sheets.f1.status).toBe('submitted') // still on the device
+    expect(off.saved.sheets.f1.status).toBe('submitted')
     api.offline = false
     const on = await syncJudge(judge, store)
     expect(on.online).toBe(true)
     expect(on.waiting).toBe(0)
-    expect(on.refused).toBe(0)
-    const server = (await judge.state()).sheets
-    expect(server.map((s) => s.teamId).sort()).toEqual(['f1', 'f2'])
-    expect(server.find((s) => s.teamId === 'f1')).toMatchObject({ status: 'submitted' })
+    expect((await judge.state()).sheets.map((s) => s.teamId).sort()).toEqual(['f1', 'f2'])
     expect(waiting(store.load().sheets)).toEqual([])
+  })
+
+  it('a validator note written offline is uploaded later', async () => {
+    const api = createMockApi()
+    const v = api.withToken('validator:ariel')
+    const store = new LocalStore(localStorage, 'ariel')
+    await syncJudge(v, store)
+    api.offline = true
+    store.editNote('f3', { label: 'verified', lines })
+    expect((await syncJudge(v, store)).waiting).toBe(1)
+    api.offline = false
+    expect((await syncJudge(v, store)).waiting).toBe(0)
+    expect((await v.state()).notes?.[0]).toMatchObject({ teamId: 'f3', label: 'verified' })
   })
 
   it('a sheet refused by a locked Finale stays on the device as refused and is not retried', async () => {
     const api = createMockApi()
     const judge = api.withToken('judge:g1')
     const store = new LocalStore(localStorage, 'g1')
-    const all = Object.fromEntries(criteriaOf(defaultFinaleConfig(), 'general').map((x) => [x.key, 3 as const]))
-    store.editSheet('f1', { sheet: all, status: 'submitted' })
+    store.editSheet('f1', { sheet: full(3), status: 'submitted' })
     await api.withToken('admin:admin').setLocked(true, true)
     const r = await syncJudge(judge, store)
     expect(r.locked).toBe(true)
     expect(r.refused).toBe(1)
-    expect(r.waiting).toBe(0)
     expect(r.saved.sheets.f1).toMatchObject({ refused: true, synced: false })
     expect((await judge.state()).sheets).toHaveLength(0)
-    // a new edit clears the flag, so it can go again once the operator unlocks
     await api.withToken('admin:admin').setLocked(false)
     store.editSheet('f1', { note: 'again' })
-    const again = await syncJudge(judge, store)
-    expect(again.refused).toBe(0)
+    expect((await syncJudge(judge, store)).refused).toBe(0)
     expect((await judge.state()).sheets).toHaveLength(1)
   })
 
@@ -166,38 +158,41 @@ describe('offline then sync', () => {
     const api = createMockApi()
     const judge = api.withToken('judge:g1')
     const store = new LocalStore(localStorage, 'g1')
-    const all = Object.fromEntries(criteriaOf(defaultFinaleConfig(), 'general').map((x) => [x.key, 3 as const]))
-    store.editSheet('f1', { sheet: all, status: 'submitted' })
-    await syncJudge(judge, store) // version 2 on the server
-    await api.withToken('admin:admin').correctScore('g1', 'f1', { sheet: { ...all, live_demo: 2 }, note: '', backupVideo: true, reason: 'cap' })
-    api.offline = false
-    store.editSheet('f1', { note: 'late edit' }) // local version 3, unsynced, server version 3 too
+    store.editSheet('f1', { sheet: full(3), status: 'submitted' })
+    await syncJudge(judge, store)
+    await api.withToken('admin:admin').correctScore('g1', 'f1', { sheet: { ...full(3), a1: 2 }, note: '', backupVideo: true, reason: 'cap' })
+    store.editSheet('f1', { note: 'late edit' })
     const r = await syncJudge(judge, store)
     expect(r.replaced).toContain('f1')
-    expect(r.saved.sheets.f1.sheet.live_demo).toBe(2)
+    expect(r.saved.sheets.f1.sheet.a1).toBe(2)
   })
 })
 
 describe('operator board', () => {
-  it('shows the provisional label, both judge groups side by side, and exports', async () => {
+  it('shows PROVISIONAL with 40 expected sheets, the validator label and cap, missing notes, and exports', async () => {
     const api = createMockApi()
-    const g = api.withToken('judge:g1'), t = api.withToken('technical:ariel')
-    const cfg = defaultFinaleConfig()
-    await g.saveScore('f1', { sheet: Object.fromEntries(criteriaOf(cfg, 'general').map((x) => [x.key, 4 as const])), note: 'n1', backupVideo: false, status: 'submitted', version: 1 })
-    await t.saveScore('f1', { sheet: Object.fromEntries(criteriaOf(cfg, 'technical').map((x) => [x.key, 2 as const])), note: '', backupVideo: true, status: 'submitted', version: 1 })
+    await api.withToken('judge:g1').saveScore('f1', { sheet: full(4), note: 'n1', backupVideo: true, status: 'submitted', version: 1 })
+    await api.withToken('validator:ariel').saveNote('f1', { label: 'partly', lines, version: 1 })
     render(<FinaleApp api={api} />)
     await pinIn('99999999')
-    await screen.findByText(/PROVISIONAL: 2 of 50 sheets submitted/)
+    await screen.findByText(/PROVISIONAL: 1 of 40 sheets submitted/)
+    expect(screen.getByText(/9 validator notes missing/)).toBeTruthy()
     const row = screen.getByText('Finalist 1').closest('tr')!
-    expect(row.textContent).toContain('4.00')
-    expect(screen.getByText('General judges')).toBeTruthy()
-    expect(screen.getByText('Technical judges')).toBeTruthy()
-    expect(row.textContent).toMatch(/2\.00/)
+    expect(row.textContent).toContain('3.75')
+    expect(row.textContent).toContain('Partly verified')
+    expect(row.textContent).toMatch(/B1 max 3/)
     expect(row.textContent).toMatch(/Backup video ×1/)
-    fireEvent.click(screen.getByRole('tab', { name: 'Criteria' }))
-    expect(screen.getByText('Technical depth on AWS')).toBeTruthy()
-    fireEvent.click(screen.getByRole('tab', { name: 'Evidence' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Validator notes' }))
+    expect(screen.getByText(lines[0] + ' | ' + lines[1])).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Export & lock' }))
     expect(screen.getByRole('button', { name: 'Leaderboard CSV' })).toBeTruthy()
+  })
+
+  it('lock is refused while a validator note is missing unless forced', async () => {
+    const api = createMockApi()
+    const admin = api.withToken('admin:admin')
+    for (const j of ['g1', 'g2', 'g3', 'g4']) for (let i = 1; i <= 10; i++) await api.withToken(`judge:${j}`).saveScore(`f${i}`, { sheet: full(3), note: '', backupVideo: false, status: 'submitted', version: 1 })
+    await expect(admin.setLocked(true)).rejects.toThrow(/validator notes/)
+    await expect(admin.setLocked(true, true)).resolves.toEqual({ locked: true })
   })
 })

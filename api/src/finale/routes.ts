@@ -1,13 +1,13 @@
 // HTTP routes of the Grand Finale, mounted under /fin by handler.ts.
 //
-//   POST /fin/login                         { pin } -> { token, role: judge | technical | admin, judge? }
+//   POST /fin/login                         { pin } -> { token, role: judge | validator | admin, judge? }
 //   GET  /fin/public-config                 no PIN: event name and title (login screen)
-//   GET  /fin/config                        any role: { version, config }; judges get their group's criteria without weights
-//   GET  /fin/state                         judge / technical: own sheets (and own evidence, or the neutral facts); admin: everything
-//   PUT  /fin/scores/{teamId}               judge or technical judge: { sheet, note, backupVideo, status, version }
-//   PUT  /fin/evidence/{teamId}             technical judge: Progress Evidence record { baseline, final, rating, comment, coachedClosely, version }
+//   GET  /fin/config                        any role: { version, config }; judges and validators get the criteria without weights
+//   GET  /fin/state                         judge: own sheets and the validator facts; validator: own notes; admin: everything
+//   PUT  /fin/scores/{teamId}               general judge: { sheet, note, backupVideo, status, version }
+//   PUT  /fin/validator-notes/{teamId}      validator: { label: verified|partly|not_verified|null, lines: [string, string], version }
 //   PUT  /fin/admin/config                  { config, force? } validated, versioned, audited; 409 has_scores
-//   GET  /fin/admin/results                 ranking, ties, both groups side by side, provisional flag
+//   GET  /fin/admin/results                 ranking, ties, validator labels and caps, provisional flag
 //   GET  /fin/admin/export/{leaderboard|sheets}.csv
 //   PUT  /fin/admin/scores/{judgeId}/{teamId}  operator correction { sheet, note, backupVideo, reason }
 //   POST /fin/admin/lock                    { locked, force? }
@@ -37,7 +37,7 @@ export async function handleFinale(service: FinaleService, secret: string, req: 
 
     // Id slots are replaced by ':' by position, so an id can never be mistaken for a route word.
     const idSlots = new Set<number>()
-    if (parts[0] === 'scores' || parts[0] === 'evidence') idSlots.add(1)
+    if (parts[0] === 'scores' || parts[0] === 'validator-notes') idSlots.add(1)
     else if (parts[0] === 'admin' && parts[1] === 'scores') { idSlots.add(2); idSlots.add(3) }
     else if (parts[0] === 'admin' && parts[1] === 'judges') idSlots.add(2)
     const route = `${method} /${parts.map((p, i) => (idSlots.has(i) ? ':' : p)).join('/')}`
@@ -45,7 +45,7 @@ export async function handleFinale(service: FinaleService, secret: string, req: 
       case 'GET /config': return json(200, await service.getConfig(session))
       case 'GET /state': return json(200, await service.state(session))
       case 'PUT /scores/:': return json(200, await service.saveScore(session, parts[1], body))
-      case 'PUT /evidence/:': return json(200, await service.saveEvidence(session, parts[1], body))
+      case 'PUT /validator-notes/:': return json(200, await service.saveNote(session, parts[1], body))
       case 'PUT /admin/config': return json(200, await service.putConfig(session, body))
       case 'GET /admin/results': return json(200, await service.results(session))
       case 'GET /admin/export/leaderboard.csv':

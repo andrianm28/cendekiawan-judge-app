@@ -1,4 +1,4 @@
-// Idempotent finale seed: loads the finale configuration, the finalists, the judges (general and technical) and the operator PIN.
+// Idempotent finale seed: loads the finale configuration, the finalists, the judges (general and validators) and the operator PIN.
 // Pure apart from the FinStore, so it is tested on the memory store. The script scripts/seed-finale.ts runs it against DynamoDB.
 //
 // Idempotent means: running it twice with the same input changes nothing and issues no new PIN.
@@ -12,9 +12,9 @@ import type { FinaleConfig, JudgeGroup } from '../../../web/src/finale/domain/ty
 import { hashPin, verifyPin } from '../auth'
 import type { FinJudge, FinStore } from './store'
 
-export interface SeedJudge { id: string; name: string; title?: string; affiliation?: string; group: JudgeGroup; pin?: string; /** An AI judge: technical group, marked in the operator views. */ ai?: boolean }
+export interface SeedJudge { id: string; name: string; title?: string; affiliation?: string; group: JudgeGroup; pin?: string }
 export interface SeedInput {
-  /** Overrides on top of the default configuration (criteria, weights, groups, combine, progress, tieBreak, deadline ...). */
+  /** Overrides on top of the default configuration (criteria, weights, validation, tieBreak, deadline ...). */
   config?: Partial<FinaleConfig>
   /** The 10 finalists in presentation order. */
   finalists: FinaleConfig['finalists']
@@ -35,8 +35,7 @@ export async function seedFinale(
   for (const j of input.judges) {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(j.id) || ids.has(j.id)) throw new Error(`Bad or duplicate judge id: ${j.id}`)
     ids.add(j.id)
-    if (j.group !== 'general' && j.group !== 'technical') throw new Error(`Judge ${j.id}: group must be general or technical`)
-    if (j.ai && j.group !== 'technical') throw new Error(`Judge ${j.id}: an AI judge must be in the technical group`)
+    if (j.group !== 'general' && j.group !== 'validator') throw new Error(`Judge ${j.id}: group must be general or validator`)
     if (j.pin !== undefined && !/^\d{4,8}$/.test(j.pin)) throw new Error(`Judge ${j.id}: pin must be 4 to 8 digits`)
   }
   const sheets = (await store.listSheets()).length
@@ -58,7 +57,7 @@ export async function seedFinale(
   const kept: string[] = []
   for (const j of input.judges) {
     const i = next.findIndex((x) => x.id === j.id)
-    const base = { id: j.id, name: j.name, title: j.title ?? '', affiliation: j.affiliation ?? '', group: j.group, ...(j.ai ? { ai: true } : {}) }
+    const base = { id: j.id, name: j.name, title: j.title ?? '', affiliation: j.affiliation ?? '', group: j.group }
     if (i >= 0) {
       if (next[i].group !== j.group) guard(`the group of ${j.id}`)
       next[i] = { ...next[i], ...base }

@@ -39,8 +39,8 @@ await r1.importRoster(adminSession, { entries: DEMO_ENTRIES, judges: DEMO_JUDGES
 await r1Store.putRoster(DEMO_ENTRIES, DEMO_JUDGES.map((j, i) => ({ ...j, pinHash: hashPin(demoPin(i)) })))
 await r1.autoAssign(adminSession, (await r1.stages())[0].id, {})
 
-// The Finale (/fin): demo finalists and judges with fixed PINs. General judges 111111 222222 333333, technical judges
-// (Ariel Yip, Andrian) 444444 555555, the AI judge Kiro 666666, operator 99999999. In memory only; nothing here touches AWS.
+// The Finale (/fin): demo finalists and judges with fixed PINs. General judges 111111 222222 333333 444444, validators
+// (Ariel Yip, Andrian) 555555 666666, operator 99999999. In memory only; nothing here touches AWS.
 const finStore = memoryFinStore()
 const demoFinalists = Array.from({ length: 10 }, (_, i) => ({ id: `f${i + 1}`, teamName: `Team ${String.fromCharCode(65 + i)}`, appName: `App ${i + 1}`, university: `University ${i + 1}`, order: i + 1,
   ...(i === 0 ? { round1Card: { image: '', line: 'Demo Round 1 card: the main step was a mock-up and answers took about 20 seconds.' } } : {}) }))
@@ -48,10 +48,9 @@ await seedFinale(finStore, {
   finalists: demoFinalists,
   judges: [
     { id: 'g1', name: 'General Judge 1', group: 'general', pin: '111111' }, { id: 'g2', name: 'General Judge 2', group: 'general', pin: '222222' },
-    { id: 'g3', name: 'General Judge 3', group: 'general', pin: '333333' },
-    { id: 'ariel', name: 'Ariel Yip', title: 'AWS Trainer', affiliation: 'AWS', group: 'technical', pin: '444444' },
-    { id: 'andrian', name: 'Andrian', title: 'Technical judge', affiliation: 'Elitery', group: 'technical', pin: '555555' },
-    { id: 'kiro', name: 'Kiro', title: 'AI technical judge', affiliation: '', group: 'technical', pin: '666666', ai: true },
+    { id: 'g3', name: 'General Judge 3', group: 'general', pin: '333333' }, { id: 'g4', name: 'General Judge 4', group: 'general', pin: '444444' },
+    { id: 'ariel', name: 'Ariel Yip', title: 'AWS Trainer', affiliation: 'AWS', group: 'validator', pin: '555555' },
+    { id: 'andrian', name: 'Andrian', title: 'Validator', affiliation: 'Elitery', group: 'validator', pin: '666666' },
   ],
 }, { adminPin: '99999999' })
 const handle = makeHandler(new JudgingService(store, secret), secret, r1, new FinaleService(finStore, secret))
