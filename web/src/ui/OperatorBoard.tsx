@@ -23,6 +23,7 @@ import { TiePick } from './TiePick'
 import { Timer } from './Timer'
 import { VotePanel } from '../vote/VotePanel'
 import { publicTeamPage } from '../vote/teamPage'
+import { missingLinks } from '../domain/links'
 
 type View = { kind: 'board' } | { kind: 'correct'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' } | { kind: 'tie'; tie: TieSummary } | { kind: 'judge'; judge: Judge } | { kind: 'settings' } | { kind: 'vote' }
 
@@ -167,6 +168,12 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>
       {error && <p className="banner">{error}</p>}
+      {(() => {
+        const gaps = TEAMS.map((x) => ({ x, m: missingLinks(x) })).filter((g) => g.m.length)
+        return gaps.length > 0 && (
+          <p className="banner" data-testid="missing-links">Missing links for the stage laptop: {gaps.map((g) => `${g.x.appName} (${g.m.join(', ')})`).join('; ')}</p>
+        )
+      })()}
       {!state ? <p className="muted">Loading…</p> : (
         <>
           <section className="card stage">

@@ -16,7 +16,8 @@ if (!/^\d{4,8}$/.test(pin)) throw new Error('COMMITTEE_PIN must be 4 to 8 digits
 
 const store = dynamoStore(table)
 const admin = await store.getAdminPinHash()
-const taken = (await store.getJudges()).some((j) => verifyPin(pin, j.pinHash)) || (admin !== undefined && verifyPin(pin, admin))
+const presenter = await store.getPresenterPinHash()
+const taken = (await store.getJudges()).some((j) => verifyPin(pin, j.pinHash)) || (admin !== undefined && verifyPin(pin, admin)) || (presenter !== undefined && verifyPin(pin, presenter))
 if (taken) throw new Error('That PIN is already used by a judge or the operator; run again')
 await store.putCommitteePinHash(hashPin(pin))
 console.log(`Committee (read-only viewer): ${pin}`)

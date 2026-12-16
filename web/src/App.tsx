@@ -19,6 +19,7 @@ import { TeamList } from './ui/TeamList'
 import { EventHero, Header } from './ui/Header'
 import { useScores } from './ui/useScores'
 import { CommitteeBoard } from './ui/CommitteeBoard'
+import { PresenterPage } from './ui/PresenterPage'
 import { VotePage } from './vote/VotePage'
 import { VoteScreen } from './vote/VoteScreen'
 
@@ -88,7 +89,12 @@ function OnlineApp({ base }: { base: string }) {
   // Audience voting is public: attendees scan the QR code on the projector.
   if (new URLSearchParams(window.location.search).get('screen') === 'vote') return <VoteScreen />
   if (new URLSearchParams(window.location.search).has('vote')) return <VotePage />
+  // The stage laptop: ?mode=present opens only the presenter page, whatever else was signed in on this device.
+  if (new URLSearchParams(window.location.search).get('mode') === 'present') {
+    return session?.role === 'presenter' ? <PresenterPage api={api} onLogout={logout} /> : <Login api={api} onLogin={login} />
+  }
   if (!session) return <Login api={api} onLogin={login} />
+  if (session.role === 'presenter') return <Login api={api} onLogin={login} />
   if (session.role === 'committee') return <CommitteeBoard api={api} onLogout={logout} />
   if (session.role === 'admin') return <OperatorBoard api={api} onLogout={logout} />
   if (!session.confirmed) return <ConfirmJudge judge={session.judge!} onConfirm={() => login({ ...session, confirmed: true })} onLogout={logout} />

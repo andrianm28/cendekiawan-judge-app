@@ -152,6 +152,10 @@ export class JudgingService {
     if (committee && verifyPin(pin, committee)) {
       return { token: signToken({ role: 'committee', sub: 'committee', exp, key: pinKey(committee) }, this.secret), role: 'committee' as const }
     }
+    const presenter = await this.store.getPresenterPinHash()
+    if (presenter && verifyPin(pin, presenter)) {
+      return { token: signToken({ role: 'presenter', sub: 'presenter', exp, key: pinKey(presenter) }, this.secret), role: 'presenter' as const }
+    }
     for (const j of await this.judgeList(cfg)) {
       if (verifyPin(pin, j.pinHash)) {
         await this.store.touchPresence(j.id, this.now().toISOString())
@@ -171,7 +175,9 @@ export class JudgingService {
       ? await this.store.getAdminPinHash()
       : s.role === 'committee'
         ? await this.store.getCommitteePinHash()
-        : (await this.store.getJudges()).find((j) => j.id === s.sub)?.pinHash
+        : s.role === 'presenter'
+          ? await this.store.getPresenterPinHash()
+          : (await this.store.getJudges()).find((j) => j.id === s.sub)?.pinHash
     if (!stored || !s.key || pinKey(stored) !== s.key) throw new ApiError(401, 'unauthorized', 'Please log in again')
   }
 
@@ -214,6 +220,17 @@ export class JudgingService {
       serverTime: this.now().toISOString(),
       epoch: await this.store.getEpoch(),
       configVersion: cfg.version,
+    }
+    if (s.role === 'presenter') {
+      // The stage laptop sees the team on stage, its timer and that team's three links. Nothing else.
+      const r = common.runOrder
+      const t = c.teams.find((x) => x.id === r.current)
+      return {
+        runOrder: { current: r.current, startedAt: r.startedAt, pausedAt: r.pausedAt ?? null, pausedMs: r.pausedMs ?? 0 },
+        serverTime: common.serverTime,
+        configVersion: common.configVersion,
+        team: t ? { id: t.id, appName: t.appName, teamName: t.teamName, deckUrl: t.deckUrl, videoUrl: t.videoUrl, appUrl: t.appUrl } : null,
+      }
     }
     if (s.role === 'judge') {
       await this.store.touchPresence(s.sub, this.now().toISOString())
@@ -402,7 +419,8 @@ export class JudgingService {
       if (!new RegExp(`^\\d{${cfg.limits.pinLength},8}$`).test(pin)) throw new ApiError(400, 'bad_pin', `PIN must be ${cfg.limits.pinLength} to 8 digits`)
       const admin = await this.store.getAdminPinHash()
       const committee = await this.store.getCommitteePinHash()
-      const taken = judges.some((x) => x.id !== j.id && verifyPin(pin, x.pinHash)) || (admin !== undefined && verifyPin(pin, admin)) || (committee !== undefined && verifyPin(pin, committee))
+      const presenter = await this.store.getPresenterPinHash()
+      const taken = judges.some((x) => x.id !== j.id && verifyPin(pin, x.pinHash)) || (admin !== undefined && verifyPin(pin, admin)) || (committee !== undefined && verifyPin(pin, committee)) || (presenter !== undefined && verifyPin(pin, presenter))
       if (taken) throw new ApiError(409, 'pin_taken', 'That PIN is already used by someone else')
       j.pinHash = hashPin(pin)
     }
@@ -507,7 +525,7 @@ export class JudgingService {
 
   /** The judge who owns a category (or the operator) picks the winner of a tie at its top. */
   async pickTieWinner(s: Session, category: string, teamId: string) {
-    if (s.role === 'committee') throw new ApiError(403, 'forbidden', 'The committee view is read-only')
+    if (s.role === 'committee' || s.role === 'presenter') throw new ApiError(403, 'forbidden', 'This view is read-only')
     const cfg = await this.cfg()
     const overall = category === OVERALL && cfg.awards.mode === 'overall-top-n'
     const cat = overall ? { id: OVERALL } : cfg.categories.find((c) => c.id === category)
@@ -626,7 +644,8 @@ export class JudgingService {
     const admin = await this.store.getAdminPinHash()
     const lo = 10 ** (next.limits.pinLength - 1)
     const committee = await this.store.getCommitteePinHash()
-    const taken = (p: string) => accounts.some((a) => verifyPin(p, a.pinHash)) || (admin !== undefined && verifyPin(p, admin)) || (committee !== undefined && verifyPin(p, committee))
+    const presenter = await this.store.getPresenterPinHash()
+    const taken = (p: string) => accounts.some((a) => verifyPin(p, a.pinHash)) || (admin !== undefined && verifyPin(p, admin)) || (committee !== undefined && verifyPin(p, committee)) || (presenter !== undefined && verifyPin(p, presenter))
     const issuedPins: { id: string; name: string; pin: string }[] = []
     const roster: JudgeAccount[] = next.judges.map((j) => {
       const had = accounts.find((a) => a.id === j.id)
