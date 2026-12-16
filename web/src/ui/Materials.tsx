@@ -13,7 +13,8 @@ const httpsOnly = (url: string): string => {
   try { const u = new URL(url.trim()); return u.protocol === 'https:' && !u.username && !u.password ? u.href : '' } catch { return '' }
 }
 
-export function Materials({ team }: { team: Pick<Team, 'deckUrl' | 'videoUrl' | 'appUrl'> }) {
+/** `compact`: no card and no heading, for a list where each team already has its own card (the audience vote page). */
+export function Materials({ team, compact }: { team: Pick<Team, 'deckUrl' | 'videoUrl' | 'appUrl'>; compact?: boolean }) {
   const [open, setOpen] = useState<Which | null>(null)
   const [failed, setFailed] = useState(false)
   const fail = useCallback(() => setFailed(true), [])
@@ -25,8 +26,8 @@ export function Materials({ team }: { team: Pick<Team, 'deckUrl' | 'videoUrl' | 
   const link = (href: string, label: string) => <a className="mat-chip" href={href} target="_blank" rel="noopener noreferrer">{label}</a>
   const btn = (w: Which, label: string) => <button className={open === w ? 'mat-chip on' : 'mat-chip'} aria-pressed={open === w} onClick={() => toggle(w)}>{label}</button>
   return (
-    <section className="card materials" aria-label="Team materials">
-      <h2>Team materials</h2>
+    <section className={compact ? 'materials' : 'card materials'} aria-label="Team materials">
+      {!compact && <h2>Team materials</h2>}
       <div className="mat-chips">
         {deckUrl && (deck.kind !== 'none' ? btn('deck', 'Deck') : link(deckUrl, 'Deck ↗'))}
         {videoUrl && (video.kind !== 'none' ? btn('video', 'Video') : link(videoUrl, 'Video ↗'))}

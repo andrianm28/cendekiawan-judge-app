@@ -1,0 +1,27 @@
+.vote-page { max-width: 640px; margin: 0 auto; padding: 12px 14px 40px; }
+.vote-head { text-align: center; margin: 8px 0 12px; }
+.vote-head h1 { font-size: 1.15rem; margin: 6px 0 2px; }
+.vote-logo { max-height: 44px; max-width: 70%; }
+.vote-sub { margin: 0; color: var(--muted); }
+.vote-who select, .vote-field input { width: 100%; min-height: 48px; font-size: 16px; margin: 8px 0; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
+.vote-field { display: block; margin-top: 6px; }
+.vote-teams { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; }
+.vote-team h2 { margin: 0; font-size: 1.05rem; }
+.vote-team .primary { width: 100%; min-height: 48px; margin-top: 8px; }
+.vote-team.mine { border: 2px solid var(--ok); }
+.vote-badge, .vote-done { color: var(--ok); font-weight: 600; }
+.vote-confirm { display: grid; gap: 6px; }
+.vote-screen { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: var(--navy-900, #0c1328); color: #fff; padding: 24px; box-sizing: border-box; }
+.vote-screen h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); }
+.vote-screen-logo { max-height: 70px; }
+.vote-screen-status { font-size: clamp(1.4rem, 3.5vw, 2.4rem); margin: 0; font-weight: 700; }
+.vote-screen-status[data-status='open'] { color: #5fd07a; }
+.vote-screen-status[data-status='closed'] { color: #ff9900; }
+.vote-screen-qr { width: min(60vh, 70vw); height: min(60vh, 70vw); background: #fff; border-radius: 12px; }
+.vote-screen-url { margin: 0; font-size: clamp(1rem, 2vw, 1.5rem); opacity: 0.85; }
+.vote-screen-total { margin: 0; font-size: clamp(1.6rem, 4vw, 3rem); font-weight: 700; }
+.vote-screen-off { margin: 0; color: #ff9900; }
+.vote-panel .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.vote-panel table { border-collapse: collapse; width: 100%; }
+.vote-panel td, .vote-panel th { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.vote-panel code { font-size: 1.05em; letter-spacing: 1px; }

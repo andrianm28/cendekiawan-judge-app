@@ -21,6 +21,7 @@
 //   GET  /admin/audit
 //   /r1/*                               Round 1 async judging, see round1/routes.ts
 //   /fin/*                              Grand Finale scorecard, see finale/routes.ts
+//   /vote/*                             Audience voting for People's Choice (UM app), see vote/routes.ts
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda'
 import { verifyToken, type Session } from './auth'
@@ -32,6 +33,10 @@ import { dynamoR1Store } from './round1/store'
 import { handleFinale } from './finale/routes'
 import { FinaleService } from './finale/service'
 import { dynamoFinStore } from './finale/dynamoStore'
+import { handleVote } from './vote/routes'
+import { VoteService } from './vote/service'
+import type { VoteStore } from './vote/store'
+import { dynamoVoteStore } from './vote/dynamoStore'
 
 const ROUTE_WORDS = ['state', 'scores', 'admin', 'groups', 'judges', 'deliberation', 'audit', 'ties', 'runorder', 'reset', 'absent', 'config', 'preset', 'awards']
 
@@ -39,7 +44,7 @@ type Event = Pick<APIGatewayProxyEventV2, 'requestContext' | 'headers' | 'body' 
   requestContext: { http: { method: string; sourceIp?: string } }
 }
 
-export function makeHandler(service: JudgingService, secret: string, round1?: Round1Service, finale?: FinaleService) {
+export function makeHandler(service: JudgingService, secret: string, round1?: Round1Service, finale?: FinaleService, vote?: VoteService) {
   return async (event: Event): Promise<APIGatewayProxyResultV2> => {
     const method = event.requestContext.http.method
     const parts = event.rawPath.split('/').filter(Boolean)
@@ -53,6 +58,10 @@ export function makeHandler(service: JudgingService, secret: string, round1?: Ro
       if (parts[0] === 'fin') {
         if (!finale) return reply(404, { code: 'not_found', message: 'The Finale is not enabled' })
         return await handleFinale(finale, secret, { method, parts: parts.slice(1), headers: event.headers ?? {}, body: event.body ?? undefined, sourceIp: event.requestContext.http.sourceIp })
+      }
+      if (parts[0] === 'vote') {
+        if (!vote) return reply(404, { code: 'not_found', message: 'Voting is not enabled' })
+        return await handleVote(vote, secret, (s) => service.checkSession(s), { method, parts: parts.slice(1), headers: event.headers ?? {}, body: event.body ?? undefined, sourceIp: event.requestContext.http.sourceIp })
       }
       const body = event.body ? JSON.parse(event.body) : {}
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(400, 'bad_json', 'Body must be a JSON object')
@@ -123,6 +132,17 @@ function reply(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
 
 const secret = process.env.TOKEN_SECRET ?? ''
 if (process.env.TABLE_NAME && secret.length < 32) throw new Error('TOKEN_SECRET must be at least 32 characters')
-export const handler = process.env.TABLE_NAME
-  ? makeHandler(new JudgingService(dynamoStore(process.env.TABLE_NAME), secret), secret, new Round1Service(dynamoR1Store(process.env.TABLE_NAME), secret), new FinaleService(dynamoFinStore(process.env.TABLE_NAME), secret))
-  : undefined
+export const handler = process.env.TABLE_NAME ? makeLiveHandler(process.env.TABLE_NAME) : undefined
+
+function makeLiveHandler(table: string) {
+  const judging = new JudgingService(dynamoStore(table), secret)
+  return makeHandler(judging, secret, new Round1Service(dynamoR1Store(table), secret), new FinaleService(dynamoFinStore(table), secret), makeVoteService(judging, dynamoVoteStore(table), secret))
+}
+
+/** Voting reads the teams from the event configuration and writes the winner to the People's Choice award. */
+export function makeVoteService(judging: JudgingService, store: VoteStore, secret: string, now?: () => Date) {
+  return new VoteService(store, secret, {
+    teams: async () => (await judging.stored()).config.teams.map(({ id, teamName, appName, university, deckUrl, videoUrl, appUrl }) => ({ id, teamName, appName, university, deckUrl, videoUrl, appUrl })),
+    setAward: (s, teamId, text) => judging.setManualAward(s, 'peoples-choice', { teamId, text }),
+  }, now)
+}
