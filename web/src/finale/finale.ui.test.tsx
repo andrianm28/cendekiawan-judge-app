@@ -200,4 +200,24 @@ describe('operator board', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Export & lock' }))
     expect(screen.getByRole('button', { name: 'Leaderboard CSV' })).toBeTruthy()
   })
+  it('shows the AI-judge setting only when the roster has an AI judge', async () => {
+    const api = createMockApi()
+    render(<FinaleApp api={api} />)
+    await pinIn('99999999')
+    await screen.findByText(/PROVISIONAL/)
+    expect(document.body.textContent).not.toContain('AI judge:')
+    cleanup(); localStorage.clear(); sessionStorage.clear()
+    const ai = createMockApi()
+    const real = ai.withToken
+    ai.withToken = (t: string) => {
+      const a = real(t)
+      const st = a.adminState
+      a.adminState = async () => { const x = await st(); return { ...x, judges: [...x.judges, { id: 'kiro', name: 'Kiro', title: '', affiliation: '', group: 'technical', ai: true }] } }
+      return a
+    }
+    render(<FinaleApp api={ai} />)
+    await pinIn('99999999')
+    await screen.findByText(/PROVISIONAL/)
+    expect(document.body.textContent).toContain('AI judge: counts equally')
+  })
 })

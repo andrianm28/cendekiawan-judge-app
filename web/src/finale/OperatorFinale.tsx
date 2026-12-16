@@ -102,7 +102,7 @@ function Leaderboard({ cfg, api, state, results, reload }: { cfg: FinaleConfig; 
               )}</td>
           </tr>))}</tbody></table></div>
       <p className="muted small">Ties are flagged. Tie-break: {cfg.tieBreak.map((t) => (t === 'manual' ? 'your own order' : cfg.criteria.find((c) => c.key === t)?.name ?? t)).join(', then ')}.
-        Progress: {cfg.progress.mode === 'weighted' ? `technical evidence ratings count for ${Math.round(cfg.progress.evidenceShare * 100)}%` : 'evidence only (shown, not blended into the score)'}. Judges combined: {cfg.combine.mode === 'panel' ? 'panel share' : 'pooled average'}. AI judge: {results.aiAdvisory ? 'advisory (not in any total)' : 'counts equally with the human technical judges'}. Severity centering: {results.centering === 'judge' ? 'on (raw total and raw rank shown under each total)' : 'off'}.</p>
+        Progress: {cfg.progress.mode === 'weighted' ? `technical evidence ratings count for ${Math.round(cfg.progress.evidenceShare * 100)}%` : 'evidence only (shown, not blended into the score)'}. Judges combined: {cfg.combine.mode === 'panel' ? 'panel share' : 'pooled average'}.{state.judges.some((j) => j.ai) && <> AI judge: {results.aiAdvisory ? 'advisory (not in any total)' : 'counts equally with the human technical judges'}.</>} Severity centering: {results.centering === 'judge' ? 'on (raw total and raw rank shown under each total)' : 'off'}.</p>
     </section>
   )
 }

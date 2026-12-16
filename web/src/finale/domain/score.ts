@@ -71,7 +71,7 @@ export interface TeamResult {
   coachedClosely: boolean
   /** Operator-only: the Live Demo cap the operator may apply, set only when judges ticked the backup video. */
   demoCapNote: string
-  /** Operator-only: criteria (and the Progress evidence rating) where two technical judges, the AI judge included, are 2 or more levels apart. For the calibration. */
+  /** Operator-only: criteria (and the Progress evidence rating) where two technical judges (the AI judge too, if there is one) are 2 or more levels apart. For the calibration. */
   disagreements: string[]
 }
 
@@ -124,7 +124,7 @@ export function computeFinaleResults(
   const cSheets = adv ? sheets.filter((s) => !aiIds.has(s.judgeId)) : sheets
   const cEvid = adv ? evidence.filter((e) => !aiIds.has(e.judgeId)) : evidence
   const raw = computeCore(c, counted, absent, cSheets, cEvid, manualOrder, new Map())
-  // The disagreement flag always uses every technical judge, the advisory AI judge included.
+  // The disagreement flag always uses every technical judge, an advisory AI judge (if any) included.
   raw.rows.forEach((r) => { r.disagreements = disagreements(c, judges, sheets, evidence, r.teamId) })
   raw.aiAdvisory = adv
   if (c.severity.centering !== 'judge') return { ...raw, centering: 'off', offsets: [] }
@@ -136,7 +136,7 @@ export function computeFinaleResults(
   return { ...res, centering: 'judge', offsets: [...offsets].map(([judgeId, offset]) => ({ judgeId, offset })) }
 }
 
-/** Where two technical judges (the AI judge included, advisory or not) differ by 2 or more levels on a submitted criterion, or on the Progress evidence rating. */
+/** Where two technical judges (an AI judge too, if there is one, advisory or not) differ by 2 or more levels on a submitted criterion, or on the Progress evidence rating. */
 export function disagreements(c: FinaleConfig, judges: FinaleJudge[], sheets: SheetRecord[], evidence: ProgressEvidence[], teamId: string): string[] {
   const tech = new Set(judges.filter((j) => j.group === 'technical').map((j) => j.id))
   const out: string[] = []

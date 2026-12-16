@@ -20,9 +20,9 @@
   "judges": [
     { "id": "ariel", "name": "Ariel Yip", "title": "AWS Trainer", "affiliation": "AWS", "group": "technical" },
     { "id": "andrian", "name": "Andrian", "title": "Technical judge", "affiliation": "Elitery", "group": "technical" },
-    { "id": "kiro", "name": "Kiro", "title": "AI technical judge", "affiliation": "", "group": "technical", "ai": true },
     { "id": "g1", "name": "TODO general judge 1", "title": "", "affiliation": "", "group": "general" },
     { "id": "g2", "name": "TODO general judge 2", "title": "", "affiliation": "", "group": "general" },
-    { "id": "g3", "name": "TODO general judge 3", "title": "", "affiliation": "", "group": "general" }
+    { "id": "g3", "name": "TODO general judge 3", "title": "", "affiliation": "", "group": "general" },
+    { "id": "g4", "name": "TODO general judge 4", "title": "", "affiliation": "", "group": "general" }
   ]
 }

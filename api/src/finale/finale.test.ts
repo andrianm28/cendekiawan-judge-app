@@ -69,7 +69,7 @@ describe('finale login and roles', () => {
 })
 
 describe('finale scoring rules', () => {
-  it('a technical judge scores only their subset and can submit it; a general judge needs all 7', async () => {
+  it('a technical judge scores only their subset and can submit it; a general judge needs all 8', async () => {
     const { service, login } = await setup()
     const tj = (await login('444444')).session
     const gj = (await login('111111')).session
@@ -77,7 +77,7 @@ describe('finale scoring rules', () => {
     const body = { sheet: five, note: 'n', backupVideo: false, status: 'submitted' as const, version: 1 }
     expect(await service.saveScore(tj, 'f1', body)).toMatchObject({ judgeId: 'ariel', status: 'submitted' })
     await expect(service.saveScore(gj, 'f1', body)).rejects.toMatchObject({ code: 'bad_sheet' }) // tech criteria are not theirs
-    await expect(service.saveScore(gj, 'f1', { ...body, sheet: { d1: 3, d3: 3 } })).rejects.toMatchObject({ code: 'incomplete' }) // 2 of 7
+    await expect(service.saveScore(gj, 'f1', { ...body, sheet: { d1: 3, d3: 3 } })).rejects.toMatchObject({ code: 'incomplete' }) // 2 of 8
     await expect(service.saveScore(tj, 'f2', { ...body, sheet: { ...five, d1: 3 } })).rejects.toMatchObject({ code: 'bad_sheet' }) // d1 is not theirs
     const all = await levels(service, 'general', 4)
     expect(await service.saveScore(gj, 'f1', { ...body, sheet: all })).toMatchObject({ judgeId: 'g1' })
