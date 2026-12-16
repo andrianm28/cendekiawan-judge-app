@@ -258,6 +258,14 @@ describe('Round 1 cards loader', () => {
     expect(await loadRound1Cards(store, [{ teamId: 'f2', image: '', line: '' }])).toMatchObject({ changed: true, cleared: ['f2'] })
     await expect(loadRound1Cards(store, [{ teamId: 'nope', line: 'x' }])).rejects.toThrow(/Unknown finalist/)
     await expect(loadRound1Cards(store, [{ teamId: 'f3', image: 'ftp://x' }])).rejects.toThrow(/https/)
+    // links: set without touching the card; '' removes a link; non-https is refused
+    const l = await loadRound1Cards(store, [{ teamId: 'f1', deckUrl: 'https://example.org/d', appUrl: 'https://example.org/a' }])
+    expect(l).toMatchObject({ changed: true, set: [], cleared: [] })
+    const f1 = (await store.getConfig())!.config.finalists[0]
+    expect(f1).toMatchObject({ deckUrl: 'https://example.org/d', appUrl: 'https://example.org/a', round1Card: { image: 'https://example.org/f1.png' } })
+    await loadRound1Cards(store, [{ teamId: 'f1', deckUrl: '' }])
+    expect((await store.getConfig())!.config.finalists[0].deckUrl).toBeUndefined()
+    await expect(loadRound1Cards(store, [{ teamId: 'f3', videoUrl: 'http://x.org/v' }])).rejects.toThrow(/https/)
   })
 })
 

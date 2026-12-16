@@ -62,6 +62,26 @@ describe('judge screens', () => {
     expect(screen.queryByRole('region', { name: 'Round 1' })).toBeNull()
   })
 
+  it('shows Round 1 materials as new-tab https links, hides empty or non-https ones, and shows nothing when none is left', async () => {
+    const d = defaultFinaleConfig()
+    const links = [{ deckUrl: 'https://example.org/deck', videoUrl: '', appUrl: 'https://example.org/app' }, {}, { deckUrl: 'http://example.org/deck', videoUrl: 'https://example.org/v' }]
+    const config = { ...d, finalists: d.finalists.map((f, i) => ({ ...f, ...(links[i] ?? {}) })) }
+    const api = createMockApi({ config })
+    await open(api, '111111')
+    fireEvent.click(team(1))
+    const box = screen.getByRole('region', { name: 'Round 1 materials' })
+    const a = within(box).getAllByRole('link')
+    expect(a.map((x) => x.textContent)).toEqual(['Deck', 'App'])
+    a.forEach((x) => { expect(x.getAttribute('target')).toBe('_blank'); expect(x.getAttribute('rel')).toContain('noopener') })
+    expect(a[0].getAttribute('href')).toBe('https://example.org/deck')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    fireEvent.click(team(2))
+    expect(screen.queryByRole('region', { name: 'Round 1 materials' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
+    fireEvent.click(team(3))
+    expect(within(screen.getByRole('region', { name: 'Round 1 materials' })).getAllByRole('link').map((x) => x.textContent)).toEqual(['Video'])
+  })
+
   it('a validator has no score sheet: only a label and two lines, saved on the server', async () => {
     const api = createMockApi()
     await open(api, '555555')
