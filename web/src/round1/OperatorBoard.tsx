@@ -174,6 +174,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
   const name = (id: string) => state.entries.find((e) => e.id === id)?.appName ?? id
   const { n, tiedAcrossCut, slots } = results.cutLine
   const [pick, setPick] = useState<string[]>([])
+  const [topOnly, setTopOnly] = useState(false)
   const idx = stages.findIndex((s) => s.id === stageId)
   const next = stages[idx + 1]
   const stage = stages[idx]
@@ -199,15 +200,16 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
       {next && !next.open && stage?.locked && results.shortlist && (
         <p className="banner" role="status">{results.shortlist.length} entries are shortlisted for {next.name}. Open it from the {next.name} stage tab.</p>
       )}
-      {stage?.open && <LiveLeaderboard api={api} stageId={stageId} />}
+      <label className="r1-top-only"><input type="checkbox" checked={topOnly} onChange={(e) => setTopOnly(e.target.checked)} /> Top {n} only (view filter, operator only)</label>
+      {stage?.open && <LiveLeaderboard api={api} stageId={stageId} topOnly={topOnly} />}
       <section className="card">
         <h2>Ranking (complete entries)</h2>
         {results.ranked.length === 0 && <p className="muted">No entry has all its judges' scores yet.</p>}
         <table className="r1-table"><thead><tr><th>#</th><th>Entry</th><th className="num">Final</th><th className="num">Judges</th></tr></thead>
           <tbody>
-            {results.ranked.map((r, i) => (
+            {results.ranked.map((r, i) => !(topOnly && r.rank > n) && (
               <Fragment key={r.entryId}>
-                {i === n && <tr key="cut" className="r1-cut"><td colSpan={4}>Top {n} cut line</td></tr>}
+                {i === n && !topOnly && <tr key="cut" className="r1-cut"><td colSpan={4}>Top {n} cut line</td></tr>}
                 <tr key={r.entryId} className={tiedAcrossCut.includes(r.entryId) ? 'r1-tied' : inList.has(r.entryId) ? 'r1-top' : ''}>
                   <td>{r.rank}</td><td>{name(r.entryId)}</td><td className="num">{r.final}</td><td className="num">{r.judgesDone}/{r.judgesTotal}</td>
                 </tr>
@@ -216,7 +218,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
           </tbody></table>
       </section>
       <TeamFeedbackList state={state} results={results} />
-      <ScreeningNotes state={state} />
+      <ScreeningNotes state={state} topOnly={topOnly} />
       <section className="card">
         <h2>Incomplete</h2>
         {results.incomplete.length === 0 ? <p className="muted">None.</p> : (
@@ -413,19 +415,21 @@ export const noteRank = (note: string): number | undefined => {
 }
 
 /** Operator-only screening list: every entry that has a note, by screening rank, scored or not. Judges never receive it; it changes no score, order or cut. */
-export function ScreeningNotes({ state }: { state: AdminState }) {
+export function ScreeningNotes({ state, topOnly = false }: { state: AdminState; topOnly?: boolean }) {
   const notes = state.notes ?? {}
   const { c } = useCfg()
   const cat = (id: string) => c.categories.find((x) => x.id === id)?.name ?? id
   const rows = state.entries.map((e, i) => ({ e, i, rank: noteRank(notes[e.id] ?? '') })).filter((r) => notes[r.e.id])
     .sort((x, y) => (x.rank ?? 1e9) - (y.rank ?? 1e9) || x.i - y.i)
   if (rows.length === 0) return null
+  const cutN = c.stages[0]?.cutN ?? 10
+  const shown = topOnly ? rows.filter((r) => r.rank !== undefined && r.rank <= cutN) : rows
   return (
     <section className="card" aria-label="Top 20 screening list">
-      <h2>Top {rows.length} (screening order)</h2>
+      <h2>Top {shown.length} (screening order)</h2>
       <p className="muted small">Operator only, temporary. Judges cannot see this and it does not change any score, order or the Top {c.stages[0]?.cutN ?? 10} cut.</p>
       <div className="table-scroll"><table className="r1-table"><thead><tr><th>#</th><th>Team</th><th>Campus</th><th>Category</th></tr></thead>
-        <tbody>{rows.map(({ e, rank }) => (
+        <tbody>{shown.map(({ e, rank }) => (
           <tr key={e.id}><td>{rank ?? '-'}</td><td><strong>{e.appName}</strong> <span className="muted small">{e.teamName}</span><p className="muted small" style={{ margin: '.25rem 0 0' }}>{notes[e.id]}</p></td><td>{e.university}</td><td>{cat(e.category)}</td></tr>
         ))}</tbody></table></div>
     </section>
