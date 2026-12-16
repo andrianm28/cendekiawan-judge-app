@@ -4,6 +4,7 @@
 
 import type { EventConfig } from '../types'
 import { GRAND_FINALE_DEC_2026 } from './grand-finale-dec-2026'
+import { FINALE_UM_DEC_2026 } from './finale-um-dec-2026'
 import { UM_OCT_2026 } from './um-oct-2026'
 
 export interface Preset { id: string; label: string; config: EventConfig }
@@ -11,6 +12,7 @@ export interface Preset { id: string; label: string; config: EventConfig }
 export const PRESETS: Preset[] = [
   { id: 'um-oct-2026', label: 'UM Oct 2026 (20 teams, 5 judges)', config: UM_OCT_2026 },
   { id: 'grand-finale-dec-2026', label: 'Grand Finale Dec 2026 (10 teams, empty judges)', config: GRAND_FINALE_DEC_2026 },
+  { id: 'finale-um-dec-2026', label: 'Finale UM Dec 2026 (10 teams, 4 judges, 8 criteria)', config: FINALE_UM_DEC_2026 },
 ]
 
 /** The seed used while nothing is stored (keeps the existing Grand Final behaviour). */

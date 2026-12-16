@@ -383,3 +383,12 @@ span.timer { display: inline-flex; align-items: center; }
 .r1-facts dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 4px; }
 .r1-facts dt { color: var(--muted, inherit); opacity: 0.8; }
 .r1-facts dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Team materials on the judge sheet (deck, video, app). Tap targets 44px; no sideways scroll. */
+.materials .mat-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0; }
+.mat-chip { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+.mat-chip.on { background: var(--orange); color: var(--navy-900); border-color: var(--orange); }
+.mat-box { margin: 8px 0; max-width: 100%; }
+.mat-frame { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 8px; background: #000; }
+.mat-frame.deck { aspect-ratio: auto; height: 70vh; background: #fff; }
