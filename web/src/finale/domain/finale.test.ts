@@ -35,6 +35,14 @@ describe('default configuration', () => {
     expect(c.validation).toEqual({ capCriteria: ['b1', 'b2'], caps: { partly: 3, not_verified: 2 } })
     expect(validateFinaleConfig(c).errors).toEqual([])
   })
+  it('carries the reviewed level text: A2 by 6:00, B1 only about change, B3 about the app today, backup video rule on A1', () => {
+    const by = Object.fromEntries(defaultFinaleConfig().criteria.map((x) => [x.key, x]))
+    expect(by.a2.levels[3]).toBe('Clear, finishes by 6:00, and every member has a role.')
+    expect(by.b1.levels[1]).not.toMatch(/Day-1/)
+    expect(by.b1.levels[4]).toBe('Level 3, and a clear gain on a Round 1 weakness, shown live.')
+    expect(by.b3.levels[3]).toBe('Clear to use, and good answers on the demo input.')
+    expect(by.a1.how).toMatch(/only this criterion is capped.*B1, B3 and B4/)
+  })
   it('rejects weights that do not add up to 100, bad caps, bad tie-break steps and duplicate orders', () => {
     const c = defaultFinaleConfig()
     expect(validateFinaleConfig({ ...c, criteria: c.criteria.map((x) => ({ ...x, weight: 1 })) }).errors.join('|')).toMatch(/add up to 100/)
