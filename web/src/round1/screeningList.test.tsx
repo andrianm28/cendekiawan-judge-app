@@ -25,4 +25,14 @@ describe('operator screening list', () => {
   it('renders nothing without notes', () => {
     expect(renderToStaticMarkup(<ConfigContext.Provider value={{ config: defaultConfig(), version: 1 }}><ScreeningNotes state={{ ...state, notes: {} }} /></ConfigContext.Provider>)).toBe('')
   })
+  it('Top-N-only hides screening ranks past the configured cut and keeps the rest', () => {
+    const cutN = defaultConfig().stages[0].cutN
+    const entries = Array.from({ length: cutN + 2 }, (_, i) => mk('e' + i, 'Team' + (i + 1)))
+    const notes = Object.fromEntries(entries.map((e, i) => [e.id, `Screening v7b: final rank ${i + 1}, x`]))
+    const st = { entries, notes } as unknown as AdminState
+    const out = (topOnly: boolean) => renderToStaticMarkup(<ConfigContext.Provider value={{ config: defaultConfig(), version: 1 }}><ScreeningNotes state={st} topOnly={topOnly} /></ConfigContext.Provider>)
+    expect(out(false)).toContain('Team' + (cutN + 1) + '<')
+    expect(out(true)).toContain('Team' + cutN + '<')
+    expect(out(true)).not.toContain('Team' + (cutN + 1) + '<')
+  })
 })

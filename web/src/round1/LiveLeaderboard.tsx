@@ -7,7 +7,7 @@ import type { Status } from './types'
 const POLL_MS = 20_000
 
 /** Operator only. One request per refresh (the Status route), paused while the page is hidden. */
-export function LiveLeaderboard({ api, stageId }: { api: Round1Api; stageId: string }) {
+export function LiveLeaderboard({ api, stageId, topOnly = false }: { api: Round1Api; stageId: string; topOnly?: boolean }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [error, setError] = useState('')
   const [at, setAt] = useState('')
@@ -46,9 +46,9 @@ export function LiveLeaderboard({ api, stageId }: { api: Round1Api; stageId: str
         <>
           {board.rows.length === 0 && <p className="muted">No sheet has been submitted yet.</p>}
           <ol className="r1-live-list">
-            {board.rows.map((r, i) => (
+            {board.rows.map((r, i) => !(topOnly && r.rank > cutN) && (
               <Fragment key={r.entryId}>
-                {i === board.cutAfter && <li className="r1-live-cut" aria-label="Cut line">Top {cutN} cut line</li>}
+                {i === board.cutAfter && !topOnly && <li className="r1-live-cut" aria-label="Cut line">Top {cutN} cut line</li>}
                 <li className={`r1-live-row${r.tied ? ' r1-tied' : ''}${r.rank <= cutN ? ' r1-live-in' : ''}`}>
                   <span className="r1-live-rank">{r.rank}</span>
                   <span className="r1-live-who"><strong>{r.appName}</strong><span className="muted small">{r.university} · {r.category}</span></span>
@@ -62,7 +62,7 @@ export function LiveLeaderboard({ api, stageId }: { api: Round1Api; stageId: str
               </Fragment>
             ))}
           </ol>
-          {board.noScores.length > 0 && (
+          {!topOnly && board.noScores.length > 0 && (
             <>
               <h3>No scores yet ({board.noScores.length})</h3>
               <ul className="r1-live-none">
