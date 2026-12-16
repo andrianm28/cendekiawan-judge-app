@@ -22,6 +22,7 @@ import { ScoreForm } from './ScoreForm'
 import { TiePick } from './TiePick'
 import { Timer } from './Timer'
 import { VotePanel } from '../vote/VotePanel'
+import { publicTeamPage } from '../vote/teamPage'
 
 type View = { kind: 'board' } | { kind: 'correct'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' } | { kind: 'tie'; tie: TieSummary } | { kind: 'judge'; judge: Judge } | { kind: 'settings' } | { kind: 'vote' }
 
@@ -117,7 +118,7 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
     )
   }
   if (view.kind === 'leaderboard') {
-    return <Leaderboard records={records} judges={state?.judges.length} tieBreaks={state?.tieBreaks} updatedAt={state ? now : null} error={error} onBack={() => setView({ kind: 'board' })} />
+    return <Leaderboard records={records} judges={state?.judges.length} tieBreaks={state?.tieBreaks} updatedAt={state ? now : null} error={error} onBack={() => setView({ kind: 'board' })} teamPage={publicTeamPage} />
   }
   if (view.kind === 'print') return <PrintSheets judges={state?.judges ?? []} order={state?.runOrder.order} onBack={() => setView({ kind: 'board' })} />
   if (view.kind === 'correct') {

@@ -50,6 +50,9 @@ export interface Store {
   putJudges(judges: JudgeAccount[]): Promise<void>
   getAdminPinHash(): Promise<string | undefined>
   putAdminPinHash(hash: string): Promise<void>
+  /** Read-only committee viewer PIN (not a judge: never counted in averages). */
+  getCommitteePinHash(): Promise<string | undefined>
+  putCommitteePinHash(hash: string): Promise<void>
 
   getScore(judgeId: string, teamId: string): Promise<StoredScore | undefined>
   putScore(score: StoredScore): Promise<void>
@@ -97,6 +100,7 @@ export function memoryStore(): Store {
   let judges: JudgeAccount[] = []
   let config: StoredConfig | undefined
   let adminPin: string | undefined
+  let committeePin: string | undefined
   const scores = new Map<string, StoredScore>()
   const closed = new Set<number>()
   let deliberation: Deliberation | undefined
@@ -116,6 +120,8 @@ export function memoryStore(): Store {
     putJudges: async (j) => void (judges = clone(j)),
     getAdminPinHash: async () => adminPin,
     putAdminPinHash: async (h) => void (adminPin = h),
+    getCommitteePinHash: async () => committeePin,
+    putCommitteePinHash: async (h) => void (committeePin = h),
     getScore: async (j, t) => clone(scores.get(`${j}#${t}`)),
     putScore: async (s) => void scores.set(`${s.judgeId}#${s.teamId}`, clone(s)),
     listScores: async () => [...scores.values()].map(clone),
