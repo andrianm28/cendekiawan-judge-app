@@ -2,30 +2,29 @@
 // uploads waiting items and takes the server's view. A sheet the server refuses (locked, deadline, absent) stays on the
 // device marked `refused` and is NEVER shown as submitted.
 import type { FinaleApi, JudgeState } from './api'
-import { FinaleApiError, type EvidenceBody, type EvidenceFacts, type Finalist, type FinaleJudge, type PartialSheet, type ProgressEvidence, type SheetRecord } from './domain/types'
-import { emptySide } from './domain/types'
+import { FinaleApiError, type Finalist, type FinaleJudge, type PartialSheet, type SheetRecord, type ValidatorBody, type ValidatorFacts, type ValidatorNote } from './domain/types'
 import { isLevel } from './domain/score'
 
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
-export type SheetData = { sheet: PartialSheet; note: string; backupVideo: boolean; status: 'draft' | 'submitted'; reasons?: Record<string, string> }
-export type EvidenceData = Omit<EvidenceBody, 'version'>
+export type SheetData = { sheet: PartialSheet; note: string; backupVideo: boolean; status: 'draft' | 'submitted' }
+export type NoteData = Omit<ValidatorBody, 'version'>
 /** An item as held on the device: the data, its version, and whether the server has this version. */
 export type Local<T> = T & { version: number; synced: boolean; refused?: boolean }
 export type LocalSheet = Local<SheetData>
-export type LocalEvidence = Local<EvidenceData>
-export interface Saved { sheets: Record<string, LocalSheet>; evidence: Record<string, LocalEvidence> }
+export type LocalNote = Local<NoteData>
+export interface Saved { sheets: Record<string, LocalSheet>; notes: Record<string, LocalNote> }
 
-export const emptyEvidence = (): EvidenceData => ({ baseline: emptySide(), final: emptySide(), rating: null, comment: '', coachedClosely: false })
+export const emptyNote = (): NoteData => ({ label: null, lines: ['', ''] })
 
 /** A judge's edit: bumps the version and marks it unsynced; changing a submitted sheet makes it a draft again. */
 export function editSheet(prev: LocalSheet | undefined, change: Partial<SheetData>): LocalSheet {
   const base: LocalSheet = prev ?? { sheet: {}, note: '', backupVideo: false, status: 'draft', version: 0, synced: true }
   const status = change.status ?? (base.status === 'submitted' ? 'draft' : base.status)
-  return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, backupVideo: change.backupVideo ?? base.backupVideo, status, ...(change.reasons || base.reasons ? { reasons: { ...base.reasons, ...change.reasons } } : {}), version: base.version + 1, synced: false }
+  return { sheet: { ...base.sheet, ...change.sheet }, note: change.note ?? base.note, backupVideo: change.backupVideo ?? base.backupVideo, status, version: base.version + 1, synced: false }
 }
-export function editEvidence(prev: LocalEvidence | undefined, change: Partial<EvidenceData>): LocalEvidence {
-  const base: LocalEvidence = prev ?? { ...emptyEvidence(), version: 0, synced: true }
+export function editNote(prev: LocalNote | undefined, change: Partial<NoteData>): LocalNote {
+  const base: LocalNote = prev ?? { ...emptyNote(), version: 0, synced: true }
   return { ...base, ...change, refused: undefined, version: base.version + 1, synced: false }
 }
 
@@ -60,8 +59,8 @@ export class LocalStore {
   load(): Saved {
     try {
       const s = JSON.parse(this.kv.getItem(this.key) ?? 'null') as Partial<Saved> | null
-      return { sheets: s?.sheets ?? {}, evidence: s?.evidence ?? {} }
-    } catch { return { sheets: {}, evidence: {} } }
+      return { sheets: s?.sheets ?? {}, notes: s?.notes ?? {} }
+    } catch { return { sheets: {}, notes: {} } }
   }
   save(s: Saved) { try { this.kv.setItem(this.key, JSON.stringify(s)) } catch { /* storage full or private mode: it stays in memory */ } }
   editSheet(teamId: string, change: Partial<SheetData>): Saved {
@@ -70,20 +69,20 @@ export class LocalStore {
     this.save(s)
     return s
   }
-  editEvidence(teamId: string, change: Partial<EvidenceData>): Saved {
+  editNote(teamId: string, change: Partial<NoteData>): Saved {
     const s = this.load()
-    s.evidence = { ...s.evidence, [teamId]: editEvidence(s.evidence[teamId], change) }
+    s.notes = { ...s.notes, [teamId]: editNote(s.notes[teamId], change) }
     this.save(s)
     return s
   }
-  private mark(kind: 'sheets' | 'evidence', teamId: string, version: number, patch: { synced?: true; refused?: true }) {
+  private mark(kind: 'sheets' | 'notes', teamId: string, version: number, patch: { synced?: true; refused?: true }) {
     const s = this.load()
     const cur = s[kind][teamId]
     if (cur && cur.version === version) { (s[kind] as Record<string, unknown>)[teamId] = { ...cur, ...patch }; this.save(s) }
   }
   /** Mark synced only if the item was not edited again while the upload was in flight. */
-  markSynced(kind: 'sheets' | 'evidence', teamId: string, version: number) { this.mark(kind, teamId, version, { synced: true }) }
-  markRefused(kind: 'sheets' | 'evidence', teamId: string, version: number) { this.mark(kind, teamId, version, { refused: true }) }
+  markSynced(kind: 'sheets' | 'notes', teamId: string, version: number) { this.mark(kind, teamId, version, { synced: true }) }
+  markRefused(kind: 'sheets' | 'notes', teamId: string, version: number) { this.mark(kind, teamId, version, { refused: true }) }
 }
 
 export type TeamStatus = 'todo' | 'draft' | 'submitted' | 'refused'
@@ -107,14 +106,14 @@ export interface SyncResult {
   judge?: FinaleJudge
   configVersion?: number
   finalists?: Finalist[]
-  facts?: EvidenceFacts[]
+  facts?: ValidatorFacts[]
   /** Teams where unsynced edits were replaced by the server copy (an operator correction). */
   replaced: string[]
   error?: string
 }
 
-const count = (s: Saved) => waiting(s.sheets).length + waiting(s.evidence).length
-const refusedCount = (s: Saved) => refusedIds(s.sheets).length + refusedIds(s.evidence).length
+const count = (s: Saved) => waiting(s.sheets).length + waiting(s.notes).length
+const refusedCount = (s: Saved) => refusedIds(s.sheets).length + refusedIds(s.notes).length
 
 export async function syncJudge(api: FinaleApi, store: LocalStore): Promise<SyncResult> {
   const offline = (e: unknown): SyncResult => {
@@ -125,11 +124,11 @@ export async function syncJudge(api: FinaleApi, store: LocalStore): Promise<Sync
     const state: JudgeState = await api.state()
     const saved = store.load()
     const sh = mergeServer<SheetData & { version: number }>(saved.sheets, state.sheets, state.locked)
-    const ev = mergeServer<EvidenceData & { version: number }>(saved.evidence, (state.evidence ?? []) as ProgressEvidence[], state.locked)
-    store.save({ sheets: sh.items, evidence: ev.items })
+    const ev = mergeServer<NoteData & { version: number }>(saved.notes, (state.notes ?? []) as ValidatorNote[], state.locked)
+    store.save({ sheets: sh.items, notes: ev.items })
     let locked = state.locked
     const replaced = [...sh.replaced, ...ev.replaced]
-    const upload = async <T extends { version: number }>(kind: 'sheets' | 'evidence', send: (id: string, l: Local<T>) => Promise<unknown>) => {
+    const upload = async <T extends { version: number }>(kind: 'sheets' | 'notes', send: (id: string, l: Local<T>) => Promise<unknown>) => {
       for (const id of waiting(store.load()[kind] as unknown as Record<string, Local<T>>)) {
         const mine = store.load()[kind][id] as unknown as Local<T>
         try {
@@ -148,9 +147,9 @@ export async function syncJudge(api: FinaleApi, store: LocalStore): Promise<Sync
         }
       }
     }
-    await upload<SheetData & { version: number }>('sheets', (id, m) => api.saveScore(id, { sheet: m.sheet, note: m.note, backupVideo: m.backupVideo, status: m.status, ...(m.reasons ? { reasons: m.reasons } : {}), version: m.version }))
-    if (state.evidence) {
-      await upload<EvidenceData & { version: number }>('evidence', (id, m) => api.saveEvidence(id, { baseline: m.baseline, final: m.final, rating: m.rating, comment: m.comment, coachedClosely: m.coachedClosely, version: m.version }))
+    await upload<SheetData & { version: number }>('sheets', (id, m) => api.saveScore(id, { sheet: m.sheet, note: m.note, backupVideo: m.backupVideo, status: m.status, version: m.version }))
+    if (state.notes) {
+      await upload<NoteData & { version: number }>('notes', (id, m) => api.saveNote(id, { label: m.label, lines: m.lines, version: m.version }))
     }
     const done = store.load()
     return { online: true, saved: done, waiting: count(done), refused: refusedCount(done), locked, absent: state.absent, deadline: state.deadline, judge: state.judge, configVersion: state.configVersion, finalists: state.finalists, facts: state.facts, replaced: [...new Set(replaced)] }

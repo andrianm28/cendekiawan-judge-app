@@ -1,19 +1,20 @@
 // In-memory Finale backend for tests and the no-server demo. The same main rules as api/src/finale/service.ts
-// (subset per group, completeness, versions, lock, absent, facts-only for general judges), not a copy of its validation.
-// Demo PINs: general judges 111111 222222 333333, technical judges 444444 (Ariel Yip) and 555555 (Andrian), operator 99999999.
+// (general judges score, validators write notes, completeness, versions, lock, absent, facts for general judges), not a copy of its validation.
+// Demo PINs: general judges 111111 222222 333333 444444, validators 555555 (Ariel Yip) and 666666 (Andrian), operator 99999999.
 import type { AdminState, AuditRow, ConfigReply, FinaleApi, JudgeState, Results } from './api'
 import { defaultFinaleConfig, judgeView } from './domain/config'
-import { computeFinaleResults, criteriaOf, evidenceFacts, isComplete, leaderboardCsv, sheetsCsv } from './domain/score'
+import { computeFinaleResults, isComplete, leaderboardCsv, sheetsCsv, validatorFacts } from './domain/score'
 import {
-  FinaleApiError, type EvidenceBody, type FinaleConfig, type FinaleJudge, type LoginResult, type ProgressEvidence, type SheetBody, type SheetRecord, type StoredFinaleConfig,
+  FinaleApiError, type FinaleConfig, type FinaleJudge, type LoginResult, type SheetBody, type SheetRecord, type StoredFinaleConfig, type ValidatorBody, type ValidatorNote,
 } from './domain/types'
 
 const DEMO_JUDGES: (FinaleJudge & { pin: string })[] = [
   { id: 'g1', name: 'General Judge 1', title: '', affiliation: '', group: 'general', pin: '111111' },
   { id: 'g2', name: 'General Judge 2', title: '', affiliation: '', group: 'general', pin: '222222' },
   { id: 'g3', name: 'General Judge 3', title: '', affiliation: '', group: 'general', pin: '333333' },
-  { id: 'ariel', name: 'Ariel Yip', title: 'AWS Trainer', affiliation: 'AWS', group: 'technical', pin: '444444' },
-  { id: 'andrian', name: 'Andrian', title: 'Technical judge', affiliation: 'Elitery', group: 'technical', pin: '555555' },
+  { id: 'g4', name: 'General Judge 4', title: '', affiliation: '', group: 'general', pin: '444444' },
+  { id: 'ariel', name: 'Ariel Yip', title: 'AWS Trainer', affiliation: 'AWS', group: 'validator', pin: '555555' },
+  { id: 'andrian', name: 'Andrian', title: 'Validator', affiliation: 'Elitery', group: 'validator', pin: '666666' },
 ]
 
 export interface MockFinaleApi extends FinaleApi {
@@ -27,7 +28,7 @@ export function createMockApi(init: { config?: FinaleConfig } = {}): MockFinaleA
   const config: StoredFinaleConfig = { version: 1, updatedAt: '2026-12-18T00:00:00Z', config: init.config ?? defaultFinaleConfig() }
   const cfg = () => config.config
   const sheets = new Map<string, SheetRecord>()
-  const evidence = new Map<string, ProgressEvidence>()
+  const notes = new Map<string, ValidatorNote>()
   const absent = new Set<string>()
   let locked = false
   let manual: string[] = []
@@ -59,65 +60,66 @@ export function createMockApi(init: { config?: FinaleConfig } = {}): MockFinaleA
         if (pin === '99999999') return { token: 'admin:admin', role: 'admin' } as LoginResult
         const j = DEMO_JUDGES.find((x) => x.pin === pin)
         if (!j) throw new FinaleApiError(401, 'bad_pin', 'Wrong PIN')
-        return { token: `${j.group === 'technical' ? 'technical' : 'judge'}:${j.id}`, role: j.group === 'technical' ? 'technical' : 'judge', judge: pub(j) }
+        return { token: `${j.group === 'validator' ? 'validator' : 'judge'}:${j.id}`, role: j.group === 'validator' ? 'validator' : 'judge', judge: pub(j) }
       },
       publicConfig: async () => { guard(); return { eventName: cfg().eventName, title: cfg().title } },
       config: async (): Promise<ConfigReply> => {
-        need('judge', 'technical', 'admin')
-        return s.role === 'admin' ? structuredClone(config) : { version: config.version, updatedAt: config.updatedAt, config: judgeView(cfg(), me().group) }
+        need('judge', 'validator', 'admin')
+        return s.role === 'admin' ? structuredClone(config) : { version: config.version, updatedAt: config.updatedAt, config: judgeView(cfg()) }
       },
       state: async (): Promise<JudgeState> => {
-        need('judge', 'technical')
+        need('judge', 'validator')
         const j = me()
-        const all = [...evidence.values()]
+        const all = [...notes.values()]
         return structuredClone({
           configVersion: config.version, serverTime: api.now().toISOString(), locked, deadline: cfg().deadline, judge: pub(j), absent: absent.has(j.id), finalists: cfg().finalists,
           sheets: [...sheets.values()].filter((x) => x.judgeId === j.id),
-          ...(j.group === 'technical' ? { evidence: all.filter((x) => x.judgeId === j.id) } : { facts: evidenceFacts(all) }),
+          ...(j.group === 'validator' ? { notes: all.filter((x) => x.judgeId === j.id) } : { facts: validatorFacts(all) }),
         })
       },
       saveScore: async (teamId, body: SheetBody) => {
-        need('judge', 'technical')
+        need('judge')
         const j = me()
         writable(j.id)
-        const allowed = new Set(criteriaOf(cfg(), j.group).map((x) => x.key))
+        const allowed = new Set(cfg().criteria.map((x) => x.key))
         if (Object.keys(body.sheet).some((k) => !allowed.has(k))) throw new FinaleApiError(400, 'bad_sheet', 'Criterion not scored by your group')
-        if (body.status === 'submitted' && !isComplete(cfg(), j.group, body.sheet)) throw new FinaleApiError(400, 'incomplete', 'Score every criterion before you submit')
+        if (body.status === 'submitted' && !isComplete(cfg(), body.sheet)) throw new FinaleApiError(400, 'incomplete', 'Score every criterion before you submit')
         const cur = sheets.get(`${j.id}#${teamId}`)
         if (cur && body.version <= cur.version) throw new FinaleApiError(409, 'stale', 'A newer version exists', structuredClone(cur))
         const rec: SheetRecord = { ...body, judgeId: j.id, teamId, updatedAt: api.now().toISOString() }
         sheets.set(`${j.id}#${teamId}`, rec)
         return structuredClone(rec)
       },
-      saveEvidence: async (teamId, body: EvidenceBody) => {
-        need('technical')
+      saveNote: async (teamId, body: ValidatorBody) => {
+        need('validator')
         const j = me()
         writable(j.id)
-        const cur = evidence.get(`${j.id}#${teamId}`)
+        const cur = notes.get(`${j.id}#${teamId}`)
         if (cur && body.version <= cur.version) throw new FinaleApiError(409, 'stale', 'A newer version exists', structuredClone(cur))
-        const rec: ProgressEvidence = { ...body, teamId, judgeId: j.id, updatedAt: api.now().toISOString() }
-        evidence.set(`${j.id}#${teamId}`, rec)
+        const rec: ValidatorNote = { ...body, teamId, judgeId: j.id, updatedAt: api.now().toISOString() }
+        notes.set(`${j.id}#${teamId}`, rec)
         return structuredClone(rec)
       },
       adminState: async (): Promise<AdminState> => {
         need('admin')
         return structuredClone({
           configVersion: config.version, serverTime: api.now().toISOString(), locked, deadline: cfg().deadline, finalists: cfg().finalists, judges: DEMO_JUDGES.map(pub),
-          absent: [...absent], sheets: [...sheets.values()], evidence: [...evidence.values()], manualOrder: manual,
+          absent: [...absent], sheets: [...sheets.values()], notes: [...notes.values()], manualOrder: manual, excluded: cfg().excluded,
         })
       },
       results: async (): Promise<Results> => {
         need('admin')
-        return { ...computeFinaleResults(cfg(), DEMO_JUDGES.map(pub), [...absent], [...sheets.values()], [...evidence.values()], manual), locked }
+        return { ...computeFinaleResults(cfg(), DEMO_JUDGES.map(pub), [...absent], [...sheets.values()], [...notes.values()], manual), locked }
       },
       setLocked: async (l, force) => {
         need('admin')
-        const r = computeFinaleResults(cfg(), DEMO_JUDGES.map(pub), [...absent], [...sheets.values()], [...evidence.values()], manual)
-        if (l && !force && r.provisional) throw new FinaleApiError(409, 'incomplete', `${r.expected - r.submitted} sheets are still missing.`)
+        const r = computeFinaleResults(cfg(), DEMO_JUDGES.map(pub), [...absent], [...sheets.values()], [...notes.values()], manual)
+        if (l && !force && (r.provisional || r.notesMissing.length || r.labelsDiffer.length)) throw new FinaleApiError(409, 'incomplete', `${r.expected - r.submitted} sheets and ${r.notesMissing.length} validator notes are still missing.`)
         locked = l
         return { locked }
       },
       setAbsent: async (id, a) => { need('admin'); if (a) absent.add(id); else absent.delete(id); return {} },
+      setExcluded: async (judgeId, teamId, ex) => { need('admin'); const rest = cfg().excluded.filter((e) => !(e.judgeId === judgeId && e.teamId === teamId)); config.config = { ...cfg(), excluded: ex ? [...rest, { judgeId, teamId }] : rest }; return {} },
       putManualOrder: async (order) => { need('admin'); manual = order; return {} },
       correctScore: async (judgeId, teamId, body) => {
         need('admin')
@@ -132,7 +134,7 @@ export function createMockApi(init: { config?: FinaleConfig } = {}): MockFinaleA
         need('admin')
         const js = DEMO_JUDGES.map(pub)
         if (kind === 'sheets') return sheetsCsv(cfg(), js, [...sheets.values()])
-        return leaderboardCsv(cfg(), computeFinaleResults(cfg(), js, [...absent], [...sheets.values()], [...evidence.values()], manual), [...evidence.values()])
+        return leaderboardCsv(cfg(), computeFinaleResults(cfg(), js, [...absent], [...sheets.values()], [...notes.values()], manual), [...notes.values()])
       },
       audit: async () => { need('admin'); return [...audit] },
     }

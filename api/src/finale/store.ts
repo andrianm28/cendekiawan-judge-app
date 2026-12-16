@@ -1,7 +1,7 @@
 // Finale storage seam. One small key-value layer (rows pk/sk -> value) with two backends:
 // in memory (tests, local runs) and DynamoDB (dynamoStore.ts, every pk starts with 'FIN#', so Round 1 rows are never touched).
 import { randomUUID } from 'node:crypto'
-import type { EvidenceBody, FinaleJudge, ProgressEvidence, SheetRecord, StoredFinaleConfig } from '../../../web/src/finale/domain/types'
+import type { FinaleJudge, SheetRecord, StoredFinaleConfig, ValidatorNote } from '../../../web/src/finale/domain/types'
 import type { AuditEntry, LoginFailures } from '../store'
 
 export interface FinJudge extends FinaleJudge { pinHash: string }
@@ -16,10 +16,10 @@ export interface KV {
 
 export const META = 'FIN#META'
 export const SHEET = 'FIN#SHEET'
-export const EVID = 'FIN#EVID'
+export const NOTE = 'FIN#NOTE'
 export const AUDIT = 'FIN#AUDIT'
 /** Every partition the finale owns; snapshot, restore and undo touch these and nothing else. */
-export const FIN_PARTITIONS = [META, SHEET, EVID, AUDIT]
+export const FIN_PARTITIONS = [META, SHEET, NOTE, AUDIT]
 
 export interface FinStore {
   getConfig(): Promise<StoredFinaleConfig | undefined>
@@ -31,9 +31,9 @@ export interface FinStore {
   getSheet(judgeId: string, teamId: string): Promise<SheetRecord | undefined>
   putSheet(s: SheetRecord): Promise<void>
   listSheets(): Promise<SheetRecord[]>
-  getEvidence(judgeId: string, teamId: string): Promise<ProgressEvidence | undefined>
-  putEvidence(e: ProgressEvidence): Promise<void>
-  listEvidence(): Promise<ProgressEvidence[]>
+  getNote(judgeId: string, teamId: string): Promise<ValidatorNote | undefined>
+  putNote(n: ValidatorNote): Promise<void>
+  listNotes(): Promise<ValidatorNote[]>
   getLocked(): Promise<boolean>
   setLocked(l: boolean): Promise<void>
   getAbsent(): Promise<string[]>
@@ -49,8 +49,6 @@ export interface FinStore {
   /** Delete every finale row, then write these back (undo). With no rows it only deletes. */
   restore(rows: Row[]): Promise<void>
 }
-
-export type { EvidenceBody }
 
 export function memoryKV(): KV {
   const m = new Map<string, Row>()
@@ -76,9 +74,9 @@ export function finStore(kv: KV): FinStore {
     getSheet: (j, t) => get(SHEET, `${j}#${t}`),
     putSheet: (s) => kv.put(SHEET, `${s.judgeId}#${s.teamId}`, s),
     listSheets: () => all(SHEET),
-    getEvidence: (j, t) => get(EVID, `${j}#${t}`),
-    putEvidence: (e) => kv.put(EVID, `${e.judgeId}#${e.teamId}`, e),
-    listEvidence: () => all(EVID),
+    getNote: (j, t) => get(NOTE, `${j}#${t}`),
+    putNote: (n) => kv.put(NOTE, `${n.judgeId}#${n.teamId}`, n),
+    listNotes: () => all(NOTE),
     getLocked: async () => (await get<boolean>(META, 'locked')) ?? false,
     setLocked: (l) => kv.put(META, 'locked', l),
     getAbsent: async () => (await get<string[]>(META, 'absent')) ?? [],

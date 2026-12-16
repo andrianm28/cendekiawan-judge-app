@@ -10,13 +10,11 @@ export interface FinaleCriterion {
   question: string
   /** Criteria with the same consecutive segment share a heading. */
   segment: string
-  /** 'round1' = one of the 8 Round 1 criteria re-scored; 'new' = added for the finale. */
-  origin: 'round1' | 'new'
-  /** What each level looks like. A text starting with "TODO" is a placeholder (see finale-scoring-package.md). */
+  /** What each level looks like. */
   levels: Record<'1' | '2' | '3' | '4', string>
   /** Optional longer help for the (i) popup. */
   how?: string
-  /** INTERNAL weight. Never sent to judges or assessors. */
+  /** INTERNAL weight. Never sent to judges. */
   weight: number
 }
 
@@ -37,17 +35,16 @@ export interface Finalist {
 }
 export interface Round1Card { image: string; line: string }
 
-export type JudgeGroup = 'general' | 'technical'
-export const GROUPS: JudgeGroup[] = ['general', 'technical']
-/** A general judge, or one of the technical judges (separate role, own PIN, scores a subset and fills Progress Evidence). */
-export interface FinaleJudge { id: string; name: string; title: string; affiliation: string; group: JudgeGroup; /** An AI judge (technical group, own login). Marked in the operator views only. */ ai?: boolean }
-export type GroupShare = Record<JudgeGroup, number>
-/** 'pooled': every score counts equally. 'panel': each group's average gets its share (per criterion, else the default). */
-export interface CombineConfig { mode: 'pooled' | 'panel'; defaultShare: GroupShare; perCriterion: Record<string, GroupShare> }
+/** 'general' judges score. 'validator' judges (Ariel Yip, Andrian) never score: they write one validator note per team. */
+export type JudgeGroup = 'general' | 'validator'
+export const GROUPS: JudgeGroup[] = ['general', 'validator']
+export interface FinaleJudge { id: string; name: string; title: string; affiliation: string; group: JudgeGroup }
 
-/** How the technical judges' Progress Evidence rating feeds the score. */
-export type ProgressMode = 'evidence' | 'weighted'
-/** Criterion key whose average breaks a tie, or 'manual' (the operator's own order). */
+/** Validator label. Verified: no cap. Partly / Not verified: cap on the criteria in FinaleConfig.validation.capCriteria. */
+export type ValidatorLabel = 'verified' | 'partly' | 'not_verified'
+export const LABELS: ValidatorLabel[] = ['verified', 'partly', 'not_verified']
+export const LABEL_NAME: Record<ValidatorLabel, string> = { verified: 'Verified', partly: 'Partly verified', not_verified: 'Not verified' }
+/** Tie-break step: a criterion key, or 'manual' (the operator's own order from the judges' top-3 tally). */
 export type TieStep = string
 
 export interface FinaleConfig {
@@ -60,18 +57,13 @@ export interface FinaleConfig {
   deadline: string | null
   /** Key of the Live Demo criterion (operator caps it when the backup video was used). */
   liveDemoKey: string
-  /** Key of the Progress Since Round 1 criterion (the one an assessor rating can blend into). */
-  progressKey: string
   /** Score the operator caps Live Demo at when a team used the backup video (info for the operator; never applied automatically). */
   backupVideoCap: Level
-  /** Criterion keys each group scores. A judge sees and must complete only these. */
-  groups: Record<JudgeGroup, string[]>
-  combine: CombineConfig
-  /** Judge severity: 'judge' subtracts each judge's own level offset (within their group) from their scores before pooling. Decide and freeze on Thursday night. */
-  severity: { centering: 'off' | 'judge' }
-  /** The AI technical judge: 'equal' counts like a human technical judge; 'advisory' keeps its sheets out of every total, rank and tie-break (the operator still sees them). */
-  aiJudge: { mode: 'equal' | 'advisory' }
-  progress: { mode: ProgressMode; /** 0..1 share of the Progress criterion taken from the technical judges' evidence ratings in 'weighted' mode. */ evidenceShare: number }
+  /** Validator caps. Applied automatically per score when results are computed: a score above the cap counts as the cap. */
+  validation: { capCriteria: string[]; caps: { partly: Level; not_verified: Level } }
+  /** Conflict of interest: this general judge does not score this team. The pair is skipped in the expected-sheet count, in
+   *  `provisional` and in the lock check, and the team is averaged over the other judges (centered, see computeFinaleResults). Operator-set. */
+  excluded: ExcludedPair[]
   /** Tie-break order: criterion keys (highest average first) and 'manual' last. */
   tieBreak: TieStep[]
   noteMaxLen: number
@@ -82,10 +74,12 @@ export interface FinaleConfig {
   loginWindowMinutes: number
 }
 
+export interface ExcludedPair { judgeId: string; teamId: string }
+
 export interface StoredFinaleConfig { version: number; updatedAt: string; config: FinaleConfig }
 
-/** What judges get: the configuration without weights. */
-export type JudgeFinaleConfig = Omit<FinaleConfig, 'criteria' | 'progress' | 'tieBreak' | 'backupVideoCap' | 'groups' | 'combine' | 'severity' | 'aiJudge'> & {
+/** What judges get: the configuration without weights, tie-break or the backup cap. */
+export type JudgeFinaleConfig = Omit<FinaleConfig, 'criteria' | 'tieBreak' | 'backupVideoCap' | 'excluded'> & {
   criteria: Omit<FinaleCriterion, 'weight'>[]
 }
 
@@ -97,46 +91,26 @@ export interface SheetBody {
   /** The judge saw the backup video instead of a live demo. Stored as given; the operator applies the Live Demo cap. */
   backupVideo: boolean
   status: 'draft' | 'submitted'
-  /** Written reason per criterion key. Only an AI judge may send it; never shown to other judges. */
-  reasons?: Record<string, string>
   /** The client's own counter; the server keeps only a higher one (409 otherwise, with the stored copy). */
   version: number
 }
 export interface SheetRecord extends SheetBody { judgeId: string; teamId: string; updatedAt: string }
 
-/** A technical judge's Progress Evidence record for one team (one per technical judge and team). */
-export interface ProgressEvidence {
+/** A validator's note for one team: a label and two lines of evidence. No number. */
+export interface ValidatorNote {
   teamId: string
   judgeId: string
-  baseline: EvidenceSide
-  final: EvidenceSide
-  /** 1-4 rating for Progress Since Round 1; null while not rated. Never shown to judges. */
-  rating: Level | null
-  comment: string
-  /** Operator-only flag: the team was coached closely. */
-  coachedClosely: boolean
+  label: ValidatorLabel | null
+  /** Exactly two short lines of evidence. */
+  lines: [string, string]
   version: number
   updatedAt: string
 }
-export interface EvidenceSide {
-  specDone: number | null
-  specTotal: number | null
-  mustDone: number | null
-  mustTotal: number | null
-  /** Quality of the 5 test prompts, each 1-4 or null. */
-  promptRatings: (Level | null)[]
-  guardrails: boolean | null
-  /** Three typical uses of the app. */
-  uses: string[]
-}
-export type EvidenceBody = Pick<ProgressEvidence, 'baseline' | 'final' | 'rating' | 'comment' | 'coachedClosely' | 'version'>
-
-/** The neutral facts judges may see (no rating, no comment, no coached flag). */
-export interface EvidenceFacts { teamId: string; baseline: EvidenceSide; final: EvidenceSide }
-
-export const PROMPT_COUNT = 5
-export const USE_COUNT = 3
-export const emptySide = (): EvidenceSide => ({ specDone: null, specTotal: null, mustDone: null, mustTotal: null, promptRatings: Array(PROMPT_COUNT).fill(null), guardrails: null, uses: Array(USE_COUNT).fill('') })
+export type ValidatorBody = Pick<ValidatorNote, 'label' | 'lines' | 'version'>
+/** What general judges see: label and lines of the latest note that is complete. */
+export interface ValidatorFacts { teamId: string; label: ValidatorLabel; lines: [string, string] }
+export const LINE_MAX = 200
+export const noteReady = (n: { label: ValidatorLabel | null; lines: string[] }): boolean => n.label !== null && n.lines.length === 2 && n.lines.every((l) => l.trim().length > 0)
 
 export class FinaleApiError extends Error {
   readonly status: number
@@ -152,6 +126,6 @@ export class FinaleApiError extends Error {
 
 export interface LoginResult {
   token: string
-  role: 'judge' | 'technical' | 'admin'
+  role: 'judge' | 'validator' | 'admin'
   judge?: FinaleJudge
 }

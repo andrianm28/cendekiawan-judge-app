@@ -1,8 +1,8 @@
 // Finale API: one interface, two implementations (the real fetch client here, an in-memory mock in mockApi.ts).
 import type { FinaleResults } from './domain/score'
 import {
-  FinaleApiError, type EvidenceBody, type EvidenceFacts, type Finalist, type FinaleJudge, type JudgeFinaleConfig, type LoginResult, type ProgressEvidence,
-  type SheetBody, type SheetRecord, type StoredFinaleConfig,
+  FinaleApiError, type Finalist, type FinaleJudge, type JudgeFinaleConfig, type LoginResult,
+  type SheetBody, type SheetRecord, type StoredFinaleConfig, type ValidatorBody, type ValidatorFacts, type ValidatorNote,
 } from './domain/types'
 import type { FinaleConfig } from './domain/types'
 import { createMockApi } from './mockApi'
@@ -19,10 +19,10 @@ export interface JudgeState {
   absent: boolean
   finalists: Finalist[]
   sheets: SheetRecord[]
-  /** Technical judges: their own evidence records. */
-  evidence?: ProgressEvidence[]
-  /** General judges: neutral facts only. */
-  facts?: EvidenceFacts[]
+  /** Validators: their own notes. */
+  notes?: ValidatorNote[]
+  /** General judges: the validator label and two lines per team. */
+  facts?: ValidatorFacts[]
 }
 export interface AdminState {
   configVersion: number
@@ -33,8 +33,10 @@ export interface AdminState {
   judges: FinaleJudge[]
   absent: string[]
   sheets: SheetRecord[]
-  evidence: ProgressEvidence[]
+  notes: ValidatorNote[]
   manualOrder: string[]
+  /** Judge-team pairs excluded for a conflict of interest. */
+  excluded: { judgeId: string; teamId: string }[]
 }
 export type Results = FinaleResults & { locked: boolean }
 export type JudgeConfigReply = { version: number; updatedAt: string; config: JudgeFinaleConfig }
@@ -44,17 +46,18 @@ export interface AuditRow { at: string; actor: string; action: string; detail: R
 export interface FinaleApi {
   login(pin: string): Promise<LoginResult>
   publicConfig(): Promise<{ eventName: string; title: string }>
-  /** Judges get their group's criteria without weights; the operator gets the whole configuration. */
+  /** Judges get the criteria without weights; the operator gets the whole configuration. */
   config(): Promise<ConfigReply>
-  /** Judge or technical judge. 401 logs out. */
+  /** General judge or validator. 401 logs out. */
   state(): Promise<JudgeState>
   /** 409 stale (current = stored copy); 423 locked | deadline | absent. */
   saveScore(teamId: string, body: SheetBody): Promise<SheetRecord>
-  saveEvidence(teamId: string, body: EvidenceBody): Promise<ProgressEvidence>
+  saveNote(teamId: string, body: ValidatorBody): Promise<ValidatorNote>
   adminState(): Promise<AdminState>
   results(): Promise<Results>
   setLocked(locked: boolean, force?: boolean): Promise<{ locked: boolean }>
   setAbsent(judgeId: string, absent: boolean): Promise<unknown>
+  setExcluded(judgeId: string, teamId: string, excluded: boolean, reason: string): Promise<unknown>
   putManualOrder(order: string[]): Promise<unknown>
   correctScore(judgeId: string, teamId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'backupVideo'> & { reason: string }): Promise<SheetRecord>
   saveConfig(config: FinaleConfig, force?: boolean): Promise<StoredFinaleConfig>
@@ -99,11 +102,12 @@ export class HttpFinaleApi implements FinaleApi {
   config = () => this.call<ConfigReply>('GET', '/config')
   state = () => this.call<JudgeState>('GET', '/state')
   saveScore = (teamId: string, body: SheetBody) => this.call<SheetRecord>('PUT', `/scores/${encodeURIComponent(teamId)}`, body)
-  saveEvidence = (teamId: string, body: EvidenceBody) => this.call<ProgressEvidence>('PUT', `/evidence/${encodeURIComponent(teamId)}`, body)
+  saveNote = (teamId: string, body: ValidatorBody) => this.call<ValidatorNote>('PUT', `/validator-notes/${encodeURIComponent(teamId)}`, body)
   adminState = () => this.call<AdminState>('GET', '/state')
   results = () => this.call<Results>('GET', '/admin/results')
   setLocked = (locked: boolean, force?: boolean) => this.call<{ locked: boolean }>('POST', '/admin/lock', { locked, force })
   setAbsent = (judgeId: string, absent: boolean) => this.call('POST', `/admin/judges/${encodeURIComponent(judgeId)}/absent`, { absent })
+  setExcluded = (judgeId: string, teamId: string, excluded: boolean, reason: string) => this.call('PUT', `/admin/excluded/${encodeURIComponent(judgeId)}/${encodeURIComponent(teamId)}`, { excluded, reason })
   putManualOrder = (order: string[]) => this.call('PUT', '/admin/manual-order', { order })
   correctScore = (judgeId: string, teamId: string, body: Pick<SheetBody, 'sheet' | 'note' | 'backupVideo'> & { reason: string }) =>
     this.call<SheetRecord>('PUT', `/admin/scores/${encodeURIComponent(judgeId)}/${encodeURIComponent(teamId)}`, body)

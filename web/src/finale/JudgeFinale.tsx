@@ -1,12 +1,13 @@
 // The judge's screens: finalists in presentation order, one sheet per team, big tap targets, autosave on the device,
-// offline queue with a sync pill. Technical judges get a second tab on each team for their Progress Evidence.
+// offline queue with a sync pill. Validators get a note form (label and two lines) on each team instead of a score sheet.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FinaleApi } from './api'
-import { LEVELS, type EvidenceFacts, type Finalist, type FinaleJudge, type JudgeFinaleConfig, type Level } from './domain/types'
-import { EvidenceFactsCard, EvidenceForm } from './EvidenceForm'
+import { capOf } from './domain/score'
+import { LABEL_NAME, LEVELS, noteReady, type Finalist, type FinaleJudge, type JudgeFinaleConfig, type Level, type ValidatorFacts } from './domain/types'
+import { NoteForm, ValidatorFactsCard } from './ValidatorNote'
 import { Modal } from '../round1/Modal'
 import { Round1CardView } from './Round1CardView'
-import { LocalStore, refusedIds, teamStatus, type EvidenceData, syncJudge, waiting, type Saved, type SyncResult } from './sync'
+import { LocalStore, refusedIds, teamStatus, type NoteData, syncJudge, waiting, type Saved, type SyncResult } from './sync'
 
 const SYNC_MS = 8000
 const DEBOUNCE_MS = 500
@@ -15,7 +16,7 @@ export function JudgeApp({ api, judge, cfg, kv = localStorage, onLogout }: { api
   const store = useMemo(() => new LocalStore(kv, judge.id), [kv, judge.id])
   const [saved, setSaved] = useState<Saved>(() => store.load())
   const [sync, setSync] = useState<SyncResult | null>(null)
-  const [open, setOpen] = useState<{ teamId: string; tab: 'score' | 'evidence' } | null>(null)
+  const [open, setOpen] = useState<{ teamId: string } | null>(null)
   const busy = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -41,15 +42,15 @@ export function JudgeApp({ api, judge, cfg, kv = localStorage, onLogout }: { api
   const later = () => { clearTimeout(timer.current); timer.current = setTimeout(() => void run(), DEBOUNCE_MS) }
   const finalists = sync?.finalists ?? []
   const facts = sync?.facts ?? []
-  const technical = judge.group === 'technical'
+  const validator = judge.group === 'validator'
   const locked = sync?.locked ?? false
-  const submitted = finalists.filter((f) => teamStatus(cfg, saved.sheets[f.id]).status === 'submitted').length
+  const submitted = finalists.filter((f) => (validator ? noteReady(saved.notes[f.id] ?? { label: null, lines: [] }) : teamStatus(cfg, saved.sheets[f.id]).status === 'submitted')).length
   const team = open ? finalists.find((f) => f.id === open.teamId) : undefined
 
   return (
     <div className="screen r1 fin">
       <header className="header fin-bar">
-        <div className="fin-who"><b>{judge.name}</b><span>{technical ? (judge.ai ? 'Technical judge (AI)' : 'Technical judge') : 'Judge'}</span></div>
+        <div className="fin-who"><b>{judge.name}</b><span>{validator ? 'Validator' : 'Judge'}</span></div>
         <SyncPill sync={sync} saved={saved} />
         <button className="secondary" onClick={onLogout}>Log out</button>
       </header>
@@ -59,16 +60,19 @@ export function JudgeApp({ api, judge, cfg, kv = localStorage, onLogout }: { api
       {!sync && <p className="muted">Loading…</p>}
       {sync && !team && (
         <>
-          <div className="r1-progress"><span className="r1-bar"><span style={{ width: `${finalists.length ? (100 * submitted) / finalists.length : 0}%` }} /></span><b>{submitted} of {finalists.length} submitted</b></div>
+          <div className="r1-progress"><span className="r1-bar"><span style={{ width: `${finalists.length ? (100 * submitted) / finalists.length : 0}%` }} /></span><b>{submitted} of {finalists.length} {validator ? 'notes ready' : 'submitted'}</b></div>
           <ul className="fin-list">
             {finalists.map((f) => {
-              const st = teamStatus(cfg, saved.sheets[f.id])
+              const nt = saved.notes[f.id]
+              const st = validator
+                ? { status: (nt?.refused ? 'refused' : nt && noteReady(nt) ? 'submitted' : nt ? 'draft' : 'todo') as 'todo' | 'draft' | 'submitted' | 'refused', scored: 0 }
+                : teamStatus(cfg, saved.sheets[f.id])
               return (
                 <li key={f.id}>
-                  <button className={`fin-team ${st.status}`} onClick={() => setOpen({ teamId: f.id, tab: 'score' })}>
+                  <button className={`fin-team ${st.status}`} onClick={() => setOpen({ teamId: f.id })}>
                     <span className="fin-order">{f.order}</span>
                     <span className="fin-name"><b>{f.teamName}</b><small>{[f.appName, f.university].filter(Boolean).join(' · ')}</small></span>
-                    <span className={`fin-chip ${st.status}`}>{st.status === 'submitted' ? '✓ Submitted' : st.status === 'refused' ? 'Not submitted' : st.status === 'draft' ? `Draft ${st.scored}/${cfg.criteria.length}` : 'To do'}</span>
+                    <span className={`fin-chip ${st.status}`}>{st.status === 'submitted' ? (validator ? '✓ Note ready' : '✓ Submitted') : st.status === 'refused' ? 'Not submitted' : st.status === 'draft' ? (validator ? 'Draft' : `Draft ${st.scored}/${cfg.criteria.length}`) : 'To do'}</span>
                   </button>
                 </li>
               )
@@ -78,10 +82,10 @@ export function JudgeApp({ api, judge, cfg, kv = localStorage, onLogout }: { api
       )}
       {sync && team && open && (
         <TeamSheet
-          key={team.id} team={team} cfg={cfg} judge={judge} saved={saved} sync={sync} tab={open.tab} facts={facts.find((x) => x.teamId === team.id)}
-          onTab={(tab) => setOpen({ teamId: team.id, tab })} onBack={() => setOpen(null)}
+          key={team.id} team={team} cfg={cfg} judge={judge} saved={saved} sync={sync} facts={facts.find((x) => x.teamId === team.id)}
+          onBack={() => setOpen(null)}
           onSheet={(change) => { setSaved(store.editSheet(team.id, change)); later() }}
-          onEvidence={(change) => { setSaved(store.editEvidence(team.id, change)); later() }}
+          onNote={(change) => { setSaved(store.editNote(team.id, change)); later() }}
         />
       )}
     </div>
@@ -89,8 +93,8 @@ export function JudgeApp({ api, judge, cfg, kv = localStorage, onLogout }: { api
 }
 
 export function SyncPill({ sync, saved }: { sync: SyncResult | null; saved: Saved }) {
-  const w = waiting(saved.sheets).length + waiting(saved.evidence).length
-  const r = refusedIds(saved.sheets).length + refusedIds(saved.evidence).length
+  const w = waiting(saved.sheets).length + waiting(saved.notes).length
+  const r = refusedIds(saved.sheets).length + refusedIds(saved.notes).length
   let text = 'Checking…', cls = 'wait'
   if (sync) {
     if (r > 0) { text = `${r} not submitted`; cls = 'bad' }
@@ -101,19 +105,19 @@ export function SyncPill({ sync, saved }: { sync: SyncResult | null; saved: Save
   return <span className={`fin-sync ${cls}`} role="status" aria-live="polite">{text}</span>
 }
 
-function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, onSheet, onEvidence }: {
-  team: Finalist; cfg: JudgeFinaleConfig; judge: FinaleJudge; saved: Saved; sync: SyncResult; tab: 'score' | 'evidence'; facts?: EvidenceFacts
-  onTab: (t: 'score' | 'evidence') => void; onBack: () => void
-  onSheet: (c: { sheet?: Partial<Record<string, Level>>; note?: string; backupVideo?: boolean; status?: 'draft' | 'submitted'; reasons?: Record<string, string> }) => void
-  onEvidence: (c: Partial<EvidenceData>) => void
+function TeamSheet({ team, cfg, judge, saved, sync, facts, onBack, onSheet, onNote }: {
+  team: Finalist; cfg: JudgeFinaleConfig; judge: FinaleJudge; saved: Saved; sync: SyncResult; facts?: ValidatorFacts
+  onBack: () => void
+  onSheet: (c: { sheet?: Partial<Record<string, Level>>; note?: string; backupVideo?: boolean; status?: 'draft' | 'submitted' }) => void
+  onNote: (c: Partial<NoteData>) => void
 }) {
   const [guide, setGuide] = useState<string | null>(null)
   const local = saved.sheets[team.id]
   const st = teamStatus(cfg, local)
   const frozen = sync.locked || sync.absent
   const total = cfg.criteria.length
-  const complete = st.scored === total && (!judge.ai || cfg.criteria.every((c) => (local?.reasons?.[c.key] ?? '').trim()))
-  const technical = judge.group === 'technical'
+  const complete = st.scored === total
+  const validator = judge.group === 'validator'
   const segments: { title: string; items: { c: JudgeFinaleConfig['criteria'][number]; n: number }[] }[] = []
   cfg.criteria.forEach((c, i) => {
     const last = segments[segments.length - 1]
@@ -130,17 +134,11 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
       <div className="fin-split">
       <aside className="fin-aside">
         <Round1CardView card={team.round1Card} />
-        {!technical && facts && <EvidenceFactsCard facts={facts} />}
+        <ValidatorFactsCard facts={validator ? undefined : facts} />
       </aside>
       <div className="fin-main">
-      {technical && (
-        <div className="r1-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'score'} className={tab === 'score' ? 'chip on' : 'chip'} onClick={() => onTab('score')}>Score</button>
-          <button role="tab" aria-selected={tab === 'evidence'} className={tab === 'evidence' ? 'chip on' : 'chip'} onClick={() => onTab('evidence')}>Progress evidence</button>
-        </div>
-      )}
-      {tab === 'evidence' && technical ? (
-        <EvidenceForm cfg={cfg} value={saved.evidence[team.id]} disabled={frozen} onChange={onEvidence} refused={saved.evidence[team.id]?.refused === true} />
+      {validator ? (
+        <NoteForm value={saved.notes[team.id]} disabled={frozen} onChange={onNote} refused={saved.notes[team.id]?.refused === true} />
       ) : (
         <>
           {st.status === 'refused' && <p className="banner" role="alert">Not submitted. The server did not accept this sheet ({sync.locked ? 'the Finale is locked' : sync.absent ? 'you are marked absent' : 'the deadline has passed'}). Your scores stay on this device.</p>}
@@ -166,9 +164,8 @@ function TeamSheet({ team, cfg, judge, saved, sync, tab, facts, onTab, onBack, o
                       ))}
                     </div>
                     {v && <span className="fin-level-desc">{c.levels[String(v) as '1']}</span>}
-                    {judge.ai && (
-                      <label className="note"><span>Reason (required)</span>
-                        <input type="text" maxLength={600} value={local?.reasons?.[c.key] ?? ''} disabled={frozen} onChange={(e) => onSheet({ reasons: { [c.key]: e.target.value } })} /></label>
+                    {facts && capOf(cfg, c.key, facts.label) < 4 && (
+                      <span className="fin-chip warn" role="note">Validator: {LABEL_NAME[facts.label]}. Maximum level {capOf(cfg, c.key, facts.label)} for this criterion.</span>
                     )}
                   </div>
                 )

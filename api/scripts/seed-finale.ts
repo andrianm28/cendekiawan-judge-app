@@ -1,4 +1,4 @@
-// Loads the Grand Finale configuration, the 10 finalists, the judges (general + technical) and the operator PIN. NOT run by the PR.
+// Loads the Grand Finale configuration, the 10 finalists, the judges (general + validators) and the operator PIN. NOT run by the PR.
 // Touches only DynamoDB partitions that start with 'FIN#' (the finale). Round 1 and Grand Final rows are never read or written.
 //
 //   Rehearse (default, writes nothing; runs the seed on an in-memory copy of the finale rows):
