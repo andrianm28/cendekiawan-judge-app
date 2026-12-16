@@ -61,6 +61,11 @@ export function VotePage() {
   const open = data?.status === 'open'
   const needTeamCode = !!data?.teamCodesOn && aff !== '' && aff !== NONE
   const teamOf = (id: string) => teams.find((t) => t.id === id)
+  // A link like /?vote=1#team-f3 (the leaderboard's "Public team page") scrolls to that team once the list has loaded.
+  const loaded = teams.length > 0
+  useEffect(() => {
+    if (loaded && window.location.hash.startsWith('#team-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+  }, [loaded])
 
   return (
     <div className="screen vote-page">
@@ -108,7 +113,7 @@ export function VotePage() {
           const isMine = mine === t.id
           const canVote = open && !mine && aff !== '' && !own
           return (
-            <li key={t.id} className={isMine ? 'card vote-team mine' : 'card vote-team'}>
+            <li key={t.id} id={`team-${t.id}`} className={isMine ? 'card vote-team mine' : 'card vote-team'}>
               <h2>{t.appName}</h2>
               <p className="muted">{t.teamName} · {t.university}</p>
               <Materials compact team={t} />

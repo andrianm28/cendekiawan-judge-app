@@ -22,7 +22,7 @@ export type ServerScore = Omit<ScoreRecord, 'synced'>
 
 export interface Session {
   token: string
-  role: 'judge' | 'admin'
+  role: 'judge' | 'admin' | 'committee'
   judge?: Judge
   /** The judge confirmed on this tablet that the name shown is theirs. */
   confirmed?: boolean

@@ -18,6 +18,7 @@ import { StageScreen } from './ui/StageScreen'
 import { TeamList } from './ui/TeamList'
 import { EventHero, Header } from './ui/Header'
 import { useScores } from './ui/useScores'
+import { CommitteeBoard } from './ui/CommitteeBoard'
 import { VotePage } from './vote/VotePage'
 import { VoteScreen } from './vote/VoteScreen'
 
@@ -88,6 +89,7 @@ function OnlineApp({ base }: { base: string }) {
   if (new URLSearchParams(window.location.search).get('screen') === 'vote') return <VoteScreen />
   if (new URLSearchParams(window.location.search).has('vote')) return <VotePage />
   if (!session) return <Login api={api} onLogin={login} />
+  if (session.role === 'committee') return <CommitteeBoard api={api} onLogout={logout} />
   if (session.role === 'admin') return <OperatorBoard api={api} onLogout={logout} />
   if (!session.confirmed) return <ConfirmJudge judge={session.judge!} onConfirm={() => login({ ...session, confirmed: true })} onLogout={logout} />
   return <JudgeApp api={api} session={session} onLogout={logout} />

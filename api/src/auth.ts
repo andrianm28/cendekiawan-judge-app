@@ -3,11 +3,11 @@
 
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
-export type Role = 'judge' | 'validator' | 'admin'
+export type Role = 'judge' | 'validator' | 'admin' | 'committee'
 
 export interface Session {
   role: Role
-  /** Judge id for judges, "admin" for the operator. */
+  /** Judge id for judges, "admin" for the operator, "committee" for the read-only viewer. */
   sub: string
   /** Expiry, seconds since epoch. */
   exp: number

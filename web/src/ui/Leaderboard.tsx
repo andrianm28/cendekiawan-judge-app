@@ -14,7 +14,7 @@ const HIGHLIGHT_MS = 15_000
  * Live leaderboard for the operator laptop or the projector in the judges' room:
  * every team overall, per category, and the proposed ranks, refreshed as scores arrive.
  */
-export function Leaderboard({ records, judges = 1, tieBreaks, updatedAt, error, onBack }: {
+export function Leaderboard({ records, judges = 1, tieBreaks, updatedAt, error, onBack, teamPage }: {
   records: ScoreRecord[]
   /** Number of judges; each scores every team. */
   judges?: number
@@ -23,6 +23,8 @@ export function Leaderboard({ records, judges = 1, tieBreaks, updatedAt, error, 
   updatedAt?: number | null
   error?: string
   onBack: () => void
+  /** Server mode: the public page of a team (the audience QR page, with its Deck/Video/App), opened in a new tab. */
+  teamPage?: (teamId: string) => string
 }) {
   const [includeDrafts, setIncludeDrafts] = useState(true)
   const ev = useEvent()
@@ -104,17 +106,18 @@ export function Leaderboard({ records, judges = 1, tieBreaks, updatedAt, error, 
             <thead>
               <tr>
                 <th>#</th><th /><th>App</th><th>Category</th>
-                <th className="num">Judges</th>{subs.map((l) => <th key={l} className="num">{l}</th>)}<th className="num">Final</th><th />
+                <th className="num">Judges</th>{subs.map((l) => <th key={l} className="num">{l}</th>)}<th className="num">Final</th><th />{teamPage && <th />}
               </tr>
             </thead>
             <tbody>
               {board.rows.map((r) => (
-                <Row key={r.result.team.id} row={r} subs={subs} catName={catName} judges={board.judges} move={moved.get(r.result.team.id)} fresh={fresh.has(r.result.team.id)} />
+                <Row key={r.result.team.id} row={r} subs={subs} catName={catName} judges={board.judges} move={moved.get(r.result.team.id)} fresh={fresh.has(r.result.team.id)} teamPage={teamPage} />
               ))}
               {board.unscored.map((t) => (
                 <tr key={t.id} className="muted">
                   <td>–</td><td /><td>{t.appName} <span className="small">{t.university}</span></td>
                   <td>{catName(t.category)}</td><td className="num light">0/{board.judges}</td><td colSpan={2 + subs.length} className="small">not scored yet</td>
+                  {teamPage && <td><TeamPageButton href={teamPage(t.id)} /></td>}
                 </tr>
               ))}
             </tbody>
@@ -152,7 +155,11 @@ export function Leaderboard({ records, judges = 1, tieBreaks, updatedAt, error, 
   )
 }
 
-function Row({ row, subs, catName, judges, move, fresh }: { row: LeaderRow; subs: string[]; catName: (id: string) => string; judges: number; move?: number; fresh: boolean }) {
+function TeamPageButton({ href }: { href: string }) {
+  return <a className="link" href={href} target="_blank" rel="noopener noreferrer">Public team page ↗</a>
+}
+
+function Row({ row, subs, catName, judges, move, fresh, teamPage }: { row: LeaderRow; subs: string[]; catName: (id: string) => string; judges: number; move?: number; fresh: boolean; teamPage?: (teamId: string) => string }) {
   const t = row.result.team
   return (
     <tr className={[row.categoryRank === 1 ? 'leader' : '', fresh ? 'flash' : ''].join(' ')}>
@@ -169,6 +176,7 @@ function Row({ row, subs, catName, judges, move, fresh }: { row: LeaderRow; subs
       {subs.map((l) => <td key={l} className="num light">{row.sub[l]}</td>)}
       <td className="num">{row.result.final}</td>
       <td>{row.provisional && <span className="pill draft">draft</span>}</td>
+      {teamPage && <td><TeamPageButton href={teamPage(t.id)} /></td>}
     </tr>
   )
 }

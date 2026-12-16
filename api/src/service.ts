@@ -148,6 +148,10 @@ export class JudgingService {
     if (admin && verifyPin(pin, admin)) {
       return { token: signToken({ role: 'admin', sub: 'admin', exp, key: pinKey(admin) }, this.secret), role: 'admin' as const }
     }
+    const committee = await this.store.getCommitteePinHash()
+    if (committee && verifyPin(pin, committee)) {
+      return { token: signToken({ role: 'committee', sub: 'committee', exp, key: pinKey(committee) }, this.secret), role: 'committee' as const }
+    }
     for (const j of await this.judgeList(cfg)) {
       if (verifyPin(pin, j.pinHash)) {
         await this.store.touchPresence(j.id, this.now().toISOString())
@@ -165,7 +169,9 @@ export class JudgingService {
   async checkSession(s: Session) {
     const stored = s.role === 'admin'
       ? await this.store.getAdminPinHash()
-      : (await this.store.getJudges()).find((j) => j.id === s.sub)?.pinHash
+      : s.role === 'committee'
+        ? await this.store.getCommitteePinHash()
+        : (await this.store.getJudges()).find((j) => j.id === s.sub)?.pinHash
     if (!stored || !s.key || pinKey(stored) !== s.key) throw new ApiError(401, 'unauthorized', 'Please log in again')
   }
 
@@ -222,6 +228,7 @@ export class JudgingService {
         ties: absent.includes(s.sub) ? [] : ties.filter((t) => t.category !== OVERALL && !!me?.category && t.category === me.category),
       }
     }
+    // The committee viewer gets the operator's read model (all sheets of all judges); it has no write route.
     // Screens count and average over `judges`, so they list the panel only; absent judges
     // come separately so the operator can bring them back.
     return {
@@ -394,7 +401,8 @@ export class JudgingService {
       const pin = String(body.pin)
       if (!new RegExp(`^\\d{${cfg.limits.pinLength},8}$`).test(pin)) throw new ApiError(400, 'bad_pin', `PIN must be ${cfg.limits.pinLength} to 8 digits`)
       const admin = await this.store.getAdminPinHash()
-      const taken = judges.some((x) => x.id !== j.id && verifyPin(pin, x.pinHash)) || (admin !== undefined && verifyPin(pin, admin))
+      const committee = await this.store.getCommitteePinHash()
+      const taken = judges.some((x) => x.id !== j.id && verifyPin(pin, x.pinHash)) || (admin !== undefined && verifyPin(pin, admin)) || (committee !== undefined && verifyPin(pin, committee))
       if (taken) throw new ApiError(409, 'pin_taken', 'That PIN is already used by someone else')
       j.pinHash = hashPin(pin)
     }
@@ -499,6 +507,7 @@ export class JudgingService {
 
   /** The judge who owns a category (or the operator) picks the winner of a tie at its top. */
   async pickTieWinner(s: Session, category: string, teamId: string) {
+    if (s.role === 'committee') throw new ApiError(403, 'forbidden', 'The committee view is read-only')
     const cfg = await this.cfg()
     const overall = category === OVERALL && cfg.awards.mode === 'overall-top-n'
     const cat = overall ? { id: OVERALL } : cfg.categories.find((c) => c.id === category)
@@ -616,7 +625,8 @@ export class JudgingService {
     // Judge accounts: keep PINs of existing judges, issue a PIN to each new one.
     const admin = await this.store.getAdminPinHash()
     const lo = 10 ** (next.limits.pinLength - 1)
-    const taken = (p: string) => accounts.some((a) => verifyPin(p, a.pinHash)) || (admin !== undefined && verifyPin(p, admin))
+    const committee = await this.store.getCommitteePinHash()
+    const taken = (p: string) => accounts.some((a) => verifyPin(p, a.pinHash)) || (admin !== undefined && verifyPin(p, admin)) || (committee !== undefined && verifyPin(p, committee))
     const issuedPins: { id: string; name: string; pin: string }[] = []
     const roster: JudgeAccount[] = next.judges.map((j) => {
       const had = accounts.find((a) => a.id === j.id)
