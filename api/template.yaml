@@ -78,6 +78,11 @@ Resources:
         'GET /stage':
           ThrottlingRateLimit: 10
           ThrottlingBurstLimit: 20
+        # Audience vote page: a few hundred phones poll it every 10 s. Its own, higher budget so
+        # the audience cannot starve the judges' tablets (which share the default 50/s).
+        'GET /vote/public':
+          ThrottlingRateLimit: 100
+          ThrottlingBurstLimit: 200
 
   ApiFunction:
     Type: AWS::Serverless::Function
@@ -104,6 +109,9 @@ Resources:
         Stage:
           Type: HttpApi
           Properties: { ApiId: !Ref Api, Path: /stage, Method: GET }
+        VotePublic:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Path: /vote/public, Method: GET }
 
   WebBucket:
     Type: AWS::S3::Bucket

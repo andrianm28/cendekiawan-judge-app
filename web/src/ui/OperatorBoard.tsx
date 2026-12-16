@@ -21,8 +21,9 @@ import { SettingsTab } from './SettingsTab'
 import { ScoreForm } from './ScoreForm'
 import { TiePick } from './TiePick'
 import { Timer } from './Timer'
+import { VotePanel } from '../vote/VotePanel'
 
-type View = { kind: 'board' } | { kind: 'correct'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' } | { kind: 'tie'; tie: TieSummary } | { kind: 'judge'; judge: Judge } | { kind: 'settings' }
+type View = { kind: 'board' } | { kind: 'correct'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' } | { kind: 'tie'; tie: TieSummary } | { kind: 'judge'; judge: Judge } | { kind: 'settings' } | { kind: 'vote' }
 
 /**
  * The operator's laptop: runs the stage (team on stage, running order, pitch timer),
@@ -84,6 +85,7 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
     return ok
   }
 
+  if (view.kind === 'vote') return <VotePanel token={api.token ?? ''} onBack={() => setView({ kind: 'board' })} />
   if (view.kind === 'settings') return <SettingsTab api={api} onBack={() => { setView({ kind: 'board' }); void refresh() }} />
   if (view.kind === 'results') {
     return <Results records={records} judges={state?.judges} io={io} onBack={() => setView({ kind: 'board' })} />
@@ -159,6 +161,7 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
         <button className="link" onClick={() => setView({ kind: 'leaderboard' })}>Leaderboard</button>
         <button className="link" onClick={() => setView({ kind: 'results' })}>Deliberation ›</button>
         <button className="link" onClick={() => setView({ kind: 'print' })}>Print sheets</button>
+        <button className="link" data-testid="vote-tab" onClick={() => setView({ kind: 'vote' })}>Audience vote</button>
         <button className="link" data-testid="settings-tab" onClick={() => setView({ kind: 'settings' })}>{t('settingsTab')}</button>
         <button className="link" onClick={onLogout}>{t('logout')}</button>
       </Header>

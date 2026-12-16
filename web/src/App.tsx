@@ -18,6 +18,8 @@ import { StageScreen } from './ui/StageScreen'
 import { TeamList } from './ui/TeamList'
 import { EventHero, Header } from './ui/Header'
 import { useScores } from './ui/useScores'
+import { VotePage } from './vote/VotePage'
+import { VoteScreen } from './vote/VoteScreen'
 
 type View = { kind: 'home' } | { kind: 'teams'; judge: Judge } | { kind: 'score'; judge: Judge; team: Team } | { kind: 'results' } | { kind: 'print' } | { kind: 'leaderboard' }
 
@@ -82,6 +84,9 @@ function OnlineApp({ base }: { base: string }) {
   const logout = () => login(null)
   // The stage screen is public: the venue's LED operator opens the link, no PIN.
   if (new URLSearchParams(window.location.search).get('screen') === 'stage') return <StageScreen api={api} />
+  // Audience voting is public: attendees scan the QR code on the projector.
+  if (new URLSearchParams(window.location.search).get('screen') === 'vote') return <VoteScreen />
+  if (new URLSearchParams(window.location.search).has('vote')) return <VotePage />
   if (!session) return <Login api={api} onLogin={login} />
   if (session.role === 'admin') return <OperatorBoard api={api} onLogout={logout} />
   if (!session.confirmed) return <ConfirmJudge judge={session.judge!} onConfirm={() => login({ ...session, confirmed: true })} onLogout={logout} />
