@@ -207,7 +207,7 @@ function ResultsTab({ state, results, stages, stageId, act, api }: TabProps & { 
         {results.ranked.length === 0 && <p className="muted">No entry has all its judges' scores yet.</p>}
         <table className="r1-table"><thead><tr><th>#</th><th>Entry</th><th className="num">Final</th><th className="num">Judges</th></tr></thead>
           <tbody>
-            {results.ranked.map((r, i) => !(topOnly && r.rank > n) && (
+            {results.ranked.map((r, i) => !(topOnly && (r.rank ?? 0) > n) && (
               <Fragment key={r.entryId}>
                 {i === n && !topOnly && <tr key="cut" className="r1-cut"><td colSpan={4}>Top {n} cut line</td></tr>}
                 <tr key={r.entryId} className={tiedAcrossCut.includes(r.entryId) ? 'r1-tied' : inList.has(r.entryId) ? 'r1-top' : ''}>
