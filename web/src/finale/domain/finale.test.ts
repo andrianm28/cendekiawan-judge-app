@@ -132,10 +132,11 @@ describe('validator note and caps', () => {
     expect(r.notesMissing).toContain('f2')
     expect(r.notesMissing).toHaveLength(9)
   })
-  it('judges see the latest complete note per team: label and lines only', () => {
+  it('judges see the strictest complete note per team (a later lenient note does not replace it), and the board flags the difference', () => {
     const notes = [note('f1', 'partly', { updatedAt: '2026-12-18T09:00:00Z' }), note('f1', 'verified', { judgeId: 'andrian', updatedAt: '2026-12-18T10:00:00Z' }), note('f1', null, { updatedAt: '2026-12-18T11:00:00Z' }), note('f2', null)]
-    expect(latestReady(notes, 'f1')?.label).toBe('verified')
-    expect(validatorFacts(notes)).toEqual([{ teamId: 'f1', label: 'verified', lines: ['Day-1 note matches.', 'Commit at lock shows the change.'] }])
+    expect(latestReady(notes, 'f1')?.label).toBe('partly')
+    expect(computeFinaleResults(defaultFinaleConfig(), judges, [], [], notes, []).labelsDiffer).toEqual(['f1'])
+    expect(validatorFacts(notes)).toEqual([{ teamId: 'f1', label: 'partly', lines: ['Day-1 note matches.', 'Commit at lock shows the change.'] }])
   })
 })
 
@@ -184,5 +185,45 @@ describe('CSV', () => {
   it('writes the judge sheets', () => {
     const c = defaultFinaleConfig()
     expect(sheetsCsv(c, judges, all(c, 'f1', 3))).toContain('A1 Live demo')
+  })
+})
+
+describe('excluded judge (conflict of interest)', () => {
+  // g1 is harsh (1) and g2-g4 give 3, on every team: the fair average is 2.5 for all teams.
+  const four = (c: FinaleConfig) => c.finalists.slice(0, 4).map((f) => f.id)
+  const sheetsFor = (c: FinaleConfig, teams: string[]) => teams.flatMap((t) => [sheet(c, 'g1', t, 1), ...['g2', 'g3', 'g4'].map((j) => sheet(c, j, t, 3))])
+  const cfg = () => { const c = flat(); return { ...c, finalists: c.finalists.slice(0, 4), excluded: [{ judgeId: 'g1', teamId: 'f1' }] } }
+  it('skips the pair in expected, provisional and done; flags the team; others unaffected', () => {
+    const c = cfg()
+    const res = computeFinaleResults(c, judges, [], sheetsFor(c, four(c)).filter((s) => !(s.judgeId === 'g1' && s.teamId === 'f1')), [], [])
+    expect(res.expected).toBe(15)
+    expect(res.submitted).toBe(15)
+    expect(res.provisional).toBe(false)
+    const f1 = res.rows.find((r) => r.teamId === 'f1')!
+    expect(f1.judgeFlag).toBe('3 judges')
+    expect(f1.excludedJudges).toEqual(['G1'])
+    expect(f1.judgesExpected).toBe(3)
+    expect(f1.judgesDone).toBe(3)
+    expect(res.rows.filter((r) => r.teamId !== 'f1').every((r) => r.judgeFlag === '' && r.judgesExpected === 4)).toBe(true)
+  })
+  it('averages the flagged team over the other judges, centered, so a missing harsh judge does not lift it', () => {
+    const c = cfg()
+    const res = computeFinaleResults(c, judges, [], sheetsFor(c, four(c)), [], [])  // g1 also submitted f1: that sheet is ignored
+    const avg = (id: string) => res.rows.find((r) => r.teamId === id)!.avg.a1
+    expect(res.expected).toBe(15)
+    expect(avg('f1')).toBeCloseTo(2.5)
+    expect(avg('f2')).toBeCloseTo(2.5)
+    expect(res.rows.find((r) => r.teamId === 'f1')!.judgesDone).toBe(3)
+  })
+  it('the validator cap still applies to the centered average', () => {
+    const c = cfg()
+    const res = computeFinaleResults(c, judges, [], sheetsFor(c, four(c)), [note('f1', 'not_verified')], [])
+    expect(res.rows.find((r) => r.teamId === 'f1')!.avg.b1).toBeCloseTo(2)
+  })
+  it('validates the pairs and hides them from judges', () => {
+    const c = { ...defaultFinaleConfig(), excluded: [{ judgeId: 'g1', teamId: 'f1' }] }
+    expect(validateFinaleConfig(c).config?.excluded).toEqual([{ judgeId: 'g1', teamId: 'f1' }])
+    expect(validateFinaleConfig({ ...c, excluded: [{ judgeId: 'g1', teamId: 'nope' }] }).errors.join('|')).toMatch(/excluded\[0\]\.teamId/)
+    expect(JSON.stringify(judgeView(c))).not.toMatch(/excluded|g1/)
   })
 })

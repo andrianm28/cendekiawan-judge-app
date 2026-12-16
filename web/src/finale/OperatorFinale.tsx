@@ -40,7 +40,8 @@ export function OperatorApp({ api, cfg, onLogout }: { api: FinaleApi; cfg: Final
       {results && <p className={results.provisional ? 'banner warn' : 'fin-done'} role="status">
         {results.provisional ? `PROVISIONAL: ${results.submitted} of ${results.expected} sheets submitted` : `FINAL: all ${results.expected} sheets submitted`}{results.locked ? ' · LOCKED' : ''}
         {results.unresolvedTies ? ` · ${results.unresolvedTies} tie${results.unresolvedTies === 1 ? '' : 's'} to decide` : ''}
-        {results.notesMissing.length ? ` · ${results.notesMissing.length} validator notes missing` : ''}</p>}
+        {results.notesMissing.length ? ` · ${results.notesMissing.length} validator notes missing` : ''}
+        {results.labelsDiffer.length ? ` · ${results.labelsDiffer.length} validator labels differ` : ''}</p>}
       <div className="r1-tabs" role="tablist">
         {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'chip on' : 'chip'} onClick={() => setTab(id)}>{label}</button>)}
       </div>
@@ -97,7 +98,7 @@ function Leaderboard({ cfg, api, state, results, reload }: { cfg: FinaleConfig; 
             <td className="num"><b>{f2(r.total)}</b>{r.capNote && <><br /><small>without cap {f2(r.uncappedTotal)}</small></>}</td>
             <td>{r.validatorLabel ? LABEL_NAME[r.validatorLabel] : <span className="fin-chip bad">Missing</span>}{r.capNote && <><br /><small>{r.capNote}</small></>}</td>
             <td className="num">{r.judgesDone}/{r.judgesExpected}</td>
-            <td><Notes r={r} cfg={cfg} />
+            <td><Notes r={r} cfg={cfg} results={results} />
               {r.tieNote === 'unresolved' && (
                 <span className="fin-move"><button className="chip" aria-label={`Move ${r.teamName} up`} onClick={() => void move(r.teamId, -1)}>↑</button><button className="chip" aria-label={`Move ${r.teamName} down`} onClick={() => void move(r.teamId, 1)}>↓</button></span>
               )}</td>
@@ -108,8 +109,10 @@ Validator caps are applied to each score: Partly verified max {cfg.validation.ca
   )
 }
 
-const Notes = ({ r, cfg }: { r: TeamResult; cfg: FinaleConfig }) => (
+const Notes = ({ r, cfg, results }: { r: TeamResult; cfg: FinaleConfig; results: Results }) => (
   <>
+    {r.judgeFlag && <span className="fin-chip bad" title={`Not scored by ${r.excludedJudges.join(', ')} (conflict). Averages are centered.`}>{r.judgeFlag}</span>}
+    {results.labelsDiffer.includes(r.teamId) && <span className="fin-chip bad" title="Validator labels differ. The stricter one is used. Resolve before the lock.">Labels differ</span>}
     {r.tied && <span className="fin-chip warn">Tied{r.tieNote && r.tieNote !== 'unresolved' ? `, by ${cfg.criteria.find((c) => c.key === r.tieNote.split(', ').pop())?.name ?? r.tieNote}` : r.tieNote === 'unresolved' ? ': decide' : ''}</span>}
     {r.demoCapNote && <span className="fin-chip bad" title={r.demoCapNote}>Backup video ×{r.backupVideoJudges}</span>}
   </>
@@ -153,6 +156,10 @@ function NotesTab({ state, results }: { state: AdminState; results: Results }) {
 }
 
 function JudgesTab({ api, state, reload }: { api: FinaleApi; state: AdminState; reload: () => Promise<void> }) {
+  const [judge, setJudge] = useState('')
+  const [team, setTeam] = useState('')
+  const [reason, setReason] = useState('')
+  const [msg, setMsg] = useState('')
   return (
     <section className="card"><h2>Judges</h2>
       <ul className="fin-list">{state.judges.map((j) => {
@@ -163,6 +170,20 @@ function JudgesTab({ api, state, reload }: { api: FinaleApi; state: AdminState; 
         )
       })}</ul>
       <p className="muted small">An absent judge is not expected and cannot submit. Validators are never expected to score.</p>
+      <h2>Conflict of interest</h2>
+      <ul className="fin-list">{state.excluded.map((e) => (
+        <li key={`${e.judgeId}#${e.teamId}`} className="fin-judge"><span>{state.judges.find((j) => j.id === e.judgeId)?.name ?? e.judgeId} does not score {state.finalists.find((f) => f.id === e.teamId)?.teamName ?? e.teamId}</span>
+          <button className="chip" onClick={async () => { await api.setExcluded(e.judgeId, e.teamId, false, ''); await reload() }}>Remove</button></li>))}</ul>
+      <div className="r1-chips">
+        <select aria-label="Judge" value={judge} onChange={(e) => setJudge(e.target.value)}><option value="">Judge…</option>{state.judges.filter((j) => j.group === 'general').map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}</select>
+        <select aria-label="Team" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">Team…</option>{state.finalists.map((f) => <option key={f.id} value={f.id}>{f.order}. {f.teamName}</option>)}</select>
+        <input aria-label="Reason" placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <button className="chip" disabled={!judge || !team || !reason.trim()} onClick={async () => {
+          try { await api.setExcluded(judge, team, true, reason); setReason(''); setMsg(''); await reload() } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed') }
+        }}>Exclude</button>
+      </div>
+      {msg && <p role="alert">{msg}</p>}
+      <p className="muted small">An excluded judge is not expected for that team, and the lock does not wait for the sheet. The team shows "3 judges" on the board. Judges see no change.</p>
     </section>
   )
 }
@@ -178,8 +199,8 @@ function ExportTab({ api, results, reload }: { api: FinaleApi; results: Results;
   const [msg, setMsg] = useState('')
   const lock = async (locked: boolean) => {
     try {
-      const open = results.provisional || results.notesMissing.length > 0
-      if (locked && open && !window.confirm(`${results.expected - results.submitted} sheets and ${results.notesMissing.length} validator notes are still missing. Lock anyway?`)) return
+      const open = results.provisional || results.notesMissing.length > 0 || results.labelsDiffer.length > 0
+      if (locked && open && !window.confirm(`${results.expected - results.submitted} sheets and ${results.notesMissing.length} validator notes are still missing, or validator labels differ. Lock anyway?`)) return
       await api.setLocked(locked, locked && open)
       setMsg(locked ? 'Locked.' : 'Unlocked.')
       await reload()

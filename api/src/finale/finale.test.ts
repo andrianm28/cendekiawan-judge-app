@@ -175,6 +175,34 @@ describe('operator', () => {
     await expect(service.setLocked(a, true)).rejects.toMatchObject({ status: 403 })
     await expect(service.listAudit(g1)).rejects.toMatchObject({ status: 403 })
   }, 30_000)
+  it('excludes a judge from one team: lock needs no force, the team is flagged, judges see nothing, it is audited', async () => {
+    const { service, login } = await setup()
+    const admin = (await login('99999999')).session
+    const a = (await login('555555')).session, g1 = (await login('111111')).session
+    await expect(service.setExcluded(g1, 'g1', 'f1', true, 'x')).rejects.toMatchObject({ status: 403 })
+    await expect(service.setExcluded(admin, 'g1', 'f1', true, '')).rejects.toMatchObject({ code: 'reason_required' })
+    await expect(service.setExcluded(admin, 'ariel', 'f1', true, 'x')).rejects.toMatchObject({ status: 404 })
+    expect(await service.setExcluded(admin, 'g1', 'f1', true, 'Conflict of interest')).toMatchObject({ excluded: true })
+    for (const j of ['111111', '222222', '333333', '444444']) {
+      const js = (await login(j)).session
+      for (const t of ['f1', 'f2', 'f3', 'f4']) if (!(j === '111111' && t === 'f1')) await service.saveScore(js, t, sub(levels(3), 5))
+    }
+    for (const t of ['f1', 'f2', 'f3', 'f4']) await service.saveNote(a, t, nb('verified'))
+    const r = await service.results(admin)
+    expect(r.expected).toBe(15)
+    expect(r.provisional).toBe(false)
+    expect(r.rows.find((x) => x.teamId === 'f1')).toMatchObject({ judgeFlag: '3 judges', judgesExpected: 3 })
+    expect(r.rows.find((x) => x.teamId === 'f2')).toMatchObject({ judgeFlag: '', judgesExpected: 4 })
+    expect(await service.setLocked(admin, true)).toEqual({ locked: true })
+    await expect(service.setExcluded(admin, 'g1', 'f2', true, 'late')).rejects.toMatchObject({ status: 423 })
+    await service.setLocked(admin, false)
+    expect(JSON.stringify(await service.getConfig(g1))).not.toMatch(/excluded/)
+    expect(JSON.stringify(await service.state(g1))).not.toMatch(/excluded/)
+    expect((await service.state(admin) as { excluded: unknown[] }).excluded).toEqual([{ judgeId: 'g1', teamId: 'f1' }])
+    expect((await service.listAudit(admin)).some((x) => x.action === 'exclude_judge')).toBe(true)
+    await service.setExcluded(admin, 'g1', 'f1', false, '')
+    expect((await service.results(admin)).expected).toBe(16)
+  }, 30_000)
   it('corrects a sheet with a reason (audited); validators have no sheets', async () => {
     const { service, login } = await setup()
     const admin = (await login('99999999')).session

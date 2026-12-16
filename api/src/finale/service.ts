@@ -132,7 +132,7 @@ export class FinaleService {
     const common = { configVersion: sc.version, serverTime: this.now().toISOString(), locked, deadline: cfg.deadline }
     if (s.role === 'admin') {
       const [sheets, notes, manualOrder] = await Promise.all([this.store.listSheets(), this.store.listNotes(), this.store.getManualOrder()])
-      return { ...common, finalists: cfg.finalists, judges: judges.map(publicJudge), absent, sheets, notes, manualOrder }
+      return { ...common, finalists: cfg.finalists, judges: judges.map(publicJudge), absent, sheets, notes, manualOrder, excluded: cfg.excluded }
     }
     const me = this.me(s, judges)
     const [sheets, notes] = await Promise.all([this.store.listSheets(), this.store.listNotes()])
@@ -253,13 +253,29 @@ export class FinaleService {
     requireAdmin(s)
     if (locked && !force) {
       const r = await this.results(s)
-      if (r.provisional || r.notesMissing.length) {
-        throw new ApiError(409, 'incomplete', `${r.expected - r.submitted} sheets and ${r.notesMissing.length} validator notes are still missing. Send force: true to lock anyway.`)
+      if (r.provisional || r.notesMissing.length || r.labelsDiffer.length) {
+        throw new ApiError(409, 'incomplete', `${r.expected - r.submitted} sheets and ${r.notesMissing.length} validator notes are still missing, ${r.labelsDiffer.length} teams have validator labels that differ. Send force: true to lock anyway.`)
       }
     }
     await this.store.setLocked(locked)
     await this.audit('admin', locked ? 'lock' : 'unlock', { force })
     return { locked }
+  }
+
+  /** Conflict of interest: the judge does not score the team. Stored in the config (version + 1), audited, refused after the lock. */
+  async setExcluded(s: Session, judgeId: string, teamId: string, excluded: boolean, reason: unknown) {
+    requireAdmin(s)
+    const [sc, judges] = await Promise.all([this.storedConfig(), this.store.getJudges()])
+    if (!judges.some((j) => j.id === judgeId && j.group === 'general')) throw new ApiError(404, 'unknown_judge', `Unknown general judge ${judgeId}`)
+    if (!sc.config.finalists.some((f) => f.id === teamId)) throw new ApiError(404, 'unknown_team', `Unknown finalist ${teamId}`)
+    if (await this.store.getLocked()) throw new ApiError(423, 'locked', 'The Finale is locked. Unlock it first.')
+    const why = typeof reason === 'string' ? reason.trim() : ''
+    if (excluded && !why) throw new ApiError(400, 'reason_required', 'Give a reason for the exclusion')
+    const rest = sc.config.excluded.filter((e) => !(e.judgeId === judgeId && e.teamId === teamId))
+    const config = { ...sc.config, excluded: excluded ? [...rest, { judgeId, teamId }] : rest }
+    await this.store.putConfig({ version: sc.version + 1, updatedAt: this.now().toISOString(), config })
+    await this.audit('admin', excluded ? 'exclude_judge' : 'include_judge', { judgeId, teamId, reason: why })
+    return { judgeId, teamId, excluded }
   }
 
   async setAbsent(s: Session, judgeId: string, absent: boolean) {

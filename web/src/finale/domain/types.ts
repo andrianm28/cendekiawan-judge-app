@@ -61,6 +61,9 @@ export interface FinaleConfig {
   backupVideoCap: Level
   /** Validator caps. Applied automatically per score when results are computed: a score above the cap counts as the cap. */
   validation: { capCriteria: string[]; caps: { partly: Level; not_verified: Level } }
+  /** Conflict of interest: this general judge does not score this team. The pair is skipped in the expected-sheet count, in
+   *  `provisional` and in the lock check, and the team is averaged over the other judges (centered, see computeFinaleResults). Operator-set. */
+  excluded: ExcludedPair[]
   /** Tie-break order: criterion keys (highest average first) and 'manual' last. */
   tieBreak: TieStep[]
   noteMaxLen: number
@@ -71,10 +74,12 @@ export interface FinaleConfig {
   loginWindowMinutes: number
 }
 
+export interface ExcludedPair { judgeId: string; teamId: string }
+
 export interface StoredFinaleConfig { version: number; updatedAt: string; config: FinaleConfig }
 
 /** What judges get: the configuration without weights, tie-break or the backup cap. */
-export type JudgeFinaleConfig = Omit<FinaleConfig, 'criteria' | 'tieBreak' | 'backupVideoCap'> & {
+export type JudgeFinaleConfig = Omit<FinaleConfig, 'criteria' | 'tieBreak' | 'backupVideoCap' | 'excluded'> & {
   criteria: Omit<FinaleCriterion, 'weight'>[]
 }
 

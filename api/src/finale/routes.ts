@@ -12,6 +12,7 @@
 //   PUT  /fin/admin/scores/{judgeId}/{teamId}  operator correction { sheet, note, backupVideo, reason }
 //   POST /fin/admin/lock                    { locked, force? }
 //   POST /fin/admin/judges/{judgeId}/absent { absent }
+//   PUT  /fin/admin/excluded/{judgeId}/{teamId} { excluded?: boolean (default true), reason } conflict of interest; audited
 //   PUT  /fin/admin/manual-order            { order: teamId[] } manual tie-break order
 //   GET  /fin/admin/audit
 
@@ -40,6 +41,7 @@ export async function handleFinale(service: FinaleService, secret: string, req: 
     if (parts[0] === 'scores' || parts[0] === 'validator-notes') idSlots.add(1)
     else if (parts[0] === 'admin' && parts[1] === 'scores') { idSlots.add(2); idSlots.add(3) }
     else if (parts[0] === 'admin' && parts[1] === 'judges') idSlots.add(2)
+    else if (parts[0] === 'admin' && parts[1] === 'excluded') { idSlots.add(2); idSlots.add(3) }
     const route = `${method} /${parts.map((p, i) => (idSlots.has(i) ? ':' : p)).join('/')}`
     switch (route) {
       case 'GET /config': return json(200, await service.getConfig(session))
@@ -56,6 +58,7 @@ export async function handleFinale(service: FinaleService, secret: string, req: 
       case 'PUT /admin/scores/:/:': return json(200, await service.correctScore(session, parts[2], parts[3], body))
       case 'POST /admin/lock': return json(200, await service.setLocked(session, body.locked === true, body.force === true))
       case 'POST /admin/judges/:/absent': return json(200, await service.setAbsent(session, parts[2], body.absent === true))
+      case 'PUT /admin/excluded/:/:': return json(200, await service.setExcluded(session, parts[2], parts[3], body.excluded !== false, body.reason))
       case 'PUT /admin/manual-order': return json(200, await service.putManualOrder(session, body.order))
       case 'GET /admin/audit': return json(200, await service.listAudit(session))
       default: return json(404, { code: 'not_found', message: 'No such route' })

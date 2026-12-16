@@ -1,7 +1,7 @@
 // Finale configuration: defaults, validation, and the judge-facing view (no weights).
 // Everything event-specific lives here as data; the service and screens read it from the stored config.
 import { FINALE_CRITERIA } from './rubric'
-import type { FinaleConfig, FinaleCriterion, Finalist, JudgeFinaleConfig, Level, Round1Card } from './types'
+import type { ExcludedPair, FinaleConfig, FinaleCriterion, Finalist, JudgeFinaleConfig, Level, Round1Card } from './types'
 
 /** The Round 1 card keeps only an https image link and one line (max 200 characters, no line breaks); any other field is dropped.
  *  Both empty (or no card) = no card. */
@@ -34,6 +34,7 @@ export const defaultFinaleConfig = (): FinaleConfig => ({
   validation: { capCriteria: ['b1', 'b2'], caps: { partly: 3, not_verified: 2 } },
   // Tie-break: A1 Live demo, then B1, then the judges' top-3 tally entered as the operator's order (manual); the operator decides the rest.
   tieBreak: ['a1', 'b1', 'manual'],
+  excluded: [],
   noteMaxLen: 300,
   commentMaxLen: 500,
   sessionDays: 2,
@@ -131,6 +132,15 @@ export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; err
   tie.forEach((t, i) => { if (t !== 'manual' && !keys.has(String(t))) errors.push(`tieBreak[${i}]: a criterion key or manual`) })
   if (!Array.isArray(c.tieBreak)) errors.push('tieBreak: a list')
 
+  const excluded: ExcludedPair[] = []
+  if (c.excluded !== undefined && !Array.isArray(c.excluded)) errors.push('excluded: a list of { judgeId, teamId }')
+  else (Array.isArray(c.excluded) ? c.excluded : []).forEach((x, i) => {
+    const at = `excluded[${i}]`
+    if (!isObj(x) || typeof x.judgeId !== 'string' || !ID_RE.test(x.judgeId) || typeof x.teamId !== 'string') return void errors.push(`${at}: needs judgeId and teamId`)
+    if (!finalists.some((f) => f.id === x.teamId)) return void errors.push(`${at}.teamId: not a finalist`)
+    if (!excluded.some((e) => e.judgeId === x.judgeId && e.teamId === x.teamId)) excluded.push({ judgeId: x.judgeId, teamId: x.teamId })
+  })
+
   let deadline: string | null = null
   if (c.deadline !== null && c.deadline !== undefined) {
     if (typeof c.deadline !== 'string' || Number.isNaN(Date.parse(c.deadline))) errors.push('deadline: an ISO time or null')
@@ -149,7 +159,7 @@ export function validateFinaleConfig(raw: unknown): { config?: FinaleConfig; err
     levelNames: (Array.isArray(ln) && ln.length === 4 ? ln.map(String) : d.levelNames) as FinaleConfig['levelNames'],
     criteria, validation, finalists: finalists.sort((a, b) => a.order - b.order), deadline, liveDemoKey,
     backupVideoCap: (bvc === 1 || bvc === 2 || bvc === 3 || bvc === 4 ? bvc : 2) as Level,
-    tieBreak: tie.map(String),
+    tieBreak: tie.map(String), excluded,
     noteMaxLen: int(c.noteMaxLen, 'noteMaxLen', 0, 2000), commentMaxLen: int(c.commentMaxLen, 'commentMaxLen', 0, 2000),
     sessionDays: int(c.sessionDays, 'sessionDays', 1, 14), loginMaxFailures: int(c.loginMaxFailures, 'loginMaxFailures', 3, 1000),
     loginWindowMinutes: int(c.loginWindowMinutes, 'loginWindowMinutes', 1, 1440),
@@ -162,9 +172,9 @@ export const scoringChanged = (a: FinaleConfig, b: FinaleConfig): boolean =>
   JSON.stringify([a.criteria.map((x) => [x.key, x.weight]), a.validation, a.liveDemoKey, a.finalists.map((f) => f.id)]) !==
   JSON.stringify([b.criteria.map((x) => [x.key, x.weight]), b.validation, b.liveDemoKey, b.finalists.map((f) => f.id)])
 
-/** The configuration a judge may see: no weights and no tie-break rule. */
+/** The configuration a judge may see: no weights, no tie-break rule, no conflict exclusions. */
 export function judgeView(c: FinaleConfig): JudgeFinaleConfig {
   /* eslint-disable @typescript-eslint/no-unused-vars */
-  const { criteria, tieBreak, backupVideoCap, ...rest } = c
+  const { criteria, tieBreak, backupVideoCap, excluded, ...rest } = c
   return { ...rest, criteria: criteria.map(({ weight: _w, ...x }) => x) }
 }

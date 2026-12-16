@@ -104,7 +104,7 @@ export function createMockApi(init: { config?: FinaleConfig } = {}): MockFinaleA
         need('admin')
         return structuredClone({
           configVersion: config.version, serverTime: api.now().toISOString(), locked, deadline: cfg().deadline, finalists: cfg().finalists, judges: DEMO_JUDGES.map(pub),
-          absent: [...absent], sheets: [...sheets.values()], notes: [...notes.values()], manualOrder: manual,
+          absent: [...absent], sheets: [...sheets.values()], notes: [...notes.values()], manualOrder: manual, excluded: cfg().excluded,
         })
       },
       results: async (): Promise<Results> => {
@@ -114,11 +114,12 @@ export function createMockApi(init: { config?: FinaleConfig } = {}): MockFinaleA
       setLocked: async (l, force) => {
         need('admin')
         const r = computeFinaleResults(cfg(), DEMO_JUDGES.map(pub), [...absent], [...sheets.values()], [...notes.values()], manual)
-        if (l && !force && (r.provisional || r.notesMissing.length)) throw new FinaleApiError(409, 'incomplete', `${r.expected - r.submitted} sheets and ${r.notesMissing.length} validator notes are still missing.`)
+        if (l && !force && (r.provisional || r.notesMissing.length || r.labelsDiffer.length)) throw new FinaleApiError(409, 'incomplete', `${r.expected - r.submitted} sheets and ${r.notesMissing.length} validator notes are still missing.`)
         locked = l
         return { locked }
       },
       setAbsent: async (id, a) => { need('admin'); if (a) absent.add(id); else absent.delete(id); return {} },
+      setExcluded: async (judgeId, teamId, ex) => { need('admin'); const rest = cfg().excluded.filter((e) => !(e.judgeId === judgeId && e.teamId === teamId)); config.config = { ...cfg(), excluded: ex ? [...rest, { judgeId, teamId }] : rest }; return {} },
       putManualOrder: async (order) => { need('admin'); manual = order; return {} },
       correctScore: async (judgeId, teamId, body) => {
         need('admin')

@@ -28,10 +28,16 @@ export function weightedTotal(criteria: FinaleCriterion[], value: (key: string) 
   return w > 0 ? sum / w : null
 }
 
-/** The note general judges and the caps use for a team: the most recently updated note that is complete (label and both lines). */
+const STRICT: Record<ValidatorLabel, number> = { verified: 0, partly: 1, not_verified: 2 }
+/** The note general judges and the caps use for a team: among complete notes (label and both lines) the strictest label,
+ *  and the most recently updated one of those. A later lenient note never replaces a stricter one; see labelsDiffer. */
 export function latestReady(notes: ValidatorNote[], teamId: string): ValidatorNote | undefined {
-  return notes.filter((n) => n.teamId === teamId && noteReady(n)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  return notes.filter((n) => n.teamId === teamId && noteReady(n))
+    .sort((a, b) => STRICT[b.label as ValidatorLabel] - STRICT[a.label as ValidatorLabel] || b.updatedAt.localeCompare(a.updatedAt))[0]
 }
+/** True when two complete notes for the team carry different labels. The chair resolves this before the lock. */
+export const labelsDiffer = (notes: ValidatorNote[], teamId: string): boolean =>
+  new Set(notes.filter((n) => n.teamId === teamId && noteReady(n)).map((n) => n.label)).size > 1
 
 /** The validator facts judges may see: label and two lines, nothing else. */
 export function validatorFacts(notes: ValidatorNote[]): ValidatorFacts[] {
@@ -60,7 +66,7 @@ export interface TeamResult {
   total: number | null
   /** The same total with no validator cap. */
   uncappedTotal: number | null
-  /** 100 x total / 4. */
+  /** 100 x total / 4 (range 25-100). */
   percent: number | null
   tied: boolean
   /** Tie-break steps that were needed, e.g. "a1", or 'unresolved'. */
@@ -72,6 +78,10 @@ export interface TeamResult {
   validatorLabel: ValidatorLabel | null
   /** Operator-only: what the cap changed, e.g. "B1 max 3". Empty when nothing was capped. */
   capNote: string
+  /** Operator-only: judges excluded from this team (conflict of interest), by name. Empty when none. */
+  excludedJudges: string[]
+  /** Operator-only: "3 judges" when a judge is excluded from this team (averages are centered); else empty. */
+  judgeFlag: string
 }
 
 export interface FinaleResults {
@@ -84,6 +94,8 @@ export interface FinaleResults {
   unresolvedTies: number
   /** Teams that still have no complete validator note. All notes must be in before the lock. */
   notesMissing: string[]
+  /** Teams whose complete validator notes disagree on the label (the stricter one is used). Resolve before the lock. */
+  labelsDiffer: string[]
 }
 
 export function computeFinaleResults(
@@ -93,26 +105,47 @@ export function computeFinaleResults(
   const ids = new Set(general.map((j) => j.id))
   const submitted = sheets.filter((s) => s.status === 'submitted' && ids.has(s.judgeId))
   const active = general.filter((j) => !absent.includes(j.id))
+  const isExcl = (judgeId: string, teamId: string) => c.excluded.some((e) => e.judgeId === judgeId && e.teamId === teamId)
+  // Judge severity per criterion: the judge's mean over the teams they scored, minus the mean of those judge means. Used only for teams
+  // that miss a judge. With every judge present the offsets cancel, so the plain mean is fair; with one missing it is not (a harsh
+  // judge missing lifts the team), so for those teams each present judge's score is shifted by that judge's offset first.
+  const judgeMean = (id: string, key: string) =>
+    mean(submitted.filter((s) => s.judgeId === id && !isExcl(id, s.teamId)).flatMap((s) => { const v = s.sheet[key]; return isLevel(v) ? [v] : [] }))
+  const offset = (judgeId: string, key: string): number => {
+    const own = judgeMean(judgeId, key)
+    const grand = mean(active.map((j) => judgeMean(j.id, key)).filter((v): v is number => v !== null))
+    return own === null || grand === null ? 0 : own - grand
+  }
   const rows: TeamResult[] = c.finalists.map((f) => {
-    const mine = submitted.filter((s) => s.teamId === f.id)
+    const mine = submitted.filter((s) => s.teamId === f.id && !isExcl(s.judgeId, f.id))
+    const exJudges = general.filter((j) => isExcl(j.id, f.id)).map((j) => j.name)
     const label = latestReady(notes, f.id)?.label ?? null
     const avg: Record<string, number | null> = {}
     const rawAvg: Record<string, number | null> = {}
     const capped: string[] = []
     for (const x of c.criteria) {
-      const vs = mine.flatMap((s) => { const v = s.sheet[x.key]; return isLevel(v) ? [v] : [] })
+      const pairs = mine.flatMap((s) => { const v = s.sheet[x.key]; return isLevel(v) ? [{ v, j: s.judgeId }] : [] })
+      const vs = pairs.map((p) => p.v)
       const cap = capOf(c, x.key, label)
-      rawAvg[x.key] = mean(vs)
-      avg[x.key] = mean(vs.map((v) => Math.min(v, cap)))
+      if (exJudges.length) {
+        // Center first (the offsets come from raw scores), then apply the validator cap.
+        const shifted = pairs.map((p) => Math.min(Math.max(p.v - offset(p.j, x.key), 1), 4))
+        rawAvg[x.key] = mean(shifted)
+        avg[x.key] = mean(shifted.map((v) => Math.min(v, cap)))
+      } else {
+        rawAvg[x.key] = mean(vs)
+        avg[x.key] = mean(vs.map((v) => Math.min(v, cap)))
+      }
       if (vs.some((v) => v > cap)) capped.push(`${x.name.split(' ')[0]} max ${cap}`)
     }
     const total = weightedTotal(c.criteria, (k) => avg[k])
     const bv = mine.filter((s) => s.backupVideo).length
     return {
       teamId: f.id, teamName: f.teamName, appName: f.appName, university: f.university, order: f.order, rank: null,
-      judgesDone: mine.length, judgesExpected: active.length, avg, rawAvg,
+      judgesDone: mine.filter((s) => active.some((j) => j.id === s.judgeId)).length, judgesExpected: active.filter((j) => !isExcl(j.id, f.id)).length, avg, rawAvg,
       total, uncappedTotal: weightedTotal(c.criteria, (k) => rawAvg[k]), percent: total === null ? null : (100 * total) / 4, tied: false, tieNote: '', backupVideoJudges: bv,
       demoCapNote: bv > 0 ? `${bv} judge${bv === 1 ? '' : 's'} used the backup video: consider capping ${c.criteria.find((x) => x.key === c.liveDemoKey)?.name ?? 'Live demo'} at ${c.backupVideoCap}` : '',
+      excludedJudges: exJudges, judgeFlag: exJudges.length ? `${general.length - exJudges.length} judges` : '',
       validatorLabel: label, capNote: capped.length ? `${LABEL_NAME[label as ValidatorLabel]}: ${capped.join(', ')}` : '',
     }
   })
@@ -136,9 +169,9 @@ export function computeFinaleResults(
   for (const x of c.criteria) criterionAvg[x.key] = mean(rows.map((r) => r.avg[x.key]).filter((v): v is number => v !== null))
   // Order: ranked teams first (rank asc, then presentation order), unscored teams last in presentation order.
   const out = [...rows].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.order - b.order)
-  const expected = active.length * c.finalists.length
-  const done = submitted.filter((s) => active.some((j) => j.id === s.judgeId)).length
-  return { provisional: done < expected, submitted: done, expected, rows: out, criterionAvg, unresolvedTies, notesMissing: c.finalists.filter((f) => !latestReady(notes, f.id)).map((f) => f.id) }
+  const expected = active.reduce((n, j) => n + c.finalists.filter((f) => !isExcl(j.id, f.id)).length, 0)
+  const done = submitted.filter((s) => active.some((j) => j.id === s.judgeId) && !isExcl(s.judgeId, s.teamId)).length
+  return { provisional: done < expected, submitted: done, expected, rows: out, criterionAvg, unresolvedTies, notesMissing: c.finalists.filter((f) => !latestReady(notes, f.id)).map((f) => f.id), labelsDiffer: c.finalists.filter((f) => labelsDiffer(notes, f.id)).map((f) => f.id) }
 }
 
 /** Split a group of equal totals by the configured steps. Returns subgroups best first; a subgroup of 2+ is an unresolved tie. */
