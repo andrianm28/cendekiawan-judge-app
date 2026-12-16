@@ -22,7 +22,7 @@ export type ServerScore = Omit<ScoreRecord, 'synced'>
 
 export interface Session {
   token: string
-  role: 'judge' | 'admin' | 'committee'
+  role: 'judge' | 'admin' | 'committee' | 'presenter'
   judge?: Judge
   /** The judge confirmed on this tablet that the name shown is theirs. */
   confirmed?: boolean
@@ -56,6 +56,14 @@ export interface ServerState {
   absent?: boolean
   /** Operator view: judges marked absent (not in `judges`, their sheets not in `scores`). */
   absentJudges?: Judge[]
+}
+
+/** What the stage laptop gets: the team on stage, its timer and its links. No scores, judges or other teams. */
+export interface PresenterState {
+  runOrder: { current: string | null; startedAt: string | null; pausedAt: string | null; pausedMs: number }
+  serverTime: string
+  configVersion?: number
+  team: { id: string; appName: string; teamName: string; deckUrl: string; videoUrl: string; appUrl: string } | null
 }
 
 export class ApiError extends Error {
@@ -107,6 +115,7 @@ export class Api {
 
   login = (pin: string) => this.call<Session>('POST', '/login', { pin })
   state = () => this.call<ServerState>('GET', '/state')
+  presenterState = () => this.call<PresenterState>('GET', '/state')
   /** Public: what the stage screen shows, no login needed. */
   stage = () => this.call<Pick<ServerState, 'runOrder' | 'serverTime'>>('GET', '/stage')
   /** `epoch`: the event data this sheet belongs to; the server refuses it after a Reset. */

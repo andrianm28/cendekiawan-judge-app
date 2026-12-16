@@ -9,6 +9,7 @@
     "build": "esbuild src/handler.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/handler.mjs --external:@aws-sdk/*",
     "seed": "tsx scripts/seed.ts",
     "seed:committee": "tsx scripts/seed-committee.ts",
+    "seed:presenter": "tsx scripts/seed-presenter.ts",
     "seed:round1": "tsx scripts/seed-round1.ts",
     "seed:finale": "tsx scripts/seed-finale.ts",
     "seed:finale-cards": "tsx scripts/seed-finale-cards.ts",
