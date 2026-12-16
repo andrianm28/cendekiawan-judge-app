@@ -9,6 +9,7 @@ import type { ScoreRecord } from '../storage/scoreStore'
 import type { Judge } from '../judges'
 import { Header } from './Header'
 import { JudgeBadge } from './JudgeBadge'
+import { Materials } from './Materials'
 import { Timer } from './Timer'
 
 const LEVELS: Level[] = [1, 2, 3, 4]
@@ -80,6 +81,8 @@ export function ScoreForm({ team, record, locked, onChange, onBack, footer, time
 
       {judge && <JudgeBadge judge={judge} compact />}
       {locked && <p className="banner">{lockedReason ?? t('closedBanner')}</p>}
+
+      <Materials team={team} />
 
       <p className="muted small rubric-hint">{t('rubricHint', { minutes: Math.round(ev.pitch.seconds / 6) / 10 })}</p>
 
