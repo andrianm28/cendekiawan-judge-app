@@ -4,7 +4,7 @@ import type { FinaleCriterion } from './types'
 
 const A = 'A. Presentation and live demo'
 const B = 'B. Improvement since Round 1'
-const C = 'C. Case for choosing us'
+const C = 'C. Value and Future'
 
 export const FINALE_CRITERIA: FinaleCriterion[] = [
   { key: 'a1', name: 'A1 Live demo', segment: A, weight: 15,
@@ -58,10 +58,10 @@ export const FINALE_CRITERIA: FinaleCriterion[] = [
       3: 'Bedrock is at the core. One safe behavior is shown in the demo (a guardrail block, a refusal, or no personal data).',
       4: 'Level 3, and the team explains why it chose these services and one more way users are protected.',
     } },
-  { key: 'c1', name: 'C1 Why this team', segment: C, weight: 20,
-    question: 'Why should we choose this team?',
+  { key: 'c1', name: 'C1 Why It Matters', segment: C, weight: 20,
+    question: 'Why does this team matter?',
     levels: {
-      1: 'No case.',
+      1: 'No reason it matters is given.',
       2: 'General claims.',
       3: 'A clear problem, the impact, and what is unique.',
       4: 'Level 3, with concrete proof about your users (a number or a user story) and one memorable sentence.',
