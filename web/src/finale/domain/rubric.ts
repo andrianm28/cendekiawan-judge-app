@@ -111,14 +111,14 @@ export const RUBRIC_SEED: Record<string, RubricSeed> = {
   "levels": {
    "1": "Same screens and behaviour as the Round 1 card",
    "2": "Compared with the Round 1 card, only the looks or the text changed, or the team only told you about a change and did not show it",
-   "3": "Compared with the Round 1 card, the main flow clearly works better (fewer steps, a better answer or fewer errors), shown live, with a clear Before and After",
-   "4": "Compared with the Round 1 card, one big improvement that fixes the Round 1 weakness on the card, shown live, with the same input on the Before and the After side by side"
+   "3": "Compared with the Round 1 card, one clear weakness is named and the main flow clearly works better (fewer steps, a better answer or fewer errors), shown live, with a clear Before and After",
+   "4": "Compared with the Round 1 card, one big improvement that fixes the Round 1 weakness, shown live. Level 3, plus the team says why it chose this improvement (one piece of evidence) and gives one measure before and after (a baseline number and a target, or one real before/after example), and the live demo shows the result"
   },
   "evidence": {
    "1": "Same screens and same behaviour as the Before. Before = the Day 1 09:00 record, but never worse than the Round 1 card or video (if worse, use Round 1)",
    "2": "Colours, text, layout changed; no new behaviour, git diff touches only UI/styles",
    "3": "A change on the main flow beyond the Lab 1 to 3 work (Labs are the expected floor); the Before and After card shows it; the 3 typical uses or 5 test prompts improve",
-   "4": "The spec's chosen improvement is done and shown live; the Round 1 weakness is named on the card; the Evidence Summary confirms it"
+   "4": "The spec's chosen improvement is done and shown live; the Round 1 weakness is named on the card; the slide gives the reason and the measure (before, target, after) and the Evidence Summary or the 5-prompt notes confirm it"
   },
   "weight": 12
  },
