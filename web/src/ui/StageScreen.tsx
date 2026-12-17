@@ -8,6 +8,7 @@ import type { Api, ServerState } from '../sync/api'
 import { publicTeamPage } from '../vote/teamPage'
 import { VoteApi, type PublicVote } from '../vote/voteApi'
 import { QrCode } from './QrCode'
+import { StageSound } from './StageSound'
 import { Timer } from './Timer'
 
 /** The university's long name on the LED, when configured. */
@@ -117,6 +118,8 @@ export function StageScreen({ api }: { api: Api }) {
           <p className="stage-team-line">{finished ? t('stageFinished') : t('stageIdleLine', { teams: order.length, categories: new Set(ev.teams.map((x) => x.category)).size })}</p>
         </main>
       )}
+
+      <StageSound clock={timerClock(run, offset)} runKey={team ? `${team.id}@${run.startedAt ?? ''}` : null} limit={ev.pitch.seconds} />
 
       <footer className="stage-bottom">
         {next ? (

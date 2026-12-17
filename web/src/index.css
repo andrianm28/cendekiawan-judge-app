@@ -337,6 +337,8 @@ span.timer { display: inline-flex; align-items: center; }
 .stage-bottom { display: flex; justify-content: space-between; align-items: center; padding: 2.5vh 4vw; font-size: 2.8vh; border-top: 1px solid rgb(255 255 255 / 0.15); background: rgb(0 0 0 / 0.25); min-height: 4vh; }
 .stage-next-label { color: var(--orange, #ff9900); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-right: 1vw; }
 .stage-offline { opacity: 0.6; font-size: 2vh; }
+.stage-sound { position: fixed; right: 0.8vw; bottom: 0.4vh; z-index: 5; font-size: 1.5vh; line-height: 1.2; padding: 0.2vh 0.8vw; border-radius: 1vh; border: 1px solid rgb(255 255 255 / 0.3); background: rgb(0 0 0 / 0.35); color: #fff; opacity: 0.6; cursor: pointer; }
+.stage-sound[aria-pressed="true"] { opacity: 0.9; }
 
 /* Running order: drag and drop (the whole row is the handle) */
 .run-order .run-list { list-style: none; margin: 8px 0 0; padding: 0; user-select: none; }
