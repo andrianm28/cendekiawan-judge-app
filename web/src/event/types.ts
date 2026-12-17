@@ -29,6 +29,8 @@ export interface Team {
   deckUrl: string
   videoUrl: string
   /** Finale UM only: the committee's Round 1 card (https image + one neutral line). Absent or empty = no card. */
+  /** Optional extra link shown only on the presenter screen (button "Demo input text"). https only; absent or empty = no button. */
+  inputTextUrl?: string
   round1Card?: { image: string; line: string }
 }
 

@@ -55,6 +55,20 @@ describe('presenter (stage laptop)', () => {
     expect((await s.call('GET', '/state', undefined, r.body.token)).body.team.id).toBe(b.id)
   })
 
+  it('sends inputTextUrl only for the team that has one', async () => {
+    const s = await setup()
+    const [a, b] = s.cfg.teams
+    const cur = (await s.store.getConfig())!
+    cur.config.teams[0].inputTextUrl = 'https://gist.github.com/x/1'
+    await s.store.putConfig(cur)
+    const admin = await s.login('99999999')
+    const tok = await s.login('123456')
+    await s.call('PUT', '/admin/runorder', { current: a.id }, admin)
+    expect((await s.call('GET', '/state', undefined, tok)).body.team.inputTextUrl).toBe('https://gist.github.com/x/1')
+    await s.call('PUT', '/admin/runorder', { current: b.id }, admin)
+    expect('inputTextUrl' in (await s.call('GET', '/state', undefined, tok)).body.team).toBe(false)
+  })
+
   it('is refused (403) on every write and admin route', async () => {
     const s = await setup()
     const t = await s.login('123456')

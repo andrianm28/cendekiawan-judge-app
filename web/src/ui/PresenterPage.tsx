@@ -8,7 +8,7 @@ import { Timer } from './Timer'
 
 /**
  * The one laptop on stage (?mode=present). It follows the operator's "on stage" team and shows only that team's
- * timer and its Deck, Video and App buttons. It never receives scores, judges, rankings or other teams' links.
+ * timer and its Deck, Video and App buttons, plus an optional per-team extra button (inputTextUrl). It never receives scores, judges, rankings or other teams' links.
  * When the server cannot be reached it keeps the last team and links and shows an offline badge.
  */
 export function PresenterPage({ api, onLogout }: { api: Api; onLogout: () => void }) {
@@ -67,6 +67,7 @@ export function PresenterPage({ api, onLogout }: { api: Api; onLogout: () => voi
             {button('Deck', team.deckUrl)}
             {button('Video', team.videoUrl)}
             {button('App', team.appUrl)}
+            {httpsLink(team.inputTextUrl) && button('Demo input text', team.inputTextUrl ?? '')}
           </div>
         </section>
       )}

@@ -74,3 +74,13 @@ describe('Round 1 card on a team', () => {
     expect(renderToStaticMarkup(<Round1CardView card={{ image: '', line: '' }} />)).toBe('')
   })
 })
+
+describe('inputTextUrl on a team (presenter-only extra link)', () => {
+  const { judges, ...stored } = cfg
+  const withUrl = (v: unknown) => validateConfig({ ...stored, judges, teams: cfg.teams.map((t, i) => (i === 4 ? { ...t, inputTextUrl: v } : t)) })
+  it('is kept when https, dropped when empty, rejected when not https', () => {
+    expect(withUrl('https://gist.github.com/x/1').config?.teams[4].inputTextUrl).toBe('https://gist.github.com/x/1')
+    expect(withUrl('').config?.teams[4]).not.toHaveProperty('inputTextUrl')
+    expect(withUrl('http://x.test/a').errors.map((e) => e.path)).toContain('teams[4].inputTextUrl')
+  })
+})

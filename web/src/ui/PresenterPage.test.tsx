@@ -30,6 +30,22 @@ describe('presenter page', () => {
     }
   })
 
+  it('shows the extra "Demo input text" button only when the team has an https inputTextUrl', async () => {
+    const u = 'https://gist.github.com/x/1'
+    view({ presenterState: async () => st(team(0, { inputTextUrl: u })) })
+    const a = (await screen.findByTestId('present-Demo input text')) as HTMLAnchorElement
+    expect(a.href).toBe(u)
+    expect(a.target).toBe('_blank')
+    expect(a.rel).toContain('noopener')
+    cleanup()
+    for (const bad of [undefined, '', 'http://x.test/i']) {
+      view({ presenterState: async () => st(team(1, bad === undefined ? {} : { inputTextUrl: bad })) })
+      await screen.findByTestId('present-team')
+      expect(screen.queryByTestId('present-Demo input text')).toBeNull()
+      cleanup()
+    }
+  })
+
   it('greys an empty or non-https link as "link missing"', async () => {
     view({ presenterState: async () => st(team(0, { deckUrl: '', videoUrl: 'http://x.test/v' })) })
     await screen.findByTestId('present-team')

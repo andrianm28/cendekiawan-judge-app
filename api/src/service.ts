@@ -229,7 +229,7 @@ export class JudgingService {
         runOrder: { current: r.current, startedAt: r.startedAt, pausedAt: r.pausedAt ?? null, pausedMs: r.pausedMs ?? 0 },
         serverTime: common.serverTime,
         configVersion: common.configVersion,
-        team: t ? { id: t.id, appName: t.appName, teamName: t.teamName, deckUrl: t.deckUrl, videoUrl: t.videoUrl, appUrl: t.appUrl } : null,
+        team: t ? { id: t.id, appName: t.appName, teamName: t.teamName, deckUrl: t.deckUrl, videoUrl: t.videoUrl, appUrl: t.appUrl, ...(t.inputTextUrl ? { inputTextUrl: t.inputTextUrl } : {}) } : null,
       }
     }
     if (s.role === 'judge') {

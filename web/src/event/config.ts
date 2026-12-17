@@ -122,12 +122,14 @@ export function validateConfig(raw: unknown): { config?: EventConfig; errors: Co
     const category = text(o, 'category', p, { max: 30 })
     if (category && !seenCat.has(category)) err(`${p}category`, `Unknown category ${category}`)
     const m = limits.maxText
+    const inputTextUrl = o.inputTextUrl === undefined ? '' : url(o, 'inputTextUrl', p, limits.maxUrl)
     const card = round1Card(o.round1Card, `${p}round1Card`, cardErrors)
     return {
       id, order: int(o, 'order', p, 1, 10000), category, university: text(o, 'university', p, { max: m }),
       universityFull: text(o, 'universityFull', p, { optional: true, max: m }), teamName: text(o, 'teamName', p, { max: m }),
       appName: text(o, 'appName', p, { max: m }), appUrl: url(o, 'appUrl', p, limits.maxUrl),
       deckUrl: url(o, 'deckUrl', p, limits.maxUrl), videoUrl: url(o, 'videoUrl', p, limits.maxUrl),
+      ...(inputTextUrl ? { inputTextUrl } : {}),
       ...(card ? { round1Card: card } : {}),
     }
   })
