@@ -63,7 +63,7 @@ export interface PresenterState {
   runOrder: { current: string | null; startedAt: string | null; pausedAt: string | null; pausedMs: number }
   serverTime: string
   configVersion?: number
-  team: { id: string; appName: string; teamName: string; deckUrl: string; videoUrl: string; appUrl: string } | null
+  team: { id: string; appName: string; teamName: string; deckUrl: string; videoUrl: string; appUrl: string; inputTextUrl?: string } | null
 }
 
 export class ApiError extends Error {
