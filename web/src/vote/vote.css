@@ -26,3 +26,5 @@
 .vote-panel td, .vote-panel th { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
 .vote-panel code { font-size: 1.05em; letter-spacing: 1px; }
 .vote-team:target { outline: 3px solid #ff9900; }
+.team-page { overflow-wrap: anywhere; }
+.team-page .mat-chips { margin: 8px 0; }

@@ -6,7 +6,6 @@ import { fmt } from '../event/texts'
 import type { Team } from '../event/types'
 import type { Api, ServerState } from '../sync/api'
 import { publicTeamPage } from '../vote/teamPage'
-import { VoteApi, type PublicVote } from '../vote/voteApi'
 import { QrCode } from './QrCode'
 import { StageSound } from './StageSound'
 import { Timer } from './Timer'
@@ -14,17 +13,12 @@ import { Timer } from './Timer'
 /** The university's long name on the LED, when configured. */
 const longName = (t: Team) => t.universityFull || t.university
 
-const VOTE_CTA = { draft: 'Voting opens soon', open: 'Vote for this team', closed: 'Voting is closed' } as const
-
-/** QR to the team's public page (Deck, Video, App, Vote) and the voting state. Public data only: no scores. */
-export function StageTeamQr({ teamId, status }: { teamId: string; status: PublicVote['status'] }) {
-  const url = publicTeamPage(teamId)
+/** QR to the team's public page (Deck, Video, App and the Vote button). Public data only: no scores, no vote button here. */
+export function StageTeamQr({ teamId }: { teamId: string }) {
   return (
     <aside className="stage-try">
       <span className="stage-try-label">Scan: Deck · Video · App</span>
-      <QrCode value={url} className="stage-qr" />
-      <span className="stage-vote-cta" data-status={status}>{VOTE_CTA[status]}</span>
-      <span className="stage-try-url">{status === 'open' ? 'Scan, then tap Vote' : 'Scan to see this team'}</span>
+      <QrCode value={publicTeamPage(teamId)} className="stage-qr" />
     </aside>
   )
 }
@@ -34,14 +28,13 @@ export function StageTeamQr({ teamId, status }: { teamId: string; status: Public
  * from the operator board in its own window:
  * the team on stage, its category, the pitch timer and who is up next. It follows the
  * operator's controls and never shows scores or the leaderboard. When the team on stage has
- * a QR code to its public team page (Deck, Video, App, Vote) sits beside the timer, with the voting state.
+ * a QR code to its public team page (Deck, Video, App, Vote) sits beside the timer.
  */
 export function StageScreen({ api }: { api: Api }) {
   const ev = useEvent()
   const t = (k: string, v?: Record<string, string | number>) => fmt(text(ev, k), v)
   const [state, setState] = useState<Pick<ServerState, 'runOrder' | 'serverTime'> | null>(null)
   const [offline, setOffline] = useState(false)
-  const [voteStatus, setVoteStatus] = useState<PublicVote['status']>('draft')
   const [asked, setAsked] = useState(Date.now())
 
   const refresh = useCallback(async () => {
@@ -61,14 +54,6 @@ export function StageScreen({ api }: { api: Api }) {
     const timer = setInterval(() => void refresh(), ev.timing.stageMs)
     return () => clearInterval(timer)
   }, [refresh, ev.timing.stageMs])
-
-  useEffect(() => {
-    const api = new VoteApi()
-    const load = () => api.public().then((d) => setVoteStatus(d.status)).catch(() => { /* keep the last state */ })
-    void load()
-    const timer = setInterval(() => void load(), 5000)
-    return () => clearInterval(timer)
-  }, [])
 
   const run = normalizeRunOrder(ev.teams, state?.runOrder, ev.categories.map((c) => c.id))
   const finished = showFinished(ev.teams, run)
@@ -109,7 +94,7 @@ export function StageScreen({ api }: { api: Api }) {
             <Timer clock={timerClock(run, offset)} />
             <span className="stage-clock-label">{!run.startedAt ? t('pitchStartsSoon') : run.pausedAt ? t('paused') : t('pitchLabel', { minutes: Math.round(ev.pitch.seconds / 6) / 10 })}</span>
           </div>
-          <StageTeamQr teamId={team.id} status={voteStatus} />
+          <StageTeamQr teamId={team.id} />
         </main>
       ) : (
         <main className="stage-main idle">

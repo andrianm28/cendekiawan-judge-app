@@ -9,7 +9,7 @@ const PdfViewer = lazy(() => import('../round1/PdfViewer').then((m) => ({ defaul
 
 type Which = 'deck' | 'video'
 
-const httpsOnly = (url: string): string => {
+export const httpsOnly = (url: string): string => {
   try { const u = new URL(url.trim()); return u.protocol === 'https:' && !u.username && !u.password ? u.href : '' } catch { return '' }
 }
 

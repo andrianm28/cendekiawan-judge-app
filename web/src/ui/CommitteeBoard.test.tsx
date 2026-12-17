@@ -31,7 +31,7 @@ describe('committee view', () => {
     expect(link.textContent).toContain('Public team page')
     expect(link.target).toBe('_blank')
     expect(link.rel).toContain('noopener')
-    expect(link.href).toContain(`?vote=1#team-${ev.teams[0].id}`)
+    expect(link.href).toContain(`?team=${ev.teams[0].id}`)
   })
 
   it('has the same button on the leaderboard and no write control', async () => {
