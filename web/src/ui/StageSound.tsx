@@ -11,6 +11,7 @@ export function StageSound({ clock, runKey, limit }: { clock: TimerClock | null;
   const [now, setNow] = useState(Date.now())
   const cue = useRef(initialCue())
   const onRef = useRef(on)
+  const [pulse, setPulse] = useState(false)
   onRef.current = on
   const running = !!clock && clock.pausedAt === null
 
@@ -26,6 +27,7 @@ export function StageSound({ clock, runKey, limit }: { clock: TimerClock | null;
     const r = stepCue(cue.current, clock ? runKey : null, left, !!clock && clock.pausedAt !== null)
     cue.current = r.state
     if (r.cue && onRef.current) playCue(r.cue)
+    setPulse(!!clock && clock.pausedAt === null && !onRef.current)
   }, [clock, runKey, limit, now])
 
   const toggle = () => {
@@ -35,8 +37,8 @@ export function StageSound({ clock, runKey, limit }: { clock: TimerClock | null;
     if (next) playCue('test')
   }
   return (
-    <button type="button" className="stage-sound" onClick={(e) => { e.stopPropagation(); toggle() }} onDoubleClick={(e) => e.stopPropagation()} aria-pressed={on}>
-      {on ? '🔊 Sound on' : '🔇 Sound off'}
+    <button type="button" onClick={(e) => { e.stopPropagation(); toggle() }} onDoubleClick={(e) => e.stopPropagation()} className={`stage-sound${on ? '' : ' off'}${pulse ? ' pulse' : ''}`} aria-pressed={on}>
+      {on ? '🔊 Sound on' : '🔇 Sound OFF - tap to enable'}
     </button>
   )
 }
