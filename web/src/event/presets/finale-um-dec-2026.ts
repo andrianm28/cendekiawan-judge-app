@@ -4,6 +4,7 @@
 // Dec 2026 preset (overall Top 3 + People's Choice); the pitch is 6 minutes. No PINs here: they live on the server.
 
 import { FINALE_CRITERIA } from '../../finale/domain/rubric'
+import { FINALE_GUIDES } from './finale-guides'
 import { GRAND_FINALE_DEC_2026 } from './grand-finale-dec-2026'
 import type { ConfigJudge, EventConfig, Team } from '../types'
 
@@ -174,6 +175,7 @@ export const FINALE_UM_DEC_2026: EventConfig = {
     criteria: FINALE_CRITERIA.map((c) => ({
       key: c.key, name: c.name, segment: c.segment, segmentTime: '', question: c.question, subtotal: '', points: c.weight,
       levels: { ...c.levels } as Record<'1' | '2' | '3' | '4', string>,
+      ...(FINALE_GUIDES[c.key] ? { stageGuide: { ...FINALE_GUIDES[c.key] } } : {}),
     })),
     tieHelpKeys: ['a1', 'b1'],
     // Level 1 reads "Weak" (deck and participant docs); the shared Round 1 / UM preset keeps "Poor".

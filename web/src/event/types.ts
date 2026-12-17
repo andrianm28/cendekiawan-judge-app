@@ -47,6 +47,18 @@ export interface ConfigJudge {
 
 export interface EventDay { id: string; label: string; date: string; note: string }
 
+/** Optional judge guide for one criterion (finale preset only). Plain text; lines starting "- " are bullets. Never holds weights. */
+export interface CriterionGuide {
+  /** What the criterion asks. */
+  asks: string
+  /** What to look for on stage. */
+  look: string
+  /** How to decide between levels. */
+  decide: string
+  /** One-line tip. */
+  tip: string
+}
+
 export interface CriterionConfig {
   /** Stable key stored in sheets (e.g. d1). */
   key: string
@@ -60,6 +72,8 @@ export interface CriterionConfig {
   subtotal: string
   points: number
   levels: Record<'1' | '2' | '3' | '4', string>
+  /** Absent = no guide button on the score sheet. */
+  stageGuide?: CriterionGuide
 }
 
 export interface AwardRank { id: string; name: string }

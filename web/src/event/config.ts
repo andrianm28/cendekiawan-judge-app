@@ -168,9 +168,16 @@ export function validateConfig(raw: unknown): { config?: EventConfig; errors: Co
     seenKey.add(key)
     const lv = isObj(o.levels) ? o.levels : (err(`${p}levels`, 'Missing'), {})
     const levels = Object.fromEntries(['1', '2', '3', '4'].map((l) => [l, text(lv, l, `${p}levels.`, { max: 300 })])) as EventConfig['rubric']['criteria'][number]['levels']
+    let guide: EventConfig['rubric']['criteria'][number]['stageGuide']
+    if (o.stageGuide !== undefined) {
+      const g = isObj(o.stageGuide) ? o.stageGuide : (err(`${p}stageGuide`, 'Must be an object'), {})
+      const gt = (k: string) => text(g, k, `${p}stageGuide.`, { optional: true, max: 700 })
+      guide = { asks: gt('asks'), look: gt('look'), decide: gt('decide'), tip: gt('tip') }
+    }
     return {
       key, name: text(o, 'name', p, { max: 60 }), segment: text(o, 'segment', p, { max: 60 }), segmentTime: text(o, 'segmentTime', p, { optional: true, max: 30 }),
       question: text(o, 'question', p, { max: 300 }), subtotal: text(o, 'subtotal', p, { optional: true, max: 12 }), points: int(o, 'points', p, 1, 1000), levels,
+      ...(guide ? { stageGuide: guide } : {}),
     }
   })
   const tieHelp = Array.isArray(ru.tieHelpKeys) ? ru.tieHelpKeys : (err('rubric.tieHelpKeys', 'Must be a list of criterion keys'), [])

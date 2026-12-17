@@ -37,7 +37,8 @@ describe('default configuration', () => {
   })
   it('carries the reviewed level text: A2 by 6:00, B1 only about change, B3 about the app today, backup video rule on A1', () => {
     const by = Object.fromEntries(defaultFinaleConfig().criteria.map((x) => [x.key, x]))
-    expect(by.a2.levels[3]).toBe('Clear, finishes by 6:00, and every member has a role.')
+    expect(by.a2.levels[3]).toBe('Clear, and finishes by 6:00.')
+    expect(by.b2.levels[4]).toBe('Level 3, plus one fact and one before-and-after measure (or one clear before-and-after example).')
     expect(by.b1.levels[1]).not.toMatch(/Day-1/)
     expect(by.b1.levels[4]).toBe('Level 3, and a clear gain on a Round 1 weakness, shown live.')
     expect(by.b3.levels[3]).toBe('Clear to use, and good answers on the demo input.')

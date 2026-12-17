@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TimerClock } from '../domain/runOrder'
 import { categoryOf, text } from '../event/config'
 import { useEvent } from '../event/context'
 import { finalScore, isComplete, segmentsOf, weightPct, type PartialSheet, type Segment } from '../event/rubric'
 import { fmt } from '../event/texts'
-import type { Level, Team } from '../event/types'
+import type { CriterionGuide, Level, Team } from '../event/types'
 import type { ScoreRecord } from '../storage/scoreStore'
 import type { Judge } from '../judges'
 import { Header } from './Header'
@@ -156,12 +156,22 @@ function CriterionRow({ c, value, disabled, onPick }: {
   onPick: (key: string, level: Level) => void
 }) {
   const ev = useEvent()
+  const [open, setOpen] = useState(false)
+  const panelId = `guide-${c.key}`
   return (
     <div className="crit">
       <div className="crit-head">
         <span><b>{c.code}</b> {c.name} {ev.rubric.showWeights && <span className="muted small">{weightPct(ev, c).toFixed(1)}%</span>}</span>
         <span className="crit-question">{c.question}</span>
       </div>
+      {c.stageGuide && (
+        <>
+          <button type="button" className="guide-btn" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+            {open ? 'Hide guide' : 'Guide'}
+          </button>
+          {open && <GuidePanel id={panelId} guide={c.stageGuide} />}
+        </>
+      )}
       <div className="levels" role="radiogroup" aria-label={c.name}>
         {LEVELS.map((l) => (
           <button
@@ -177,6 +187,31 @@ function CriterionRow({ c, value, disabled, onPick }: {
           </button>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Plain text with "- " bullet lines (same format as the Round 1 guide). */
+function GuideText({ body }: { body: string }) {
+  const lines = body.split('\n').filter(Boolean)
+  const bullets = lines.filter((l) => l.startsWith('- '))
+  const plain = lines.filter((l) => !l.startsWith('- '))
+  return (
+    <>
+      {plain.map((l, i) => <p key={i}>{l}</p>)}
+      {bullets.length > 0 && <ul>{bullets.map((l, i) => <li key={i}>{l.slice(2)}</li>)}</ul>}
+    </>
+  )
+}
+
+/** The guide of one criterion: what it asks, what to look for, how to decide between levels, one tip. */
+function GuidePanel({ id, guide }: { id: string; guide: CriterionGuide }) {
+  const parts: [string, string][] = [
+    ['What it asks', guide.asks], ['What to look for on stage', guide.look], ['How to decide between levels', guide.decide], ['Tip', guide.tip],
+  ]
+  return (
+    <div id={id} className="guide-panel">
+      {parts.filter(([, b]) => b).map(([h, b]) => <section key={h}><h3>{h}</h3><GuideText body={b} /></section>)}
     </div>
   )
 }
