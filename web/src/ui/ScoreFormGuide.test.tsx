@@ -37,7 +37,7 @@ describe('finale criterion guide', () => {
     expect(g('a1')).toContain('2 at most')
     expect(g('a2')).toContain('6:00')
     expect(g('b1')).toContain('count the same')
-    expect(g('b1')).toContain('0:45')
+    expect(g('b1')).not.toContain('0:45')
     expect(g('b2')).toContain('One improvement only')
     expect(g('b4')).toContain('Bedrock')
   })

@@ -13,14 +13,14 @@ export const FINALE_GUIDES: Record<string, CriterionGuide> = {
     tip: 'Score what runs on screen, not what the team says it can do.',
   },
   a2: {
-    asks: 'Was the talk clear, and did it finish by 6:00 with every member playing a part?',
-    look: '- A clear order, with smooth changes between speakers.\n- Every team member has a role.\n- The talk stops at 6:00. What was not shown by then is not scored.',
+    asks: 'Was the talk clear, and did it finish by 6:00?',
+    look: '- A clear order that is easy to follow. One speaker is enough.\n- The talk stops at 6:00. What was not shown by then is not scored.',
     decide: `${RULE}\n- The 6:00 limit counts only here.\n- Judge clarity, not accent or how fancy the slides look.`,
     tip: 'Can you repeat their message in one sentence? That is the step from 3 to 4.',
   },
   b1: {
     asks: 'Compared with the Round 1 card, how big is the refinement or improvement, and was it shown live?',
-    look: '- Compare what runs on stage with the Round 1 card.\n- One real change in the main flow, shown live.\n- The Before part stops at 0:45. There is no extension.',
+    look: '- Compare what runs on stage with the Round 1 card.\n- One real change in the main flow, shown live.',
     decide: `${RULE}\n- A change that is only told scores 2 at most. So does a change in look or text only.\n- Refinement and improvement count the same. Only the size of the change and the proof matter.\n- Level 4 needs a clear gain on a Round 1 weakness, shown live.\n- A backup video recorded from the locked app counts as shown.`,
     tip: 'Score what you see. Do not use your memory of a team\'s Round 1 rank or score.',
   },
@@ -28,7 +28,7 @@ export const FINALE_GUIDES: Record<string, CriterionGuide> = {
     asks: 'Did the team say what they learned in Round 1, why they chose this improvement, and give one measure?',
     look: '- The lesson from Round 1.\n- Why they chose this one.\n- One measure before and after, or one concrete before and after example.',
     decide: `${RULE}\n- One improvement only. A list of many adds nothing.\n- A weak Round 1 position does not lower the level.\n- B1 scores what you see. B2 scores what the team says about why.`,
-    tip: 'Level 4 needs one piece of evidence and one measure.',
+    tip: 'Level 4 needs one fact and one before-and-after measure (or one clear before-and-after example).',
   },
   b3: {
     asks: 'Is the app easy to use and are the answers good, as it is today?',
