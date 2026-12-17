@@ -3,6 +3,7 @@ import { hashPin } from './auth'
 import { makeHandler } from './handler'
 import { ApiError, CORRECTION_STEP, JudgingService, LOGIN_MAX_FAILURES } from './service'
 import { memoryStore } from './store'
+import { marshall } from '@aws-sdk/util-dynamodb'
 import { UM_OCT_2026 as UM } from '../../web/src/event/presets/um-oct-2026'
 
 const CATEGORIES = UM.categories
@@ -504,6 +505,20 @@ describe('guards found in the 18 Oct UAT', () => {
     const r = await call(handler, 'PUT', `/scores/${winners[0]}`, { sheet: PLAIN, note: '', status: 'draft', version: 2 }, g1)
     expect(r.status).toBe(423)
     expect((await store.getScore('g1', winners[0]))?.status).toBe('submitted')
+  })
+
+  it('saves a tie move with a reason (no undefined field reaches DynamoDB)', async () => {
+    const { handler, store } = await setup()
+    const admin = (await call(handler, 'POST', '/login', { pin: '999999' })).body.token
+    const winners = await scoreEveryTeam(handler, { t02: FULL })
+    await call(handler, 'PUT', '/admin/runorder', { deliberation: true }, admin)
+    // DynamoDB's marshaller throws on an undefined value; the memory store does not.
+    const put = store.putDeliberation.bind(store)
+    store.putDeliberation = async (d) => { marshall(d); return put(d) }
+    const log = [{ at: 'now', teamId: winners[1], from: 2, to: 1, reason: 'Panel vote' }]
+    const r = await call(handler, 'PUT', '/admin/deliberation', { order: [winners[1], winners[0]], log, lockedAt: null }, admin)
+    expect(r.status).toBe(200)
+    expect((await store.getDeliberation())?.log).toHaveLength(1)
   })
 
   it('applies a tie pick only to the tie it was made for', async () => {
