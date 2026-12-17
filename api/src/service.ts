@@ -467,7 +467,11 @@ export class JudgingService {
       const proposed = proposeRanks(cfg, cfg.categories.map((c) => rankCategory(cfg, c.id, sheets, picks[c.id])), picks[OVERALL])
       if (!keepsScoreOrder(proposed, d.order)) throw new ApiError(409, 'not_tied', 'Only winners with exactly the same average can change places')
     }
-    await this.store.putDeliberation({ ...d, manual: prev?.manual ?? d.manual })
+    // No `manual: undefined`: DynamoDB's marshaller refuses undefined values.
+    const manual = prev?.manual ?? d.manual
+    const { manual: _m, ...rest } = d
+    void _m
+    await this.store.putDeliberation(manual ? { ...rest, manual } : rest)
     if (d.lockedAt) {
       // A sheet or tie pick written while this Lock was being checked: check again now the lock
       // is stored (the score save checks after its write too), and take the lock back if needed.
