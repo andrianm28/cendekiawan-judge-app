@@ -1,6 +1,7 @@
 // Event configuration: validation, change classification and the helpers screens and API share. Pure: no I/O.
 
 import { DEFAULT_TEXTS, type TextKey } from './texts'
+import { round1Card } from '../finale/domain/config'
 import type { ConfigError, EventConfig, StoredConfig } from './types'
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,29}$/
@@ -109,6 +110,7 @@ export function validateConfig(raw: unknown): { config?: EventConfig; errors: Co
     return { id, name: text(o, 'name', p, { max: 80 }), image: path_(o, 'image', p) }
   })
 
+  const cardErrors: string[] = []
   const seenTeam = new Set<string>()
   const teams = list('teams', 1, limits.maxTeams).map((t, i) => {
     const o = isObj(t) ? t : {}
@@ -120,13 +122,17 @@ export function validateConfig(raw: unknown): { config?: EventConfig; errors: Co
     const category = text(o, 'category', p, { max: 30 })
     if (category && !seenCat.has(category)) err(`${p}category`, `Unknown category ${category}`)
     const m = limits.maxText
+    const card = round1Card(o.round1Card, `${p}round1Card`, cardErrors)
     return {
       id, order: int(o, 'order', p, 1, 10000), category, university: text(o, 'university', p, { max: m }),
       universityFull: text(o, 'universityFull', p, { optional: true, max: m }), teamName: text(o, 'teamName', p, { max: m }),
       appName: text(o, 'appName', p, { max: m }), appUrl: url(o, 'appUrl', p, limits.maxUrl),
       deckUrl: url(o, 'deckUrl', p, limits.maxUrl), videoUrl: url(o, 'videoUrl', p, limits.maxUrl),
+      ...(card ? { round1Card: card } : {}),
     }
   })
+
+  for (const e of cardErrors) { const i = e.indexOf(': '); err(i < 0 ? e : e.slice(0, i), i < 0 ? 'Invalid Round 1 card' : e.slice(i + 2)) }
 
   const seenJudge = new Set<string>()
   const judges = list('judges', 0, limits.maxJudges).map((j, i) => {

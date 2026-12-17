@@ -28,6 +28,8 @@ export interface Team {
   appUrl: string
   deckUrl: string
   videoUrl: string
+  /** Finale UM only: the committee's Round 1 card (https image + one neutral line). Absent or empty = no card. */
+  round1Card?: { image: string; line: string }
 }
 
 /** A judge as the operator manages it. PINs are never part of the configuration. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { validateConfig } from './config'
 import { PRESETS, presetConfig } from './presets'
 import { Materials } from '../ui/Materials'
+import { Round1CardView } from '../finale/Round1CardView'
 
 const cfg = presetConfig('finale-um-dec-2026')!
 
@@ -44,5 +45,32 @@ describe('Materials', () => {
     const h = html({ deckUrl: '', videoUrl: '', appUrl: 'https://example.com/' })
     expect(h).toContain('App ↗'); expect(h).not.toContain('Deck'); expect(h).not.toContain('Video')
     expect(html({ deckUrl: '', videoUrl: '', appUrl: 'https://u:p@x.example' })).toBe('')
+  })
+})
+
+describe('finale UM level 1 label', () => {
+  it('reads Weak here, and Round 1 / UM keep Poor', () => {
+    expect(cfg.rubric.levelNames).toEqual(['Weak', 'Fair', 'Good', 'Excellent'])
+    expect(presetConfig('um-oct-2026')!.rubric.levelNames[0]).toBe('Poor')
+  })
+})
+
+describe('Round 1 card on a team', () => {
+  const { judges, ...stored } = cfg
+  const withCard = (card: unknown) => validateConfig({ ...stored, judges, teams: cfg.teams.map((t, i) => (i === 0 ? { ...t, round1Card: card } : t)) })
+  it('is kept when valid and optional when absent', () => {
+    const r = withCard({ image: 'https://x.test/f1.png', line: 'One neutral line.', score: 3 })
+    expect(r.config?.teams[0].round1Card).toEqual({ image: 'https://x.test/f1.png', line: 'One neutral line.' })
+    expect(r.config?.teams[1].round1Card).toBeUndefined()
+  })
+  it('rejects a non-https image and an overlong line', () => {
+    expect(withCard({ image: 'http://x.test/a.png', line: 'x' }).errors.length).toBeGreaterThan(0)
+    expect(withCard({ image: '', line: 'x'.repeat(201) }).errors.length).toBeGreaterThan(0)
+  })
+  it('renders image and line, and nothing when empty', () => {
+    const h = renderToStaticMarkup(<Round1CardView card={{ image: 'https://x.test/f1.png', line: 'One neutral line.' }} />)
+    expect(h).toContain('https://x.test/f1.png'); expect(h).toContain('One neutral line.')
+    expect(renderToStaticMarkup(<Round1CardView card={undefined} />)).toBe('')
+    expect(renderToStaticMarkup(<Round1CardView card={{ image: '', line: '' }} />)).toBe('')
   })
 })
