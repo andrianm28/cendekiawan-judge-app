@@ -181,4 +181,6 @@ export const FINALE_UM_DEC_2026: EventConfig = {
     // Level 1 reads "Weak" (deck and participant docs); the shared Round 1 / UM preset keeps "Poor".
     levelNames: ['Weak', 'Fair', 'Good', 'Excellent'],
   },
+  // The footer button reads as an action. Round 1 and UM October keep the default texts.
+  texts: { ...GRAND_FINALE_DEC_2026.texts, submitScore: 'Submit scores', scoreAll: 'Score all {n} criteria to submit ({done}/{n})' },
 }

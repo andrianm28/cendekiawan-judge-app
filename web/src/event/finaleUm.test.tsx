@@ -55,6 +55,15 @@ describe('finale UM level 1 label', () => {
   })
 })
 
+describe('finale sheet wording', () => {
+  it('no level text refers to another level, and the submit button reads as an action', () => {
+    for (const c of cfg.rubric.criteria) for (const l of ['1', '2', '3', '4'] as const) expect(c.levels[l]).not.toMatch(/\blevel \d/i)
+    expect(cfg.texts.submitScore).toBe('Submit scores')
+    expect(cfg.texts.scoreAll).toBe('Score all {n} criteria to submit ({done}/{n})')
+    expect(JSON.stringify(cfg.rubric)).not.toMatch(/guardrail|refusal|masks|Round 1 card/)
+  })
+})
+
 describe('Round 1 card on a team', () => {
   const { judges, ...stored } = cfg
   const withCard = (card: unknown) => validateConfig({ ...stored, judges, teams: cfg.teams.map((t, i) => (i === 0 ? { ...t, round1Card: card } : t)) })
