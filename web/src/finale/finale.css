@@ -40,7 +40,7 @@
 .fin .fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .fin .fin-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; }
 .fin .fin-field.wide { grid-column: 1 / -1; margin-top: 6px; }
-.fin .fin-field input, .fin .fin-field select, .fin textarea { font: inherit; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+.fin .fin-field input, .fin .fin-field select, .fin textarea { font: inherit; padding: 6px 8px; width: 100%; box-sizing: border-box; color: inherit; }
 .fin .fin-prompts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; border: 0; padding: 0; margin: 8px 0; }
 .fin .fin-prompts legend { font-size: 0.85rem; padding: 0; margin-bottom: 4px; }
 .fin .fin-scroll { overflow-x: auto; }
@@ -84,3 +84,7 @@
   .fin .fin-list { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 700px) and (orientation: portrait) { .fin .fin-list { grid-template-columns: 1fr; } .fin .fin-level { min-height: 96px; } }
+
+/* Round 1 materials: three link buttons, at least 44 px high, wrap instead of scrolling sideways. */
+.fin .fin-r1links-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin .fin-r1link { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 88px; min-height: 44px; min-width: 44px; padding: 0 14px; text-decoration: none; box-sizing: border-box; color: inherit; }

@@ -7,6 +7,7 @@ import { LABEL_NAME, LEVELS, noteReady, type Finalist, type FinaleJudge, type Ju
 import { NoteForm, ValidatorFactsCard } from './ValidatorNote'
 import { Modal } from '../round1/Modal'
 import { Round1CardView } from './Round1CardView'
+import { Round1LinksView } from './Round1LinksView'
 import { LocalStore, refusedIds, teamStatus, type NoteData, syncJudge, waiting, type Saved, type SyncResult } from './sync'
 
 const SYNC_MS = 8000
@@ -134,6 +135,7 @@ function TeamSheet({ team, cfg, judge, saved, sync, facts, onBack, onSheet, onNo
       <div className="fin-split">
       <aside className="fin-aside">
         <Round1CardView card={team.round1Card} />
+        <Round1LinksView team={team} />
         <ValidatorFactsCard facts={validator ? undefined : facts} />
       </aside>
       <div className="fin-main">
