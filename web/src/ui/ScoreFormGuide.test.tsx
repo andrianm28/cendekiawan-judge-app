@@ -38,7 +38,7 @@ describe('finale criterion guide', () => {
     expect(g('a2')).toContain('6:00')
     expect(g('b1')).toContain('count the same')
     expect(g('b1')).not.toContain('0:45')
-    expect(g('b2')).toContain('One improvement only')
+    expect(g('b2')).toContain('Pick ONE improvement')
     expect(g('b4')).toContain('Bedrock')
   })
   it('survives the config validator', () => {

@@ -8,7 +8,7 @@ const RULE = 'Give the highest level where the whole description is true. If onl
 export const FINALE_GUIDES: Record<string, CriterionGuide> = {
   a1: {
     asks: 'Does the locked app run live on stage, on the main flow including the improved part?',
-    look: '- The main flow from start to end, with the improvement inside it. Showing only the improvement is not enough for level 3.\n- A recorded clip is allowed only for a step over 5 seconds, and it must say "Recorded clip" on screen the whole time.\n- Only what is shown live is scored.',
+    look: '- The main flow from start to end, with the improvement inside it. Showing only the improvement is not enough.\n- A recorded clip is allowed only for a step over 5 seconds, and it must say "Recorded clip" on screen the whole time.\n- Only what is shown live is scored.',
     decide: `${RULE}\n- If the live demo fails and the team moves to the backup video, A1 is 2 at most. Only A1 is capped.\n- Level 4 needs a smooth run with no clip at all.`,
     tip: 'Score what runs on screen, not what the team says it can do.',
   },
@@ -19,16 +19,16 @@ export const FINALE_GUIDES: Record<string, CriterionGuide> = {
     tip: 'Can you repeat their message in one sentence? That is the step from 3 to 4.',
   },
   b1: {
-    asks: 'Compared with the Round 1 card, how big is the refinement or improvement, and was it shown live?',
-    look: '- Compare what runs on stage with the Round 1 card.\n- One real change in the main flow, shown live.',
-    decide: `${RULE}\n- A change that is only told scores 2 at most. So does a change in look or text only.\n- Refinement and improvement count the same. Only the size of the change and the proof matter.\n- Level 4 needs a clear gain on a Round 1 weakness, shown live.\n- A backup video recorded from the locked app counts as shown.`,
+    asks: 'What is better now than in Round 1, and was it shown live?',
+    look: '- Compare what runs on stage with the Round 1 section above.\n- One real change in the main flow, shown live.',
+    decide: `${RULE}\n- A change that is only told scores 2 at most. So does a change in look or text only.\n- A fix and something new count the same. Only the size of the change and the proof matter.\n- Level 4 needs a clear gain on a Round 1 weakness, shown live.\n- A backup video recorded from the locked app counts as shown.`,
     tip: 'Score what you see. Do not use your memory of a team\'s Round 1 rank or score.',
   },
   b2: {
-    asks: 'Did the team say what they learned in Round 1, why they chose this improvement, and give one measure?',
-    look: '- The lesson from Round 1.\n- Why they chose this one.\n- One measure before and after, or one concrete before and after example.',
-    decide: `${RULE}\n- One improvement only. A list of many adds nothing.\n- A weak Round 1 position does not lower the level.\n- B1 scores what you see. B2 scores what the team says about why.`,
-    tip: 'Level 4 needs one fact and one before-and-after measure (or one clear before-and-after example).',
+    asks: 'Why did the team pick this improvement?',
+    look: '- The Round 1 weakness they name.\n- Why they chose this one.\n- For a 4: one measure before and after, or one concrete before and after example.',
+    decide: `${RULE}\n- Pick ONE improvement. A long list earns no extra credit.\n- A weaker Round 1 position does not lower the level.\n- B1 scores what you see. B2 scores what the team says about why.`,
+    tip: 'For a 4: name one Round 1 weakness and why, plus one fact and one before-and-after measure (or one clear example).',
   },
   b3: {
     asks: 'Is the app easy to use and are the answers good, as it is today?',
@@ -37,9 +37,9 @@ export const FINALE_GUIDES: Record<string, CriterionGuide> = {
     tip: 'A named user finishing a real task from start to end is what makes a 4.',
   },
   b4: {
-    asks: 'Is Amazon Bedrock (the AWS service that runs the AI model) at the core, and did the demo show one safe behavior?',
-    look: '- Is a Bedrock model answering?\n- Was one unsafe or off-topic input blocked or refused on stage?\n- Is there one more way users are protected? For example: a note that AI can be wrong, a human check for health, legal or money advice, or a limit on what the app can do.',
-    decide: `${RULE}\n- Told but not shown is 2. "The model would refuse that" with no refusal on screen is 2.\n- A slide of a guardrail, with no unsafe input tried, does not count.\n- A safe input that works is not safety. The unsafe input must be stopped.\n- Words like "secure" or "responsible" with no named risk and no named rule do not count.\n- If the demo failed and the backup video from the locked app was used, score B4 on what the video shows. Do not lower B4 for the failure.`,
+    asks: 'Is Amazon Bedrock (the AWS service that runs the AI model) at the core, and can we see the app behave safely?',
+    look: '- Is a Bedrock model answering?\n- Was one unsafe or off-topic input stopped on stage?\n- For a 4, is there one more way users are protected? For example: a note that AI can be wrong, a human check for health, legal or money advice, or a limit on what the app can do.',
+    decide: `${RULE}\n- Told but not shown is 2. "The app would stop that" with nothing stopped on screen is 2.\n- A slide about a safety filter, with no unsafe input tried, does not count.\n- A safe input that works is not safety. The unsafe input must be stopped.\n- Words like "secure" or "responsible" with no named risk and no named rule do not count.\n- If the demo failed and the backup video from the locked app was used, score B4 on what the video shows. Do not lower B4 for the failure.`,
     tip: 'Safety needs an unsafe or off-topic input that is stopped.',
   },
   c1: {
