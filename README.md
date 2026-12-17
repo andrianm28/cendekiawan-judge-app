@@ -2,6 +2,8 @@
 
 Tablet judging app for CendekiAwan live finals: the stage, the judges' tablets and the operator board. Every event-specific value (teams, judges, categories, rubric, awards, texts, timing) is configured by the operator in **Settings** and stored on the server; see [Live app configuration](#live-app-configuration). Presets: the Grand Final of 20 Oct 2026 at UM (the default seed) and the CendekiAwan National Bedrock Hackathon Grand Finale, 16–18 Dec 2026.
 
+Handoff (architecture, deploy, event-day runbook, decisions, open work): [`docs/HANDOFF.md`](docs/HANDOFF.md). Supporting scripts: [`tools/`](tools/README.md).
+
 ```
 cd web
 npm install

@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# door prize: generated page and participant lists hold personal data
+tools/doorprize/*.tsv
+tools/doorprize/doorprize-wheel-offline.html
