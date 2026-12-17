@@ -176,5 +176,7 @@ export const FINALE_UM_DEC_2026: EventConfig = {
       levels: { ...c.levels } as Record<'1' | '2' | '3' | '4', string>,
     })),
     tieHelpKeys: ['a1', 'b1'],
+    // Level 1 reads "Weak" (deck and participant docs); the shared Round 1 / UM preset keeps "Poor".
+    levelNames: ['Weak', 'Fair', 'Good', 'Excellent'],
   },
 }

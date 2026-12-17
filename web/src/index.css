@@ -388,6 +388,8 @@ span.timer { display: inline-flex; align-items: center; }
 .materials .mat-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0; }
 .mat-chip { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+.fin-r1card img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.fin-r1card p { margin: 8px 0 0; }
 .mat-chip.on { background: var(--orange); color: var(--navy-900); border-color: var(--orange); }
 .mat-box { margin: 8px 0; max-width: 100%; }
 .mat-frame { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 8px; background: #000; }
