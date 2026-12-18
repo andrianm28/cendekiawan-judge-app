@@ -21,6 +21,7 @@ import { useScores } from './ui/useScores'
 import { CommitteeBoard } from './ui/CommitteeBoard'
 import { PresenterPage } from './ui/PresenterPage'
 import { TeamPage } from './vote/TeamPage'
+import { VoteBoard } from './vote/VoteBoard'
 import { VotePage } from './vote/VotePage'
 import { VoteScreen } from './vote/VoteScreen'
 
@@ -89,6 +90,7 @@ function OnlineApp({ base }: { base: string }) {
   if (new URLSearchParams(window.location.search).get('screen') === 'stage') return <StageScreen api={api} />
   // Audience voting is public: attendees scan the QR code on the projector.
   if (new URLSearchParams(window.location.search).get('screen') === 'vote') return <VoteScreen />
+  if (new URLSearchParams(window.location.search).has('voteboard')) return <VoteBoard />
   const teamParam = new URLSearchParams(window.location.search).get('team')
   if (teamParam) return <TeamPage teamId={teamParam} />
   if (new URLSearchParams(window.location.search).has('vote')) return <VotePage />

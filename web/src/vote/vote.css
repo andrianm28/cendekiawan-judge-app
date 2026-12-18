@@ -28,3 +28,33 @@
 .vote-team:target { outline: 3px solid #ff9900; }
 .team-page { overflow-wrap: anywhere; }
 .team-page .mat-chips { margin: 8px 0; }
+.vote-board { min-height: 100vh; background: var(--navy-900, #0c1328); color: #fff; box-sizing: border-box; padding-bottom: 24px; }
+.vote-board-head { background: var(--navy-900, #0c1328); border-bottom: 4px solid #ff9900; text-align: center; padding: 16px 12px; }
+.vote-board-head h1 { margin: 4px 0; font-size: clamp(1.8rem, 4vw, 3.2rem); }
+.vote-board-logo { max-height: 56px; max-width: 70%; }
+.vote-board-total { margin: 0; color: #ff9900; font-weight: 700; font-size: clamp(1.2rem, 2.6vw, 2rem); }
+.vote-board-wait { text-align: center; font-size: clamp(1.4rem, 3vw, 2.4rem); padding: 12vh 16px; margin: 0; }
+.vote-board-list { list-style: none; margin: 12px auto; padding: 0 12px; max-width: 1500px; display: grid; gap: 8px; }
+.vote-board-row { display: grid; grid-template-columns: minmax(2.4em, auto) minmax(0, 1fr) auto; grid-template-areas: 'rank name votes' 'bar bar bar'; gap: 4px 12px; align-items: center; background: var(--navy-800, #15172c); border-radius: 12px; padding: 8px 14px; }
+.vote-board-rank { white-space: nowrap; grid-area: rank; font-size: clamp(1.4rem, 3vw, 2.6rem); font-weight: 800; color: #ff9900; }
+.vote-board-name { grid-area: name; display: grid; min-width: 0; }
+.vote-board-name strong { font-size: clamp(1.1rem, 2.4vw, 2.1rem); overflow-wrap: anywhere; }
+.vote-board-name small { color: #9daaba; font-size: clamp(.85rem, 1.5vw, 1.3rem); overflow-wrap: anywhere; }
+.vote-board-votes { grid-area: votes; text-align: right; font-size: clamp(1.4rem, 3vw, 2.6rem); font-weight: 800; }
+.vote-board-votes small { display: block; font-size: .5em; color: #9daaba; font-weight: 600; }
+.vote-board-bar { grid-area: bar; height: 12px; background: #1f2639; border-radius: 6px; overflow: hidden; }
+.vote-board-bar i { display: block; height: 100%; background: #ff9900; border-radius: 6px; }
+@media (min-width: 900px) {
+  .vote-board-head { padding: 8px 12px; position: relative; }
+  .vote-board-logo { position: absolute; left: 16px; top: 12px; max-height: 40px; }
+  .vote-board-head h1 { font-size: 3.2vh; margin: 0; }
+  .vote-board-total { font-size: 2.6vh; }
+  .vote-board-list { gap: 0.8vh; margin: 1vh auto; }
+  .vote-board-row { grid-template-columns: 4.5vh minmax(0, 1fr) 38% 12vh; grid-template-areas: 'rank name bar votes'; padding: 0.5vh 16px; height: 7.6vh; box-sizing: border-box; }
+  .vote-board-rank { font-size: 4vh; }
+  .vote-board-name strong { font-size: 3.2vh; line-height: 1.1; }
+  .vote-board-name small { font-size: 2vh; }
+  .vote-board-votes { font-size: 4vh; display: flex; gap: 1vh; justify-content: flex-end; align-items: baseline; }
+  .vote-board-votes small { display: inline; font-size: 2vh; }
+  .vote-board-bar { height: 2vh; }
+}

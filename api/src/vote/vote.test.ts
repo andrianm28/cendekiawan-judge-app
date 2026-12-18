@@ -114,6 +114,22 @@ describe('audience vote', () => {
     expect((await s.call('GET', '/vote/public')).body.results).toHaveLength(10)
   })
 
+  it('public view carries no per-team counts while open, or closed and unpublished', async () => {
+    const s = await setup()
+    await s.open()
+    await s.cast(await s.voter(), 'f2')
+    let body = (await s.call('GET', '/vote/public')).body
+    expect(body.results).toBeUndefined()
+    await s.call('PUT', '/vote/admin/settings', { publishResults: true }, s.admin)
+    body = (await s.call('GET', '/vote/public')).body
+    expect(body.results).toBeUndefined() // the publish flag alone is not enough while voting is open
+    expect(JSON.stringify(body)).not.toMatch(/"votes"/)
+    await s.close()
+    body = (await s.call('GET', '/vote/public')).body
+    expect(body.results).toHaveLength(10)
+    expect(Object.keys(body.results[0]).sort()).toEqual(['teamId', 'teamName', 'university', 'votes'])
+  })
+
   it('shows a tie to the operator and lets only a tied team become the winner', async () => {
     const s = await setup()
     await s.open()
