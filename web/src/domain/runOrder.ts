@@ -24,6 +24,8 @@ export interface RunOrder {
   reached?: number
   /** Judges' deliberation is open: judges may change scores they already submitted. */
   deliberation?: boolean
+  /** Team whose public-page QR the operator shows on the stage and presenter screens, or null. Hidden when the timer starts. */
+  qrTeam?: string | null
 }
 
 /**
@@ -33,7 +35,7 @@ export interface RunOrder {
 export function defaultRunOrder(teams: Teams, categoryIds: string[] = [...new Set(teams.map((t) => t.category))]): RunOrder {
   const rank = (c: string) => { const i = categoryIds.indexOf(c); return i < 0 ? categoryIds.length : i }
   const order = [...teams].sort((a, b) => rank(a.category) - rank(b.category) || a.order - b.order).map((t) => t.id)
-  return { order, current: null, startedAt: null, pausedAt: null, pausedMs: 0, reached: -1, deliberation: false }
+  return { order, current: null, startedAt: null, pausedAt: null, pausedMs: 0, reached: -1, deliberation: false, qrTeam: null }
 }
 
 const catOf = (teams: Teams, id: string): CategoryId | undefined => teams.find((t) => t.id === id)?.category
@@ -49,7 +51,7 @@ export function normalizeRunOrder(teams: Teams, r: Partial<RunOrder> | null | un
   const pausedAt = startedAt && isTime(r?.pausedAt) ? r.pausedAt : null
   const pausedMs = startedAt && Number.isFinite(r?.pausedMs) && r!.pausedMs! > 0 ? Math.round(r!.pausedMs!) : 0
   const reached = Number.isInteger(r?.reached) ? Math.max(-1, Math.min(r!.reached!, blocks(teams, order).length - 1)) : -1
-  return { order, current, startedAt, pausedAt, pausedMs, reached: Math.max(reached, blockOf(teams, order, current)), deliberation: r?.deliberation === true }
+  return { order, current, startedAt, pausedAt, pausedMs, reached: Math.max(reached, blockOf(teams, order, current)), deliberation: r?.deliberation === true, qrTeam: r?.qrTeam && known.has(r.qrTeam) ? r.qrTeam : null }
 }
 
 /** Categories in the order their teams present. */

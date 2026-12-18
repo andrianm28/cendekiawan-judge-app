@@ -4,6 +4,7 @@ import { timerClock, type RunOrder } from '../domain/runOrder'
 import { useConfigVersion, useEvent } from '../event/context'
 import type { Api, PresenterState } from '../sync/api'
 import { Header } from './Header'
+import { TransitionQr } from './TransitionQr'
 import { Timer } from './Timer'
 
 /**
@@ -51,6 +52,7 @@ export function PresenterPage({ api, onLogout }: { api: Api; onLogout: () => voi
   }
   return (
     <div className="screen wide presenter">
+      {state?.qr && <TransitionQr teamId={state.qr.id} appName={state.qr.appName} teamName={state.qr.teamName} timer={run?.startedAt ? <Timer clock={clock} /> : undefined} />}
       <Header>
         <div className="bar-title"><strong>Stage</strong></div>
         {offline && <span className="pill draft" data-testid="present-offline" role="status">offline</span>}

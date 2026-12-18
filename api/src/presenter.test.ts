@@ -45,7 +45,7 @@ describe('presenter (stage laptop)', () => {
     expect(state.status).toBe(200)
     expect(state.body.team.id).toBe(a.id)
     expect(state.body.team.deckUrl).toBe('https://example.com/deck-0.pdf')
-    expect(Object.keys(state.body).sort()).toEqual(['configVersion', 'runOrder', 'serverTime', 'team'])
+    expect(Object.keys(state.body).sort()).toEqual(['configVersion', 'qr', 'runOrder', 'serverTime', 'team'])
     const text = JSON.stringify(state.body)
     expect(text).not.toContain('deck-1')
     expect(text).not.toContain(b.id)
@@ -67,6 +67,29 @@ describe('presenter (stage laptop)', () => {
     expect((await s.call('GET', '/state', undefined, tok)).body.team.inputTextUrl).toBe('https://gist.github.com/x/1')
     await s.call('PUT', '/admin/runorder', { current: b.id }, admin)
     expect('inputTextUrl' in (await s.call('GET', '/state', undefined, tok)).body.team).toBe(false)
+  })
+
+  it('the operator shows a team QR; screens read it; only the operator can write it; the timer start hides it', async () => {
+    const s = await setup()
+    const [a, b] = s.cfg.teams
+    const admin = await s.login('99999999')
+    const pres = await s.login('123456')
+    const judge = await s.login('222220')
+    await s.call('PUT', '/admin/runorder', { current: a.id }, admin)
+    expect((await s.call('PUT', '/admin/runorder', { qr: b.id }, pres)).status).toBe(403)
+    expect((await s.call('PUT', '/admin/runorder', { qr: b.id }, judge)).status).toBe(403)
+    expect((await s.call('PUT', '/admin/runorder', { qr: 'nope' }, admin)).status).toBe(400)
+    expect((await s.call('GET', '/state', undefined, pres)).body.qr).toBeNull()
+    expect((await s.call('PUT', '/admin/runorder', { qr: b.id }, admin)).body.qrTeam).toBe(b.id)
+    const st = (await s.call('GET', '/state', undefined, pres)).body
+    expect(st.qr).toEqual({ id: b.id, appName: b.appName, teamName: b.teamName })
+    expect((await s.call('GET', '/stage')).body.runOrder.qrTeam).toBe(b.id)
+    // Other updates keep it; starting the timer hides it.
+    expect((await s.call('PUT', '/admin/runorder', { deliberation: false }, admin)).body.qrTeam).toBe(b.id)
+    expect((await s.call('PUT', '/admin/runorder', { timer: 'start' }, admin)).body.qrTeam).toBeNull()
+    expect((await s.call('GET', '/stage')).body.runOrder.qrTeam).toBeNull()
+    await s.call('PUT', '/admin/runorder', { qr: a.id }, admin)
+    expect((await s.call('PUT', '/admin/runorder', { qr: null }, admin)).body.qrTeam).toBeNull()
   })
 
   it('is refused (403) on every write and admin route', async () => {

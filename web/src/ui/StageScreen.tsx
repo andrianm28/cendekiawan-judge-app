@@ -7,6 +7,7 @@ import type { Team } from '../event/types'
 import type { Api, ServerState } from '../sync/api'
 import { publicTeamPage } from '../vote/teamPage'
 import { QrCode } from './QrCode'
+import { TransitionQr } from './TransitionQr'
 import { StageSound } from './StageSound'
 import { Timer } from './Timer'
 
@@ -102,6 +103,11 @@ export function StageScreen({ api }: { api: Api }) {
           <h1 className="stage-app">{t('stageIdleTitle')}</h1>
           <p className="stage-team-line">{finished ? t('stageFinished') : t('stageIdleLine', { teams: order.length, categories: new Set(ev.teams.map((x) => x.category)).size })}</p>
         </main>
+      )}
+
+      {run.qrTeam && teamOf(ev, run.qrTeam) && (
+        <TransitionQr teamId={run.qrTeam} appName={teamOf(ev, run.qrTeam)!.appName} teamName={teamOf(ev, run.qrTeam)!.teamName}
+          timer={team && run.startedAt ? <Timer clock={timerClock(run, offset)} /> : undefined} />
       )}
 
       <StageSound clock={timerClock(run, offset)} runKey={team ? `${team.id}@${run.startedAt ?? ''}` : null} limit={ev.pitch.seconds} />
