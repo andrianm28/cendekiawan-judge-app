@@ -1,9 +1,10 @@
 /** Audio cues for the stage timer: pure trigger logic plus Web Audio beeps. No audio files. */
 
 export const WARN_AT = 60
+export const WARN2_AT = 15
 
-export type CueState = { key: string | null; prev: number | null; warned: boolean; ended: boolean }
-export const initialCue = (): CueState => ({ key: null, prev: null, warned: false, ended: false })
+export type CueState = { key: string | null; prev: number | null; warned: boolean; warned2: boolean; ended: boolean }
+export const initialCue = (): CueState => ({ key: null, prev: null, warned: false, warned2: false, ended: false })
 
 /**
  * Next cue state and the cue to play now, if any. `key` identifies one team run (team + start time);
@@ -11,17 +12,18 @@ export const initialCue = (): CueState => ({ key: null, prev: null, warned: fals
  * is seen crossing the line (so a page that loads already under 60 s stays silent), once per run,
  * and never while paused.
  */
-export function stepCue(s: CueState, key: string | null, left: number | null, paused: boolean): { state: CueState; cue: 'warn' | 'end' | null } {
+export function stepCue(s: CueState, key: string | null, left: number | null, paused: boolean): { state: CueState; cue: 'warn' | 'warn2' | 'end' | null } {
   if (key === null || left === null) return { state: initialCue(), cue: null }
   const base = s.key === key ? s : { ...initialCue(), key }
   const prev = base.prev
-  let { warned, ended } = base
-  let cue: 'warn' | 'end' | null = null
+  let { warned, warned2, ended } = base
+  let cue: 'warn' | 'warn2' | 'end' | null = null
   if (!paused && prev !== null) {
-    if (!ended && prev > 0 && left <= 0) { ended = true; warned = true; cue = 'end' }
+    if (!ended && prev > 0 && left <= 0) { ended = true; warned = true; warned2 = true; cue = 'end' }
+    else if (!warned2 && prev > WARN2_AT && left <= WARN2_AT && left > 0) { warned2 = true; warned = true; cue = 'warn2' }
     else if (!warned && prev > WARN_AT && left <= WARN_AT && left > 0) { warned = true; cue = 'warn' }
   }
-  return { state: { key, prev: left, warned, ended }, cue }
+  return { state: { key, prev: left, warned, warned2, ended }, cue }
 }
 
 type Ctx = AudioContext
@@ -55,11 +57,12 @@ function tone(c: Ctx, freq: number, at: number, dur: number) {
   o.stop(t0 + dur + 0.05)
 }
 
-export function playCue(cue: 'test' | 'warn' | 'end') {
+export function playCue(cue: 'test' | 'warn' | 'warn2' | 'end') {
   try {
     const c = getCtx()
     if (!c) return
     if (cue === 'end') tone(c, 660, 0, 1.5)
+    else if (cue === 'warn2') tone(c, 1320, 0, 0.18)
     else if (cue === 'warn') { tone(c, 880, 0, 0.18); tone(c, 880, 0.3, 0.18) }
     else tone(c, 880, 0, 0.15)
   } catch {

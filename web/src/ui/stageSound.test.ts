@@ -14,8 +14,18 @@ const run = (samples: [number, boolean?][], key = 'f1@a', from: CueState = initi
 }
 
 describe('stage timer cues', () => {
+  it('fires warn at 60, warn2 at 15 and end at 0, once each', () => {
+    const { out } = run([[62], [60], [59], [16], [15], [15], [14], [1], [0], [0]])
+    expect(out.filter(Boolean)).toEqual(['warn', 'warn2', 'end'])
+  })
+  it('loaded at 40 s: no 60 s beep, still 15 s and end', () => {
+    expect(run([[40], [16], [15], [0]]).out.filter(Boolean)).toEqual(['warn2', 'end'])
+  })
+  it('a jump from 70 to 10 plays the 15 s cue only', () => {
+    expect(run([[70], [10], [9]]).out.filter(Boolean)).toEqual(['warn2'])
+  })
   it('fires once at 60 and once at 0, not on repeated samples', () => {
-    const { out } = run([[62], [61], [60], [60], [60], [59], [1], [0], [0], [-3]])
+    const { out } = run([[62], [61], [60], [60], [60], [59], [16], [0], [0], [-3]])
     expect(out.filter(Boolean)).toEqual(['warn', 'end'])
     expect(out[2]).toBe('warn')
     expect(out[7]).toBe('end')
@@ -23,8 +33,8 @@ describe('stage timer cues', () => {
   it('does not re-fire when the value wobbles around 60 (poll jitter)', () => {
     expect(run([[62], [60], [61], [60], [61], [60]]).out.filter(Boolean)).toEqual(['warn'])
   })
-  it('stays silent when loaded under 60 s, but still sounds the end', () => {
-    expect(run([[45], [44], [1], [0]]).out.filter(Boolean)).toEqual(['end'])
+  it('stays silent when loaded under 15 s, but still sounds the end', () => {
+    expect(run([[14], [13], [1], [0]]).out.filter(Boolean)).toEqual(['end'])
   })
   it('stays silent when loaded already at 0 or over', () => {
     expect(run([[0], [-1], [-2]]).out.filter(Boolean)).toEqual([])

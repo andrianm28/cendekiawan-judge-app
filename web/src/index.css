@@ -337,6 +337,10 @@ span.timer { display: inline-flex; align-items: center; }
 .stage-offline { opacity: 0.6; font-size: 2vh; }
 .stage-sound { position: fixed; right: 0.8vw; bottom: 0.4vh; z-index: 5; font-size: 1.5vh; line-height: 1.2; padding: 0.2vh 0.8vw; border-radius: 1vh; border: 1px solid rgb(255 255 255 / 0.3); background: rgb(0 0 0 / 0.35); color: #fff; opacity: 0.6; cursor: pointer; }
 .stage-sound[aria-pressed="true"] { opacity: 0.9; }
+.stage-sound.off { font-size: 2.6vh; font-weight: 700; padding: 0.8vh 1.4vw; opacity: 1; background: #b45309; border-color: #fff; }
+.stage-sound.pulse { animation: stage-sound-pulse 1s ease-in-out infinite; }
+@keyframes stage-sound-pulse { 50% { transform: scale(1.12); box-shadow: 0 0 0 1vh rgb(251 191 36 / 0.5); } }
+@media (prefers-reduced-motion: reduce) { .stage-sound.pulse { animation: none; box-shadow: 0 0 0 0.6vh #fbbf24; } }
 
 /* Running order: drag and drop (the whole row is the handle) */
 .run-order .run-list { list-style: none; margin: 8px 0 0; padding: 0; user-select: none; }
