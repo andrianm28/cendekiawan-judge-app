@@ -189,7 +189,7 @@ export class JudgingService {
     const cfg = await this.cfg()
     const r = normalizeRunOrder(cfg.teams, await this.store.getRunOrder(), cfg.categories.map((c) => c.id))
     return {
-      runOrder: { order: r.order, current: r.current, startedAt: r.startedAt, pausedAt: r.pausedAt, pausedMs: r.pausedMs, reached: r.reached },
+      runOrder: { order: r.order, current: r.current, startedAt: r.startedAt, pausedAt: r.pausedAt, pausedMs: r.pausedMs, reached: r.reached, qrTeam: r.qrTeam ?? null },
       serverTime: this.now().toISOString(),
     }
   }
@@ -227,6 +227,8 @@ export class JudgingService {
       const t = c.teams.find((x) => x.id === r.current)
       return {
         runOrder: { current: r.current, startedAt: r.startedAt, pausedAt: r.pausedAt ?? null, pausedMs: r.pausedMs ?? 0 },
+        // Public data only: the name of the team whose QR the operator is showing.
+        qr: (() => { const q = c.teams.find((x) => x.id === r.qrTeam); return q ? { id: q.id, appName: q.appName, teamName: q.teamName } : null })(),
         serverTime: common.serverTime,
         configVersion: common.configVersion,
         team: t ? { id: t.id, appName: t.appName, teamName: t.teamName, deckUrl: t.deckUrl, videoUrl: t.videoUrl, appUrl: t.appUrl, ...(t.inputTextUrl ? { inputTextUrl: t.inputTextUrl } : {}) } : null,
@@ -494,7 +496,7 @@ export class JudgingService {
    * and the video. Teams only move inside their category, and the show never goes back
    * to a category it has left.
    */
-  async putRunOrder(s: Session, body: { order?: string[]; current?: string | null; timer?: 'start' | 'reset' | 'pause' | 'resume'; deliberation?: boolean }) {
+  async putRunOrder(s: Session, body: { order?: string[]; current?: string | null; timer?: 'start' | 'reset' | 'pause' | 'resume'; deliberation?: boolean; qr?: string | null }) {
     requireAdmin(s)
     const cfg = await this.cfg()
     const cats = cfg.categories.map((c) => c.id)
@@ -505,14 +507,16 @@ export class JudgingService {
     }
     const order = body.order === undefined ? prev.order : normalizeRunOrder(teams, { order: body.order }, cats).order
     if (!sameCategoryLayout(teams, order, prev.order)) throw new ApiError(400, 'bad_order', 'Teams can only move inside their own category')
+    if (body.qr !== undefined && body.qr !== null && !teams.some((t) => t.id === body.qr)) throw new ApiError(400, 'bad_qr', 'Unknown team for the QR code')
     const current = body.current === undefined ? prev.current : body.current
     if (current && current !== prev.current && !canPutOnStage(teams, { ...prev, order }, current)) {
       throw new ApiError(409, 'no_going_back', 'That category has already presented; the show cannot go back to it')
     }
-    const next: RunOrder = normalizeRunOrder(teams, { ...prev, order, current, deliberation: body.deliberation ?? prev.deliberation }, cats)
+    const next: RunOrder = normalizeRunOrder(teams, { ...prev, order, current, deliberation: body.deliberation ?? prev.deliberation, qrTeam: body.qr === undefined ? prev.qrTeam : body.qr }, cats)
     const now = this.now()
     if (next.current !== prev.current) Object.assign(next, { startedAt: null, pausedAt: null, pausedMs: 0 })
     if (body.timer === 'start' && next.current) Object.assign(next, { startedAt: now.toISOString(), pausedAt: null, pausedMs: 0 })
+    if (body.timer === 'start' && next.current) next.qrTeam = null
     if (body.timer === 'reset') Object.assign(next, { startedAt: null, pausedAt: null, pausedMs: 0 })
     if (body.timer === 'pause' && next.startedAt && !next.pausedAt) next.pausedAt = now.toISOString()
     if (body.timer === 'resume' && next.pausedAt) {

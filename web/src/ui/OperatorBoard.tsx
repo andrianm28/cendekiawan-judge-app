@@ -35,6 +35,7 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
   const [state, setState] = useState<ServerState | null>(null)
   const [audit, setAudit] = useState<AuditEntry[]>([])
   const [error, setError] = useState('')
+  const [qrPick, setQrPick] = useState<'auto' | 'stage' | 'next'>('auto')
   const [view, setView] = useState<View>({ kind: 'board' })
   const [now, setNow] = useState(Date.now())
   const ev = useEvent()
@@ -140,6 +141,11 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
   const run = state?.runOrder ?? defaultRunOrder(TEAMS, ev.categories.map((c) => c.id))
   const offset = state ? Date.parse(state.serverTime) - now : 0
   const onStage = teamOf(ev, run.current)
+  // Between teams the QR is for the team being moved to: the next one once the current pitch has started, else the one on stage.
+  const upNext = showFinished(TEAMS, run) ? undefined : teamOf(ev, run.order[onStage ? run.order.indexOf(onStage.id) + 1 : 0])
+  const qrWho = qrPick === 'auto' ? (onStage && !run.startedAt ? 'stage' : 'next') : qrPick
+  const qrTarget = qrWho === 'stage' ? onStage : upNext
+  const qrShown = teamOf(ev, run.qrTeam ?? null)
   const setRun = (body: Parameters<Api['putRunOrder']>[0]) => act(() => api.putRunOrder(body))
   const sheetOf = (judgeId: string, teamId: string) => records.find((x) => x.judgeId === judgeId && x.teamId === teamId)
   // Teams that have been on stage, from the change log (it is wiped with the event data).
@@ -218,6 +224,24 @@ export function OperatorBoard({ api, onLogout }: { api: Api; onLogout: () => voi
                 void setRun(stepCurrent(TEAMS, run, 1))
               }}>
                 {showFinished(TEAMS, run) ? 'Show finished' : !run.current ? 'Start with first team ›' : run.order.indexOf(run.current) === run.order.length - 1 ? 'Finish ›' : 'Next team ›'}
+              </button>
+            </div>
+            <div className="row qr-toggle" data-testid="qr-toggle">
+              <span className="muted small">
+                {qrShown ? <><strong>QR is showing</strong> for {qrShown.appName} on the stage and presenter screens. It hides when you start the timer.</> : 'Show a QR to a team\'s public page on the stage and presenter screens, so the audience can scan it.'}
+              </span>
+              <select aria-label="QR for" value={qrWho} onChange={(e) => {
+                const v = e.target.value as 'stage' | 'next'
+                setQrPick(v)
+                const t = v === 'stage' ? onStage : upNext
+                if (qrShown && t) void setRun({ qr: t.id })
+              }}>
+                <option value="stage">On-stage team</option>
+                <option value="next">Next team</option>
+              </select>
+              <button className={qrShown ? 'secondary danger' : 'secondary'} aria-pressed={!!qrShown} disabled={!qrShown && !qrTarget}
+                onClick={() => void setRun({ qr: qrShown ? null : qrTarget!.id })}>
+                {qrShown ? 'Hide team QR' : `Show team QR${qrTarget ? ` · ${qrTarget.appName}` : ''}`}
               </button>
             </div>
             <div className="row deliberation-toggle">

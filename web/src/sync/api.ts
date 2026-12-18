@@ -63,6 +63,8 @@ export interface PresenterState {
   runOrder: { current: string | null; startedAt: string | null; pausedAt: string | null; pausedMs: number }
   serverTime: string
   configVersion?: number
+  /** Team whose public-page QR the operator is showing, or null / absent. */
+  qr?: { id: string; appName: string; teamName: string } | null
   team: { id: string; appName: string; teamName: string; deckUrl: string; videoUrl: string; appUrl: string; inputTextUrl?: string } | null
 }
 
@@ -127,7 +129,7 @@ export class Api {
     this.call<{ closedGroups: number[] }>('POST', `/admin/groups/${group}`, { closed })
   updateJudge = (id: string, change: { name?: string; title?: string; group?: number; category?: string; pin?: string }) => this.call<Judge>('PUT', `/admin/judges/${id}`, change)
   pickTieWinner = (category: string, teamId: string) => this.call<TieBreak>('PUT', `/ties/${category}`, { teamId })
-  putRunOrder = (body: { order?: string[]; current?: string | null; timer?: 'start' | 'reset' | 'pause' | 'resume'; deliberation?: boolean }) =>
+  putRunOrder = (body: { order?: string[]; current?: string | null; timer?: 'start' | 'reset' | 'pause' | 'resume'; deliberation?: boolean; qr?: string | null }) =>
     this.call<RunOrder>('PUT', '/admin/runorder', body)
   /** `confirm`: the configured reset phrase (texts.resetPhrase, or texts.resetLockedPhrase after the lock). */
   resetEventData = (confirm: string = DEFAULT_TEXTS.resetPhrase) => this.call<{ epoch: string; scores: number }>('POST', '/admin/reset', { confirm })

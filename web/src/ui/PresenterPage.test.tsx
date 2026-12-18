@@ -68,4 +68,16 @@ describe('presenter page', () => {
     expect(screen.getByTestId('present-team').textContent).toBe(ev.teams[1].appName)
     expect(screen.getByTestId('present-Deck').tagName).toBe('A')
   })
+
+  it('shows the operator\'s team QR full screen, pointing at the team page, with no scores', async () => {
+    view({ presenterState: async () => ({ ...st(team(0)), qr: { id: ev.teams[1].id, appName: 'Zed', teamName: 'Zeds' } }) })
+    expect((await screen.findByTestId('transition-qr')).textContent).toContain('Zed')
+    expect(screen.getByTestId('transition-qr-url').textContent).toContain(`?team=${ev.teams[1].id}`)
+  })
+
+  it('shows no QR layer when the operator has not turned it on', async () => {
+    view({ presenterState: async () => st(team(0)) })
+    await screen.findByTestId('present-team')
+    expect(screen.queryByTestId('transition-qr')).toBeNull()
+  })
 })
