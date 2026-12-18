@@ -31,6 +31,7 @@ export function VotePanel({ token, onBack }: { token: string; onBack: () => void
     <div className="screen wide vote-panel">
       <Header>
         <div className="bar-title"><strong>Audience vote</strong><span className="sub">People's Choice</span></div>
+        <button className="link" onClick={() => window.open('/?voteboard=1', 'vote-board', 'popup,width=1280,height=720')}>Leaderboard ↗</button>
         <button className="link" onClick={() => window.open('/?screen=vote', 'vote-screen', 'popup,width=1280,height=720')}>Projector screen ↗</button>
         <button className="link" onClick={onBack}>‹ Back</button>
       </Header>
